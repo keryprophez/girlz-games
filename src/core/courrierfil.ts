@@ -1,4 +1,4 @@
-/* @version 2026-11-26 16:46 */
+/* @version 2026-12-02 10:00 */
 /* LE FIL du Courrier en ligne : la forme d'une lettre et des réglages tels
    qu'ils passent entre l'app et le Worker (JSON), leurs limites, les clés de
    leurs fichiers dans R2, et le texte que le père lit dans D1.
@@ -121,6 +121,25 @@ export function lirePrefs(x: unknown): PrefsFil | null {
   if (env === undefined) return null
   if (!Array.isArray(x.faits) || x.faits.length > 30 || !x.faits.every(f => chaine(f, 30))) return null
   return { envois: x.envois as number, env, faits: [...x.faits] as string[] }
+}
+
+/** Une lettre postée et pas encore ouverte, telle que le facteur la voit passer
+    (`GET /api/courrier/arrivees`, 2/12) : qui l'envoie, à qui, son enveloppe.
+    Ni texte, ni dessin, ni voix. */
+export interface ArriveeFil { id: string; de: QuiFil; a: QuiFil; couleur: string; cachet: string }
+const COULEUR = /^#[0-9a-f]{3,8}$/i
+/** La couleur d'une enveloppe qui n'en a pas de lisible : le papier kraft. */
+export const KRAFT = '#F4E3C3'
+
+/** Une arrivée relue et copiée ; null au moindre écart. Une couleur illisible devient le kraft
+    (elle finit dans le style de la carte : jamais autre chose qu'une couleur). */
+export function lireArrivee(x: unknown): ArriveeFil | null {
+  if (!objet(x) || typeof x.id !== 'string' || !ID.test(x.id)) return null
+  const { de, a } = x
+  if (typeof de !== 'string' || typeof a !== 'string' || !QUI.includes(de) || !QUI.includes(a) || de === a) return null
+  const couleur = typeof x.couleur === 'string' && COULEUR.test(x.couleur) ? x.couleur : KRAFT
+  const cachet = chaine(x.cachet, 120) ? x.cachet : ''
+  return { id: x.id, de: de as QuiFil, a: a as QuiFil, couleur, cachet }
 }
 
 /** Les clés R2 que la lettre désigne : son dessin, puis chaque voix. */

@@ -1,4 +1,4 @@
-/* @version 2026-11-26 17:47 */
+/* @version 2026-12-02 10:00 */
 import { describe, expect, it, vi } from 'vitest'
 import type { Coffre } from './courrierdb'
 import type { Lettre, Vocal } from './courrier'
@@ -9,6 +9,7 @@ vi.mock('./music', () => ({ playMusic: () => {}, stopMusic: () => {} }))
 const { coffreMemoire } = await import('./courrierdb')
 const { coffreEnLigne, MARQUE } = await import('./courrierenligne')
 const { neuve, cacheter, timbrer, poster, reposer } = await import('./courrier')
+const { creerFacteur } = await import('./facteur')
 
 /* Un FAUX SERVEUR en mémoire qui suit le contrat de worker/courrier.ts (et
    valide avec le même fil) : on y voit chaque appel, et on le fait tomber. */
@@ -154,6 +155,23 @@ describe('le coffre en ligne : garder', () => {
     s.casse = () => false
     expect(await c.garderLettre(cacheter(l, ENV))).toBe(true)
     expect(await local.lettres()).toHaveLength(0)
+  })
+  it('une lettre postée d’ici ne s’annonce pas ici, même si le facteur passe pendant l’écriture', async () => {
+    const { s, c } = monter()
+    const arrivees = () => Promise.resolve([...s.lettres.values()].filter(x => x.etat === 'postee')
+      .map(x => ({ id: x.id, de: x.de, a: x.a, couleur: x.env?.couleur ?? '', cachet: x.env?.cachet ?? '' })))
+    const f = creerFacteur(arrivees)
+    await f.passer()
+    const l = timbrer(cacheter(neuve('jade', 1000), ENV), 'animal:duck')
+    let pendant: unknown[] = []
+    s.perdre = a => { if (a.startsWith('PUT lettres/')) void f.passer().then(x => { pendant = x }); return false }
+    expect(await c.garderLettre(poster(l, 2000))).toBe(true)
+    s.perdre = () => false
+    await new Promise(r => setTimeout(r, 0))
+    expect(pendant).toEqual([])
+    expect(await f.passer()).toEqual([])
+    semer(s, 'autre-1', { etat: 'postee', env: ENVF, postee: 3 })
+    expect((await f.passer()).map(x => x.id)).toEqual(['autre-1'])
   })
   it('une réponse perdue après l’écriture : le nouvel essai passe', async () => {
     const { s, c } = monter()

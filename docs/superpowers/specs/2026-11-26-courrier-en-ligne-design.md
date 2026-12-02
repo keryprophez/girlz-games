@@ -34,7 +34,8 @@ Seulement le Courrier : les créations des autres jeux restent sur la tablette
 - Les autres jeux. L'accès du père DANS l'app (il passe par Cloudflare).
 - Le fonctionnement sans réseau : `CLAUDE.md` dit que le hors-ligne n'est pas
   une contrainte [décidé par le choix « le coffre en ligne »].
-- Toute notification, tout e-mail, tout tiers.
+- Toute notification, tout e-mail, tout tiers. (Sauf, depuis le 2/12, la
+  carte du facteur dans l'app ouverte, § 10.)
 
 ### Ce qui en ferait un échec
 - Une lettre annoncée postée qui n'est pas sur Cloudflare.
@@ -180,7 +181,8 @@ Une troisième réalisation, `coffreEnLigne`, parle au Worker.
   l'autre et en touchant sa boîte, rien d'autre. Pas de relecture régulière
   [décidé] : elles jouent l'une après l'autre, une quinzaine de minutes par
   semaine ; une lettre postée pendant qu'une autre joue ailleurs se voit en
-  revenant.
+  revenant. **Revu le 2/12** : elles jouent en même temps sur deux appareils,
+  le facteur relit les arrivées toutes les 15 s (§ 10).
 - **Sans réseau** [proposé] : la ferme s'ouvre ; un petit nuage barré
   remplace le drapeau sur les boîtes, la boîte ne s'ouvre pas, « Écrire »
   marche (brouillon local), « Poster » échoue comme une écriture refusée. Le
@@ -231,3 +233,29 @@ envoyée sur `main` (le déploiement échouerait : les liaisons de
 Le découpage des fichiers du Worker, le format exact des réponses, la forme du
 cache des fichiers en mémoire, le nom des migrations, le dessin du nuage
 barré, le détail des validations (au-delà des limites ci-dessus).
+
+---
+
+## 10. Le facteur (2/12, validé par le père)
+
+Jade joue sur la tablette, Joyce sur le PC tactile, en même temps. Une lettre
+postée dans une boîte fait sortir une carte sur l'autre appareil, quel que
+soit le jeu en cours. On ne sait pas qui est sur quel appareil : la carte
+nomme l'expéditrice, jamais la destinataire.
+
+| Point | Décision | Raison |
+|---|---|---|
+| Relecture | `GET /api/courrier/arrivees` toutes les 15 s, app visible et pas en pause | 15 s suffisent pour une lettre qui met une minute à s'écrire ; le temps réel (WebSocket, Durable Object) coûterait plus de code et plus de pannes possibles |
+| Contenu de la réponse | id, expéditrice, destinataire, couleur et cachet de l'enveloppe | la carte n'a besoin de rien d'autre ; aucun texte, dessin ni voix ne circule |
+| Coût | index `lettres_etat` (migration 0002) ; environ 500 requêtes par jour pour deux appareils | la relecture lit quelques lignes, jamais la table ; la limite gratuite est 100 000 requêtes par jour |
+| La carte | silhouette de l'expéditrice dans sa couleur, l'enveloppe postée, « Nouveau message de Joyce », une clochette ; 6 s ; en haut à droite sous la barre ronde (à l'accueil, sur les boutons de l'en-tête) | Jade ne lit pas : la silhouette et l'enveloppe suffisent ; pas de voix (règle 2) |
+| Toucher la carte | le Courrier chez la destinataire, drapeau levé ; le jeu en cours est quitté | répondre tout de suite, puis reprendre son jeu |
+| Appareil qui a posté | pas de carte (`posteeIci`, noté avant l'écriture) | elle sait qu'elle vient de poster |
+| Ouverture de l'app | pas de carte pour une lettre arrivée app fermée (le premier passage sert de repère) | le drapeau de la boîte la montre déjà ; une carte à chaque démarrage serait un rappel (règle 1) |
+| Pause | rien sous la pause du bouton ni sous le minuteur ; la carte sort sur l'écran de fin | l'écran de fin fige le jeu par la même pause globale, mais on y reste souvent |
+| Courrier déjà ouvert | la lettre arrivée lève le drapeau sans toucher la boîte | la boîte suit l'autre appareil |
+
+Vérifié sous `wrangler dev` avec deux navigateurs : Jade poste depuis le
+Courrier, la carte sort chez Joyce en 3 à 15 s (Ninja, puis son écran de fin) ;
+aucune carte chez Jade ; la carte touchée ouvre le Courrier chez Joyce, drapeau
+levé.

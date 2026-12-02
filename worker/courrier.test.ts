@@ -1,10 +1,11 @@
-/* @version 2026-11-26 17:47 */
+/* @version 2026-12-02 10:00 */
 // Les routes du Courrier en ligne, sur une VRAIE base D1 et un VRAI
 // compartiment R2, locaux et en mémoire (getPlatformProxy de wrangler,
 // `worker/banc.jsonc`). La migration est celle que la CI applique.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { getPlatformProxy } from 'wrangler'
-import sql from './migrations/0001_courrier.sql?raw'
+import sql1 from './migrations/0001_courrier.sql?raw'
+import sql2 from './migrations/0002_arrivees.sql?raw'
 import { COOKIE, readConfig, sessionValue } from './access'
 import { handle, type Env } from './index'
 import { MAX_LETTRE_OCTETS, MAX_PEINTURE, type LettreFil, type ObjetFil } from '../src/core/courrierfil'
@@ -20,7 +21,7 @@ const env = (more: Partial<Env> = {}): Env => ({ ASSETS, ACCESS_CODE: 'poussin-r
 beforeAll(async () => {
   banc = await getPlatformProxy<Banc>({ configPath: 'worker/banc.jsonc', persist: false })
   // Les lignes de commentaire ôtées, une instruction par « ; »
-  for (const s of sql.replace(/^--.*$/gm, '').split(';').map(x => x.trim()).filter(Boolean)) await banc.env.DB.prepare(s).run()
+  for (const s of (sql1 + ';' + sql2).replace(/^--.*$/gm, '').split(';').map(x => x.trim()).filter(Boolean)) await banc.env.DB.prepare(s).run()
   jeton = `${COOKIE}=${await sessionValue(readConfig(env())!, Date.now())}`
 }, 30_000)
 afterAll(async () => { await banc?.dispose() })
@@ -166,5 +167,45 @@ describe('le Courrier en ligne : les réglages', () => {
     expect(await (await req('GET', '/api/courrier/reglages/jade')).json()).toEqual({ prefs: null })
     expect((await req('PUT', '/api/courrier/reglages/joyce', JSON.stringify({ ...P, envois: -1 }), { 'content-type': 'application/json' })).status).toBe(400)
     expect((await req('GET', '/api/courrier/reglages/papa')).status).toBe(404)
+  })
+})
+
+describe('le Courrier en ligne : les arrivées (le facteur)', () => {
+  type A = { id: string; de: string; a: string; couleur: string; cachet: string }
+  const arrivees = async () => ((await (await req('GET', '/api/courrier/arrivees')).json()) as { arrivees: A[] }).arrivees
+    .filter(x => x.id.startsWith('arr-'))
+  const postee = (id: string, plus: Partial<LettreFil> = {}) => lettre(id, { etat: 'postee', env: ENV, postee: 5, tour: 5, ...plus })
+
+  it('les postées pas encore ouvertes, avec leur enveloppe, sans rien de leur contenu', async () => {
+    await ecrire(lettre('arr-brouillon'))
+    await ecrire(lettre('arr-cachetee', { etat: 'cachetee', env: ENV }))
+    await ecrire(postee('arr-1', { objets: [texte('secret', 100)] }))
+    await ecrire(postee('arr-2', { de: 'joyce', a: 'jade', env: { ...ENV, couleur: '#6FC3EA', cachet: 'etoile' }, postee: 9 }))
+    expect(await arrivees()).toEqual([
+      { id: 'arr-1', de: 'jade', a: 'joyce', couleur: '#F58FB8', cachet: 'coeur' },
+      { id: 'arr-2', de: 'joyce', a: 'jade', couleur: '#6FC3EA', cachet: 'etoile' }
+    ])
+  })
+  it('ouverte ou jetée : elle ne passe plus', async () => {
+    await ecrire(postee('arr-3'))
+    await ecrire(postee('arr-4'))
+    expect((await arrivees()).map(x => x.id)).toContain('arr-3')
+    expect((await ecrire(postee('arr-3', { etat: 'ouverte', version: 2 }))).status).toBe(200)
+    expect((await req('POST', '/api/courrier/lettres/arr-4/jeter')).status).toBe(200)
+    const ids = (await arrivees()).map(x => x.id)
+    expect(ids).not.toContain('arr-3')
+    expect(ids).not.toContain('arr-4')
+  })
+  it('une couleur qui n\'en est pas une devient le kraft', async () => {
+    await ecrire(postee('arr-5', { env: { ...ENV, couleur: 'red;background:url(x)' } }))
+    expect((await arrivees()).find(x => x.id === 'arr-5')?.couleur).toBe('#F4E3C3')
+  })
+  it('sans code : 401 ; autre méthode : 405', async () => {
+    expect((await handle(new Request(ORIGIN + '/api/courrier/arrivees'), env())).status).toBe(401)
+    expect((await req('POST', '/api/courrier/arrivees')).status).toBe(405)
+  })
+  it('la requête passe par l\'index (quelques lignes, jamais toute la table)', async () => {
+    const plan = await banc.env.DB.prepare("EXPLAIN QUERY PLAN SELECT id, de, a, env FROM lettres WHERE etat = 'postee' AND jetee = 0 ORDER BY postee").all<{ detail: string }>()
+    expect(plan.results.map(r => r.detail).join(' ')).toContain('lettres_etat')
   })
 })

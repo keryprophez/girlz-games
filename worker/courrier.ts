@@ -1,4 +1,4 @@
-/* @version 2026-11-26 17:47 */
+/* @version 2026-12-02 10:00 */
 // LE COURRIER EN LIGNE (26/11, choisi par le père : troisième exception de la
 // règle 3) : les lettres que Jade et Joyce s'envoient, gardées sur le compte
 // Cloudflare `tld83` — le texte dans D1 (`girlz-games-courrier`, lisible dans
@@ -14,8 +14,12 @@
 //   fichier absent de R2 est refusée (422). Un fichier ne s'écrit que pour une
 //   lettre absente ou encore brouillon : une lettre postée ne change plus.
 // - Jeter cache la lettre aux filles ; le père la garde. Rien n'est effacé.
+// - Les ARRIVÉES (2/12) : les lettres postées et pas encore ouvertes, sans
+//   leur contenu, que chaque appareil ouvert demande toutes les 15 s (la carte
+//   « Nouveau message de… », src/core/facteur.ts). Un index (migration 0002)
+//   leur fait lire ces quelques lignes, jamais toute la table.
 import {
-  cleDe, fichiersDe, ID, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
+  cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
   rang, texteDe, type EtatFil
 } from '../src/core/courrierfil'
 
@@ -64,6 +68,21 @@ async function liste(db: D1Database): Promise<Response> {
     }
   })
   return json({ lettres })
+}
+
+async function arrivees(db: D1Database): Promise<Response> {
+  const { results } = await db.prepare("SELECT id, de, a, env FROM lettres WHERE etat = 'postee' AND jetee = 0 ORDER BY postee")
+    .all<{ id: string; de: string; a: string; env: string | null }>()
+  const liste = results.flatMap(r => {
+    try {
+      const env = r.env === null ? null : JSON.parse(r.env) as { couleur?: unknown; cachet?: unknown } | null
+      const x = lireArrivee({ id: r.id, de: r.de, a: r.a, couleur: env?.couleur, cachet: env?.cachet })
+      return x ? [x] : []
+    } catch {
+      return []
+    }
+  })
+  return json({ arrivees: liste })
 }
 
 async function ecrire(request: Request, db: D1Database, r2: R2Bucket, id: string): Promise<Response> {
@@ -151,6 +170,7 @@ export async function courrier(request: Request, url: URL, env: CourrierEnv): Pr
   const p = url.pathname.slice('/api/courrier/'.length).split('/')
   const seule = (permise: string, fn: () => Promise<Response>) => (m === permise ? fn() : vide(405, { allow: permise }))
   if (p[0] === 'lettres' && p.length === 1) return seule('GET', () => liste(db))
+  if (p[0] === 'arrivees' && p.length === 1) return seule('GET', () => arrivees(db))
   if (p[0] === 'lettres' && p.length === 2) return seule('PUT', () => ecrire(request, db, r2, p[1]))
   if (p[0] === 'lettres' && p.length === 3 && p[2] === 'jeter') return seule('POST', () => jeter(db, p[1]))
   if (p[0] === 'fichiers' && p[1] === 'lettres' && p.length === 4) {

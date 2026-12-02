@@ -182,6 +182,13 @@ le timbre), la boîte aux lettres de sa sœur, son drapeau. Conception et plan :
    le vrai site : écriture, lettre dans D1, dessin dans R2, ouverture chez
    l'autre, poubelle. À voir sur la tablette : ses anciennes lettres partent
    en ligne à sa première ouverture du Courrier.
+5. ✅ **Le facteur** (2/12, plan validé : « parfait ») : jouer en même temps
+   sur deux appareils ; une lettre postée fait sortir « Nouveau message de
+   Joyce » sur l'autre, par-dessus n'importe quel jeu, et la carte touchée
+   ouvre le Courrier chez la destinataire (conception : § 10 de
+   `2026-11-26-courrier-en-ligne-design.md`). À voir sur la tablette et le
+   PC : le délai réel, la clochette, la place de la carte dans les jeux à
+   outils en haut à droite.
 
 ## Le Potager, la progression (28/11) — plan validé : « je valide tes 3 reco »
 

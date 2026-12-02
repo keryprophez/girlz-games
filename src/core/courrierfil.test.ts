@@ -1,6 +1,6 @@
-/* @version 2026-11-26 16:46 */
+/* @version 2026-12-02 10:00 */
 import { describe, expect, it } from 'vitest'
-import { cleDe, fichiersDe, lireLettre, lirePrefs, MAX_OBJETS, MAX_VOIX, nomFichier, rang, texteDe, ETATS } from './courrierfil'
+import { cleDe, fichiersDe, KRAFT, lireArrivee, lireLettre, lirePrefs, MAX_OBJETS, MAX_VOIX, nomFichier, rang, texteDe, ETATS } from './courrierfil'
 import * as C from './courrier'
 
 const L = (plus: Record<string, unknown> = {}) => ({
@@ -105,5 +105,23 @@ describe('le fil : les réglages', () => {
     expect(lirePrefs({ ...P, faits: ['a'.repeat(31)] })).toBeNull()
     expect(lirePrefs({ ...P, env: 'rouge' })).toBeNull()
     expect(lirePrefs(null)).toBeNull()
+  })
+})
+
+describe('le fil : une arrivée (le facteur)', () => {
+  const A = { id: 'abc-1', de: 'joyce', a: 'jade', couleur: '#6FC3EA', cachet: 'etoile' }
+  it('bien formée : copiée, les champs inconnus tombent', () => {
+    expect(lireArrivee({ ...A, texte: 'secret' })).toEqual(A)
+  })
+  it('refuse un id hors du motif, de = a, un prénom inconnu', () => {
+    expect(lireArrivee({ ...A, id: '../x' })).toBeNull()
+    expect(lireArrivee({ ...A, de: 'jade' })).toBeNull()
+    expect(lireArrivee({ ...A, a: 'papa' })).toBeNull()
+    expect(lireArrivee(null)).toBeNull()
+  })
+  it('une couleur qui n\'en est pas une devient le kraft ; un cachet absent, vide', () => {
+    expect(lireArrivee({ ...A, couleur: 'red;background:url(x)' })?.couleur).toBe(KRAFT)
+    expect(lireArrivee({ ...A, couleur: undefined })?.couleur).toBe(KRAFT)
+    expect(lireArrivee({ ...A, cachet: 3 })?.cachet).toBe('')
   })
 })

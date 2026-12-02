@@ -24,7 +24,10 @@ L'histoire de chaque jeu est dans l'en-tête de son fichier et dans `git log`.
    demain » · classements ou comparaison entre les deux sœurs · publicité,
    achats intégrés, analytique tiers, compte en ligne pour les enfants. Les
    étoiles sont un simple retour de fin de partie : rien ne s'accumule (seule
-   la meilleure note par jeu reste, sous sa tuile).
+   la meilleure note par jeu reste, sous sa tuile). La carte du facteur
+   (« Nouveau message de Joyce », choisie par le père le 2/12) n'est pas un
+   rappel : elle ne sort que dans l'app ouverte, quand une sœur vient de
+   poster une lettre ; rien app fermée, rien sur l'icône.
 2. **Aucune lecture requise.** 6 ans = ne lit pas couramment. Icônes, sons
    distincts, démonstration visuelle. `core/voice.ts` ne lit que le **contenu
    pédagogique** (multiplications, heures, noms de lieux), **jamais les
@@ -69,6 +72,7 @@ demande un jeu. **Un jeu par itération**, plein écran, avec enjeu, rampe liée
 src/core/       le socle partagé (un module = une responsabilité) ↓
 src/components/ Home (accueil) · GameHost (coquille d'un jeu) · PlayTimer
                 (minuteur parental) · VoiceStudio · Ambient (le pré de l'accueil)
+                · Facteur (la carte « Nouveau message de… »)
 src/games/      un fichier par jeu + index.ts (le catalogue et les trois univers)
 worker/         le Worker Cloudflare qui sert l'app (wrangler.jsonc) : index.ts
                 (routes) · access.ts + access-page.ts (le code d'accès, cookie
@@ -129,7 +133,8 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `saisie.ts` · `clavier.ts` | le texte et son curseur en caractères VUS (un émoji composé s'efface d'un coup) — testé ; notre clavier AZERTY et sa grille d'émojis (jamais celui d'Android) — testé |
 | `vocal.ts` | la voix GARDÉE du Courrier (MediaRecorder, 30 s ; coupée par la pause, elle est gardée ; le micro toujours rendu) — au contraire de `mic.ts`, qui ne garde rien — testé |
 | `courrier.ts` + `courrierdb.ts` · `boites3d.ts` | le Courrier : une lettre et ses états (brouillon, cachetée, postée, ouverte, gardée), la file de la boîte, le raccourci, les doigts sur un objet — testé ; le contrat du coffre et le coffre IndexedDB `ferme-courrier` (une fiche par lettre, une écriture refusée n'annonce rien ; celui des bots) — testé ; les deux boîtes aux lettres dans la ferme, et leur nuage barré sans réseau |
-| `courrierfil.ts` · `courrierenligne.ts` | le Courrier en ligne (26/11) : la forme d'une lettre entre l'app et le Worker, lue des deux côtés (aucun import) — testé ; le coffre sur Cloudflare : le brouillon gardé aussi sur l'appareil, les fichiers d'abord puis la lettre, les fichiers à la demande (`completer`), une `version` qui avance, le nuage (`horsLigne`), la tablette versée en ligne une fois (`ferme:courrier:migre`) ; jamais de relecture régulière (le père) — testé |
+| `courrierfil.ts` · `courrierenligne.ts` | le Courrier en ligne (26/11) : la forme d'une lettre entre l'app et le Worker, lue des deux côtés (aucun import) — testé ; le coffre sur Cloudflare : le brouillon gardé aussi sur l'appareil, les fichiers d'abord puis la lettre, les fichiers à la demande (`completer`), une `version` qui avance, le nuage (`horsLigne`), la tablette versée en ligne une fois (`ferme:courrier:migre`) ; pas d'autre relecture régulière que celle du facteur — testé |
+| `facteur.ts` | le facteur (2/12, le père : jouer en même temps sur deux appareils) : toutes les 15 s, l'app ouverte demande les lettres postées pas encore ouvertes (`/api/courrier/arrivees`, sans contenu) ; une nouvelle → la carte de `components/Facteur.tsx` par-dessus n'importe quel jeu, et le drapeau du Courrier se lève. Rien au premier passage (repère), rien sur l'appareil qui a posté (`posteeIci`), rien app cachée, en pause ou sous le minuteur (la pause de l'écran de fin n'en est pas une, `enPause`). La carte touchée ouvre le Courrier chez la destinataire (`demander`) — testé |
 | `fps.ts` | la sonde `?fps` pour la tablette |
 
 **Les imagiers sont en PHOTOS, et rien qu'en photos** (12/09) : 324 sujets

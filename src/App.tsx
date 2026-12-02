@@ -3,11 +3,15 @@ import { Home } from './components/Home'
 import { GameHost } from './components/GameHost'
 import { Ambient } from './components/Ambient'
 import { Toast } from './components/Toast'
+import { Facteur } from './components/Facteur'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PlayGuard } from './components/PlayTimer'
 import { ICON } from './core/icons'
 import { unlockVoice } from './core/voice'
 import { wakeAudio } from './core/audio'
+import { demander, demarrerFacteur } from './core/facteur'
+import { setPaused } from './core/session'
+import type { Who } from './core/mine'
 
 /* Plein écran + paysage, demandés depuis le tap sur la tuile (il faut un geste
    utilisateur). Tout est optionnel : si le navigateur refuse, on joue quand
@@ -66,6 +70,22 @@ export default function App() {
   // Le zoom double-tap est neutralisé par `touch-action: manipulation` en CSS :
   // pas de preventDefault global, qui avalait un tap sur deux dans les jeux rapides.
 
+  // Le facteur (2/12) : une lettre postée sur un autre appareil, la carte « Nouveau message de… »
+  // sort ici, quel que soit le jeu. Pas sous les bots (ils jouent sans Worker), sauf aux vérifications
+  // à deux appareils sous `wrangler dev` (`__COFFRE_EN_LIGNE`, comme le coffre du Courrier).
+  useEffect(() => {
+    const fen = window as unknown as { __BOT?: boolean; __COFFRE_EN_LIGNE?: boolean }
+    return fen.__BOT && !fen.__COFFRE_EN_LIGNE ? undefined : demarrerFacteur()
+  }, [])
+  // La carte touchée : le Courrier chez la destinataire (le jeu en cours est quitté, comme par la maison)
+  const ouvrirCourrier = (w: Who) => {
+    demander(w)
+    if (session?.id === 'courrier') return
+    setPaused(false)
+    enterFullscreen()
+    setSession({ id: 'courrier' })
+  }
+
   // Pendant un jeu, les halos d'ambiance se figent (économie GPU sur tablette)
   useEffect(() => {
     document.body.classList.toggle('ingame', !!session)
@@ -84,6 +104,7 @@ export default function App() {
       </div>
       <PlayGuard />
       <Toast />
+      <Facteur onOpen={ouvrirCourrier} />
       {/* Tablette tenue en portrait : on demande de la tourner, en image */}
       <div className="rotate-hint" aria-hidden="true">
         <span dangerouslySetInnerHTML={{ __html: ICON.rotate }} />

@@ -1,4 +1,4 @@
-/* @version 2026-11-26 17:47 */
+/* @version 2026-12-02 10:00 */
 import type { GameContext, GameDef } from '../core/types'
 import { loader } from '../core/three3d'
 import { sfx, preloadSfx } from '../core/sfx'
@@ -14,6 +14,7 @@ import { drapeau, boite, brouillon, neuve, aPoster, raccourci, apresEnvoi, garde
 import { chargerPortraits, ecrire, encodages, lire, aplatir, sauvegardes } from './courrier-feuille'
 import { taire } from '../core/vocal'
 import { envoyer, ouvrirEnveloppe, type Envoi } from './courrier-envoi'
+import { prendreDemande, surArrivee, surDemande } from '../core/facteur'
 
 /* ✉️ LE COURRIER (Créer, conception du 25/11, `docs/superpowers/specs/`) —
    Joyce et Jade s'écrivent pour de vrai, chacune son tour, sur la tablette.
@@ -26,7 +27,10 @@ import { envoyer, ouvrirEnveloppe, type Envoi } from './courrier-envoi'
    La feuille (`courrier-feuille.ts`), l'envoi et l'ouverture d'une enveloppe
    (`courrier-envoi.ts`) sont des écrans pleins par-dessus la ferme figée.
    Pas d'écran de fin (comme la Ferme à construire) : on sort par la maison.
-   Tout reste sur la tablette (`core/courrierdb.ts`). */
+   Les lettres sont en ligne (`core/courrierenligne.ts`, 26/11). Le facteur
+   (`core/facteur.ts`, 2/12) : une lettre postée sur un autre appareil lève le
+   drapeau sans qu'on touche la boîte, et sa carte touchée amène ici, chez la
+   destinataire (ou chez elle tout de suite si le Courrier est déjà ouvert). */
 
 /** Un écran plein (la feuille, l'envoi, la lecture, les souvenirs). */
 export interface Ecran {
@@ -384,6 +388,18 @@ export const courrier: GameDef = {
     c.every(400, guetter)
     jeu = j
     preloadSfx(['select', 'creak', 'metal', 'click', 'bong', 'whoosh', 'cloth', 'drop', 'pluck', 'chop', 'confirm', 'error', 'tick', 'switch', 'glass'])
+    // Le facteur : une lettre arrivée d'ailleurs lève le drapeau (pas pendant un écran plein ni une
+    // animation de la boîte : elle sera relue en les quittant) ; sa carte touchée amène chez la destinataire.
+    // La demande se prend dès l'ouverture : la ferme peut mettre longtemps à venir (réseau lent)
+    let attente: Who | null = prendreDemande()
+    const allerChez = (w: Who) => {
+      if (!j.boites) { attente = w; return }
+      if (j.ecran || j.occupe) return
+      chez(j, w)
+    }
+    const offArrivee = surArrivee(() => { if (j.boites && !j.ecran && !j.occupe) void relire(j) })
+    const offDemande = surDemande(allerChez)
+
     // L'attente compte aussi la liste en ligne, et la première fois les lettres de la tablette qui y
     // partent : 15 s ne suffiraient pas sur un réseau lent (« Chargement 3D bloqué », puis Oups)
     const finLoader = loader(wrap, 'courrier', 60_000)
@@ -396,6 +412,9 @@ export const courrier: GameDef = {
       j.boites = b
       peindreBoites(j, true)
       accueil(j)
+      const w = attente
+      attente = null
+      if (w) allerChez(w)
     })()
 
     let t0 = { x: 0, y: 0 }
@@ -470,6 +489,8 @@ export const courrier: GameDef = {
     return () => {
       if (fini) return
       fini = true
+      offArrivee()
+      offDemande()
       wrap.removeEventListener('pointerdown', bas)
       wrap.removeEventListener('pointerup', haut)
       wrap.removeEventListener('click', clic)

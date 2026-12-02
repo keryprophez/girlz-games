@@ -1,8 +1,9 @@
-/* @version 2026-11-26 17:47 */
+/* @version 2026-12-02 10:00 */
 import type { Who } from './mine'
 import type { Lettre, Objet, Prefs, Vocal } from './courrier'
 import type { Coffre } from './courrierdb'
 import { cleDe, lireLettre, lirePrefs, type LettreFil, type ObjetFil, type PrefsFil } from './courrierfil'
+import { posteeIci } from './facteur'
 
 /* LE COFFRE EN LIGNE du Courrier (26/11, troisième exception de la règle 3,
    choisie par le père) : les lettres vivent sur Cloudflare, par le Worker
@@ -24,7 +25,9 @@ import { cleDe, lireLettre, lirePrefs, type LettreFil, type ObjetFil, type Prefs
      n'a que les brouillons de l'appareil (le jeu montre le nuage).
    - La première fois (`MARQUE`), ce que l'appareil gardait déjà part en ligne ;
      sa base n'est pas effacée.
-   - Chaque appel a un délai, tenu même si `fetch` ignore le signal. */
+   - Chaque appel a un délai, tenu même si `fetch` ignore le signal.
+   - Une lettre postée d'ici est signalée au facteur AVANT d'être écrite : sa
+     carte « Nouveau message » ne sort pas sur cet appareil (2/12). */
 
 export const MARQUE = 'ferme:courrier:migre'
 const QUI: Who[] = ['jade', 'joyce']
@@ -222,6 +225,7 @@ export function coffreEnLigne(local: Coffre, o: { fetch?: Fetch; marque?: Marque
         const loin = (await pousser(x)) === 'ok'
         return ici || loin
       }
+      if (l.etat === 'postee') posteeIci(l.id)
       if ((await pousser(x)) !== 'ok') return false
       // La copie de l'appareil (un ancien brouillon) n'a plus lieu d'être
       void local.jeterLettre(l.id)

@@ -1,4 +1,4 @@
-/* @version 2026-11-26 13:29 */
+/* @version 2026-12-02 10:00 */
 import { sfx } from '../core/sfx'
 import { buzz } from '../core/audio'
 import { isPaused, onPause } from '../core/session'
@@ -35,7 +35,7 @@ const CACHETS: Record<string, string> = {
   patte: '<ellipse cx="50" cy="60" rx="17" ry="13"/><circle cx="31" cy="43" r="8"/><circle cx="43" cy="32" r="8"/><circle cx="57" cy="32" r="8"/><circle cx="69" cy="43" r="8"/>'
 }
 /** La pastille de cire, son bord irrégulier, son motif en creux. */
-function cireSVG(seal: string, clip = '') {
+export function cireSVG(seal: string, clip = '') {
   let d = ''
   for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.283, r = 44 + Math.sin(a * 5 + 1) * 2.2 + Math.sin(a * 9) * 1.6; d += `${k ? 'L' : 'M'}${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}` }
   return `<svg viewBox="0 0 100 100" style="${clip}"><path d="${d}Z" fill="#B3202E"/><circle cx="50" cy="50" r="35" fill="#9C1724"/><circle cx="50" cy="51.5" r="34" fill="#C22D3A"/><g fill="#8F1420" class="co-motif">${CACHETS[seal] ?? ''}</g><path d="M22 32a34 34 0 0 1 26-17" stroke="#fff" stroke-opacity=".4" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`

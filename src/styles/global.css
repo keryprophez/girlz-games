@@ -1,4 +1,4 @@
-/* @version 2026-11-26 13:29 */
+/* @version 2026-12-02 10:00 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -308,6 +308,43 @@ button.chip:active{transform:scale(.92);}
   background:var(--ink);color:#fff;font-weight:600;padding:10px 20px;border-radius:99px;font-size:14.5px;
   transition:transform .4s var(--spring);box-shadow:var(--e2);}
 #toast.show{transform:translateX(-50%) translateY(0);}
+
+/* ---- La carte du facteur (2/12) : « Nouveau message de… », en haut à droite,
+   sous les boutons ronds (z 8), sous le toast (12). La silhouette dans sa
+   couleur (--c), la vraie enveloppe postée (--env) et son cachet. ---- */
+.facteur{position:fixed;top:66px;right:12px;z-index:11;display:flex;align-items:center;gap:14px;
+  width:min(410px,calc(100vw - 24px));padding:10px 14px 10px 10px;border:3px solid var(--c);border-radius:26px;
+  background:rgba(255,249,240,.96);backdrop-filter:blur(10px);box-shadow:var(--e2);cursor:pointer;
+  font-family:inherit;color:var(--ink);text-align:left;touch-action:manipulation;
+  animation:facteurVient .6s var(--spring) both;}
+.facteur.part{animation:facteurPart .45s ease-in both;}
+/* À l'accueil, pas de barre ronde : la carte monte sur les boutons de l'en-tête (son, micro,
+   minuteur), au-dessus des onglets ; plus bas, elle cacherait des tuiles */
+body:not(.playing) .facteur{top:8px;}
+.facteur:active{transform:scale(.96);}
+@keyframes facteurVient{from{transform:translateX(calc(100% + 30px));}to{transform:none;}}
+@keyframes facteurPart{to{transform:translateX(calc(100% + 30px));opacity:0;}}
+.facteur-qui{position:relative;flex:none;width:78px;height:78px;border-radius:50%;display:flex;align-items:flex-end;
+  justify-content:center;overflow:hidden;background:color-mix(in srgb,var(--c) 26%,#fff);}
+.facteur-qui::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 0 var(--c);
+  animation:facteurOnde 1.6s ease-out .5s 3;}
+@keyframes facteurOnde{to{box-shadow:0 0 0 14px transparent;}}
+.facteur-mot{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.05;}
+.facteur-mot i{font-style:normal;font-weight:600;font-size:17px;color:var(--ink-soft);}
+.facteur-mot b{font-family:'Baloo 2';font-weight:800;font-size:31px;color:color-mix(in srgb,var(--c) 62%,#45362A);
+  white-space:nowrap;}
+.facteur-env{position:relative;flex:none;width:96px;height:62px;border-radius:9px;
+  background:linear-gradient(rgba(255,255,255,.2),rgba(69,54,42,.06)),var(--env);
+  box-shadow:0 3px 8px rgba(69,54,42,.22);transform-origin:50% 90%;
+  animation:facteurFretille 1.9s ease-in-out .55s infinite;}
+.facteur-rabat{position:absolute;left:0;right:0;top:0;height:64%;border-radius:9px 9px 0 0;
+  background:color-mix(in srgb,var(--env) 82%,#5a3a28);clip-path:polygon(0 0,100% 0,50% 100%);}
+.facteur-cire{position:absolute;left:50%;top:64%;width:34px;height:34px;transform:translate(-50%,-50%);
+  filter:drop-shadow(0 2px 2px rgba(69,54,42,.3));}
+.facteur-cire svg{display:block;width:100%;height:100%;}
+@keyframes facteurFretille{0%,62%,100%{transform:rotate(-7deg);}70%{transform:rotate(7deg);}
+  78%{transform:rotate(-9deg);}86%{transform:rotate(5deg);}94%{transform:rotate(-7deg);}}
+@media (prefers-reduced-motion:reduce){.facteur,.facteur.part{animation-duration:.01s;}.facteur-env,.facteur-qui::after{animation:none;}}
 
 /* ---- Arène partagée (jeux d'action DOM) ---- */
 .arena{position:relative;width:100%;max-width:560px;height:56vh;max-height:480px;min-height:280px;
