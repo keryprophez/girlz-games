@@ -3,7 +3,7 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import { annoncer, surArrivee, type Arrivee } from '../core/facteur'
 import { girl, whoOf, type Who } from '../core/mine'
 import { tone } from '../core/audio'
-import { cireSVG } from '../games/courrier-envoi'
+import { cireSVG } from '../core/cire'
 
 /* LA CARTE DU FACTEUR (2/12) : « Nouveau message de Joyce » glisse en haut à
    droite, sous les boutons ronds, par-dessus n'importe quel jeu. Jade ne lit

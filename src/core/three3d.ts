@@ -345,6 +345,11 @@ const MAPS = [
   'clearcoatMap', 'transmissionMap', 'thicknessMap', 'sheenColorMap', 'gradientMap'
 ]
 
+/** Ressources GPU partagées entre plusieurs scènes (ex. prototypes en cache de
+    `loadModel`) : jamais détruites par `disposeTree` quand un jeu se ferme. */
+const sharedGpu = new WeakSet<object>()
+export function markSharedGpu(res: object) { sharedGpu.add(res) }
+
 export function disposeTree(T: T3, root: import('three').Object3D) {
   const geos = new Set<import('three').BufferGeometry>()
   const mats = new Set<import('three').Material>()
@@ -353,11 +358,14 @@ export function disposeTree(T: T3, root: import('three').Object3D) {
     if (m.geometry) geos.add(m.geometry)
     if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(mm => mats.add(mm))
   })
-  geos.forEach(g => g.dispose())
+  geos.forEach(g => { if (!sharedGpu.has(g)) g.dispose() })
   mats.forEach(m => {
     const slots = m as unknown as Record<string, { dispose?: () => void } | undefined>
-    for (const k of MAPS) slots[k]?.dispose?.()
-    m.dispose()
+    for (const k of MAPS) {
+      const t = slots[k]
+      if (t && !sharedGpu.has(t)) t.dispose?.()
+    }
+    if (!sharedGpu.has(m)) m.dispose()
   })
   // Vide la scène pour libérer les références JS
   while (root.children.length) root.remove(root.children[0])
@@ -435,22 +443,33 @@ export function bumpyNormal(T: T3, strength = 22, repeat = 1) {
   const img = g.createImageData(256, 256)
   const h = new Float32Array(256 * 256)
   for (let i = 0; i < h.length; i++) h[i] = Math.random()
-  // Lissage : le bruit brut donne un relief sale, un flou léger le rend organique
+  // Lissage séparable 5×5 (passe horizontale puis verticale : 2,5× plus rapide)
+  const tmp = new Float32Array(h.length)
   const s = new Float32Array(h.length)
   for (let y = 0; y < 256; y++) {
+    const row = y * 256
     for (let x = 0; x < 256; x++) {
-      let sum = 0
-      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
-        sum += h[((y + dy + 256) % 256) * 256 + ((x + dx + 256) % 256)]
-      }
-      s[y * 256 + x] = sum / 25
+      tmp[row + x] = (
+        h[row + ((x + 254) & 255)] + h[row + ((x + 255) & 255)] + h[row + x] +
+        h[row + ((x + 1) & 255)] + h[row + ((x + 2) & 255)]
+      ) * 0.2
     }
   }
   for (let y = 0; y < 256; y++) {
+    const r0 = ((y + 254) & 255) * 256, r1 = ((y + 255) & 255) * 256, r2 = y * 256
+    const r3 = ((y + 1) & 255) * 256, r4 = ((y + 2) & 255) * 256
     for (let x = 0; x < 256; x++) {
-      const i = y * 256 + x
-      const dx = (s[y * 256 + ((x + 1) % 256)] - s[y * 256 + ((x + 255) % 256)]) * strength
-      const dy = (s[((y + 1) % 256) * 256 + x] - s[((y + 255) % 256) * 256 + x]) * strength
+      s[r2 + x] = (tmp[r0 + x] + tmp[r1 + x] + tmp[r2 + x] + tmp[r3 + x] + tmp[r4 + x]) * 0.2
+    }
+  }
+  for (let y = 0; y < 256; y++) {
+    const row = y * 256
+    const up = ((y + 255) & 255) * 256
+    const dn = ((y + 1) & 255) * 256
+    for (let x = 0; x < 256; x++) {
+      const i = row + x
+      const dx = (s[row + ((x + 1) & 255)] - s[row + ((x + 255) & 255)]) * strength
+      const dy = (s[dn + x] - s[up + x]) * strength
       img.data[i * 4] = Math.max(0, Math.min(255, 128 - dx * 127))
       img.data[i * 4 + 1] = Math.max(0, Math.min(255, 128 - dy * 127))
       img.data[i * 4 + 2] = 255
@@ -500,18 +519,36 @@ export function loadModel(kit: string, name: string): Promise<import('three').Gr
         if (!o.isMesh) return
         o.castShadow = true
         o.receiveShadow = true
+        if (o.geometry) sharedGpu.add(o.geometry)
         // Kenney sort ses kits en filtrage « plus proche » : ça pixellise à
         // l'écran. On repasse en linéaire, la texture est un atlas de couleurs.
-        const m = o.material as import('three').MeshStandardMaterial | undefined
-        if (m?.map) { m.map.magFilter = T.LinearFilter; m.map.minFilter = T.LinearMipmapLinearFilter; m.map.needsUpdate = true }
-        if (m) { m.roughness = 0.62; m.metalness = 0.02 }
+        const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : []
+        for (const mat of mats) {
+          sharedGpu.add(mat)
+          const m = mat as import('three').MeshStandardMaterial
+          if (m.map) { m.map.magFilter = T.LinearFilter; m.map.minFilter = T.LinearMipmapLinearFilter; m.map.needsUpdate = true }
+          m.roughness = 0.62; m.metalness = 0.02
+          const slots = mat as unknown as Record<string, object | undefined>
+          for (const k of MAPS) if (slots[k]) sharedGpu.add(slots[k]!)
+        }
       })
       return gltf.scene as unknown as import('three').Group
     })()
     models.set(key, p)
     p.catch(() => models.delete(key))
   }
-  return p.then(g => g.clone(true))
+  // Chaque clone reçoit ses propres matériaux (évite que `plainify` ou une
+  // teinte ne contamine les autres jeux), tout en partageant géométries et
+  // textures protégées par `sharedGpu`.
+  return p.then(g => {
+    const clone = g.clone(true)
+    clone.traverse(obj => {
+      const o = obj as import('three').Mesh
+      if (!o.isMesh || !o.material) return
+      o.material = Array.isArray(o.material) ? o.material.map(m => m.clone()) : o.material.clone()
+    })
+    return clone
+  })
 }
 
 /** Met un modèle à l'échelle voulue et le pose sur son point le plus bas. */

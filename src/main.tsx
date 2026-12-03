@@ -29,5 +29,8 @@ updateSW = registerSW({
 new MutationObserver(applyUpdate).observe(document.body, { attributes: true, attributeFilter: ['class'] })
 
 ReactDOM.createRoot(document.getElementById('root')!).render(<App />)
+// Protège IndexedDB (dessins de l'Atelier, brouillons du Courrier) et le cache
+// d'images contre l'éviction automatique d'Android lorsque le disque se remplit.
+void navigator.storage?.persist?.().catch(() => { /* refusé : sans incidence */ })
 // `?fps` dans l'adresse : compteur d'images pour régler la 3D sur la tablette
 startFpsProbe()

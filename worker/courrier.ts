@@ -22,9 +22,17 @@ import {
   cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
   rang, texteDe, type EtatFil
 } from '../src/core/courrierfil'
+import { allowed, type RateLimiterLike } from './access'
 
 /** Les liaisons de wrangler.jsonc ; sans elles (pas encore branchées), 503. */
-export type CourrierEnv = { DB?: D1Database; COURRIER?: R2Bucket }
+export type CourrierEnv = { DB?: D1Database; COURRIER?: R2Bucket; COURRIER_LIMITER?: RateLimiterLike }
+
+const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+function estPng(buf: ArrayBuffer): boolean {
+  if (buf.byteLength < PNG_SIG.length) return false
+  const b = new Uint8Array(buf, 0, PNG_SIG.length)
+  return PNG_SIG.every((v, i) => b[i] === v)
+}
 
 const MAX_PREFS_OCTETS = 8 * 1024
 
@@ -130,6 +138,7 @@ async function poserFichier(request: Request, db: D1Database, r2: R2Bucket, id: 
   if (avant && (avant.jetee || avant.etat !== 'brouillon')) return refus('fige')
   const corps = await lireCorps(request, genre === 'peinture' ? MAX_PEINTURE : MAX_VOIX_OCTETS)
   if (corps instanceof Response) return corps
+  if (genre === 'peinture' && !estPng(corps)) return vide(415)
   await r2.put(cleDe(id, nom), corps, { httpMetadata: { contentType: type } })
   return json({ ok: true })
 }
@@ -138,7 +147,7 @@ async function lireFichier(r2: R2Bucket, id: string, nom: string): Promise<Respo
   if (!ID.test(id) || !nomFichier(nom)) return vide(400)
   const o = await r2.get(cleDe(id, nom))
   if (!o) return vide(404)
-  return new Response(await o.arrayBuffer(), { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream' } })
+  return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream' } })
 }
 
 async function reglages(request: Request, db: D1Database, qui: string): Promise<Response> {
@@ -163,6 +172,7 @@ async function reglages(request: Request, db: D1Database, qui: string): Promise<
 export async function courrier(request: Request, url: URL, env: CourrierEnv): Promise<Response> {
   const { DB: db, COURRIER: r2 } = env
   if (!db || !r2) return vide(503)
+  if (!(await allowed(request, env.COURRIER_LIMITER))) return vide(429)
   const m = request.method
   // Seule l'app elle-même écrit (le navigateur envoie Origin sur un PUT ou un POST)
   const origin = request.headers.get('Origin')

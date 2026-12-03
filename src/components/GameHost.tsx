@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { familyDoll, useFerme } from '../core/store'
-import { gameById } from '../games'
+import { gameById, loadGame } from '../games'
 import type { FinishPayload, GameContext, Op, Tier } from '../core/types'
 import { toast } from '../core/utils'
 import { confetti, FX } from '../core/fx'
@@ -152,6 +152,7 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
   const [result, setResult] = useState<FinishPayload | null>(null)
   const [runId, setRunId] = useState(0)
   const [crashed, setCrashed] = useState(false)
+  const [crashInfo, setCrashInfo] = useState('')
   // Tant que la difficulté n'est pas choisie, le jeu n'est pas monté ; un
   // jeu sans niveau (et sans « à deux ») démarre aussitôt
   const [tier, setTier] = useState<Tier | null>(game.noTier && !game.duo && !game.variants ? 'easy' : null)
@@ -196,6 +197,11 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
 
   const goHome = () => { setPaused(false); onHome() }
 
+  // Précharge le module du jeu dès l'ouverture (pendant le choix de niveau ou de variante)
+  useEffect(() => {
+    void loadGame(game).catch(() => { /* géré au montage */ })
+  }, [game])
+
   // Filet anti-crash : une exception dans un timer, un handler ou une promesse
   // d'un jeu affiche un écran « Oups » au lieu de laisser un plateau figé
   const safeCleanup = () => {
@@ -204,16 +210,31 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
     try { cleanupRef.current?.() } catch (err) { console.error(err) }
     cleanupRef.current = null
   }
+  const crashText = (raw: unknown) => {
+    const msg = raw instanceof Error ? `${raw.name}: ${raw.message}` : typeof raw === 'string' ? raw : String(raw ?? '')
+    return msg.replace(/\s+/g, ' ').trim().slice(0, 120)
+  }
   useEffect(() => {
     // La musique et la voix se taisent aussi : rien ne joue sous « Oups »
-    const onErr = () => { safeCleanup(); stopMusic(); shutUp(); setCrashed(true) }
+    const onErr = (ev: ErrorEvent) => {
+      // Bruit bénin de Chromium lors d'un redimensionnement rapide (jamais un vrai crash)
+      if (typeof ev.message === 'string' && ev.message.includes('ResizeObserver loop')) return
+      const detail = crashText(ev.error ?? ev.message)
+      console.error(`[${gameId}] erreur :`, ev.error ?? ev.message)
+      safeCleanup(); stopMusic(); shutUp(); setCrashInfo(detail); setCrashed(true)
+    }
+    const onRej = (ev: PromiseRejectionEvent) => {
+      const detail = crashText(ev.reason)
+      console.error(`[${gameId}] promesse rejetée :`, ev.reason)
+      safeCleanup(); stopMusic(); shutUp(); setCrashInfo(detail); setCrashed(true)
+    }
     window.addEventListener('error', onErr)
-    window.addEventListener('unhandledrejection', onErr)
+    window.addEventListener('unhandledrejection', onRej)
     return () => {
       window.removeEventListener('error', onErr)
-      window.removeEventListener('unhandledrejection', onErr)
+      window.removeEventListener('unhandledrejection', onRej)
     }
-  }, [])
+  }, [gameId])
 
   // Pause : onglet en arrière-plan, minuteur parental, bouton pause.
   // La musique se tait, la boucle 3D se fige (three3d), les timers de partie
@@ -313,29 +334,35 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
     // après le passage en plein écran (fenêtre qui change de taille), sinon
     // l'arène est mesurée trop petite puis saute. Le carton titre couvre.
     let mounted = false
+    let cancelled = false
     let raf = 0
     const doMount = () => {
-      if (mounted) return
+      if (mounted || cancelled) return
       mounted = true
       document.removeEventListener('fullscreenchange', doMount)
       raf = requestAnimationFrame(() => {
-        try {
-          const off = game.mount(ctx)
+        if (cancelled) return
+        void loadGame(game).then(def => {
+          if (cancelled || !session.running) return
+          const off = def.mount(ctx)
           // La main qui montre : Créer laisse le temps de contempler
           // Une main par variante (la pizza et le gâteau n'ont pas les mêmes gestes)
           const handId = game.variants ? game.id + ':' + ctx.variant : game.id
-          const hand = game.hand ? coachHand(ctx, handId, game.hand, creative ? 15000 : 7000) : null
+          const hand = def.hand ? coachHand(ctx, handId, def.hand, creative ? 15000 : 7000) : null
           cleanupRef.current = () => { hand?.(); off() }
-        } catch (err) {
-          console.error(err)
+        }).catch(err => {
+          if (cancelled) return
+          console.error(`[${gameId}] échec du montage :`, err)
+          setCrashInfo(crashText(err))
           setCrashed(true)
-        }
+        })
       })
     }
     const waitFs = document.fullscreenEnabled && !document.fullscreenElement && runId === 0
     if (waitFs) document.addEventListener('fullscreenchange', doMount)
     const mountT = window.setTimeout(doMount, waitFs ? 350 : 0)
     return () => {
+      cancelled = true
       cancelAnimationFrame(raf)
       clearTimeout(mountT)
       document.removeEventListener('fullscreenchange', doMount)
@@ -535,9 +562,10 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
             <h2>Oups !</h2>
             <p>Le jeu a eu un petit pépin… Ce n'est pas de ta faute !</p>
             <div className="rbtns">
-              <button className="bigbtn primary" onClick={() => { setCrashed(false); setRunId(r => r + 1) }}><Svg html={ICON.replay} /> Réessayer</button>
+              <button className="bigbtn primary" onClick={() => { setCrashed(false); setCrashInfo(''); setRunId(r => r + 1) }}><Svg html={ICON.replay} /> Réessayer</button>
               <button className="bigbtn ghost" onClick={goHome}><Svg html={ICON.home} /> Menu</button>
             </div>
+            {crashInfo && <div className="retryhint" style={{ opacity: 0.55, fontSize: 11, marginTop: 10 }}>{gameId} · {crashInfo}</div>}
           </div>
         </div>
       )}

@@ -7,8 +7,10 @@ import { cacheter, timbrer, poster, ouvrir, type Enveloppe, type Lettre } from '
 import type { Boites } from '../core/boites3d'
 import type { HandMove } from '../core/hand'
 import { aplatir, gommeHTML } from './courrier-feuille'
-import { heartD, starD } from '../core/pinceaux'
+import { CACHETS, cireSVG } from '../core/cire'
 import type { Contexte, Ecran } from './courrier'
+
+export { cireSVG }
 
 /* LA CÉRÉMONIE du Courrier.
    L'envoi (`envoyer`) : plier la feuille vers le haut, puis vers la droite (le
@@ -28,18 +30,6 @@ import type { Contexte, Ecran } from './courrier'
 
 const COULEURS = ['#F58FB8', '#FFB84D', '#7CCB8F', '#6FC3EA', '#B197FC', '#F4E3C3']
 const TIMBRES = ['duck', 'chick', 'cat', 'rabbit', 'cow', 'pig', 'sheep', 'horse'].map(a => 'animal:' + a)
-const CACHETS: Record<string, string> = {
-  coeur: `<path d="${heartD(50, 54, 40)}"/>`,
-  etoile: `<path d="${starD(50, 51, 26)}"/>`,
-  fleur: [0, 1, 2, 3, 4].map(k => `<circle cx="${(50 + Math.cos(k * 1.257 - 1.57) * 15).toFixed(1)}" cy="${(50 + Math.sin(k * 1.257 - 1.57) * 15).toFixed(1)}" r="11"/>`).join('') + '<circle cx="50" cy="50" r="7" class="centre"/>',
-  patte: '<ellipse cx="50" cy="60" rx="17" ry="13"/><circle cx="31" cy="43" r="8"/><circle cx="43" cy="32" r="8"/><circle cx="57" cy="32" r="8"/><circle cx="69" cy="43" r="8"/>'
-}
-/** La pastille de cire, son bord irrégulier, son motif en creux. */
-export function cireSVG(seal: string, clip = '') {
-  let d = ''
-  for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.283, r = 44 + Math.sin(a * 5 + 1) * 2.2 + Math.sin(a * 9) * 1.6; d += `${k ? 'L' : 'M'}${(50 + Math.cos(a) * r).toFixed(1)} ${(50 + Math.sin(a) * r).toFixed(1)}` }
-  return `<svg viewBox="0 0 100 100" style="${clip}"><path d="${d}Z" fill="#B3202E"/><circle cx="50" cy="50" r="35" fill="#9C1724"/><circle cx="50" cy="51.5" r="34" fill="#C22D3A"/><g fill="#8F1420" class="co-motif">${CACHETS[seal] ?? ''}</g><path d="M22 32a34 34 0 0 1 26-17" stroke="#fff" stroke-opacity=".4" stroke-width="5" fill="none" stroke-linecap="round"/></svg>`
-}
 const TAMPON = '<svg viewBox="0 0 120 80" class="co-oblit"><circle cx="38" cy="40" r="30" fill="none" stroke="#33407A" stroke-width="4"/><circle cx="38" cy="40" r="22" fill="none" stroke="#33407A" stroke-width="2"/><path d="M72 24c8-6 14 6 22 0s14 6 22 0M72 40c8-6 14 6 22 0s14 6 22 0M72 56c8-6 14 6 22 0s14 6 22 0" fill="none" stroke="#33407A" stroke-width="4"/></svg>'
 
 /** L'enveloppe (son dos à rabat, sa face à timbre et adresse). `poste` : le tampon est sur le timbre. */

@@ -28,5 +28,6 @@ export function boardSize(base: number): number {
 }
 
 export function toast(msg: string) {
+  if (typeof window === 'undefined') return
   window.dispatchEvent(new CustomEvent('ferme:toast', { detail: msg }))
 }

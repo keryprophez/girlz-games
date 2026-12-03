@@ -37,7 +37,10 @@
     { "name": "ACCES_LIMITER", "namespace_id": "8303", "simple": { "limit": 10, "period": 60 } },
     // Les dessins montrés à Claude : 12 par minute (trois essais par dessin,
     // c'est déjà beaucoup pour une enfant ; un robot, lui, est freiné)
-    { "name": "DEVINE_LIMITER", "namespace_id": "8304", "simple": { "limit": 12, "period": 60 } }
+    { "name": "DEVINE_LIMITER", "namespace_id": "8304", "simple": { "limit": 12, "period": 60 } },
+    // Le Courrier (D1 + R2 + facteur) : 120 requêtes par minute par IP
+    // (très large pour deux appareils, bloque une boucle folle)
+    { "name": "COURRIER_LIMITER", "namespace_id": "8305", "simple": { "limit": 120, "period": 60 } }
   ],
   // Les lettres du Courrier (26/11, troisième exception de la règle 3) : le
   // texte dans D1, les dessins et les voix dans R2 (privé), lus seulement par

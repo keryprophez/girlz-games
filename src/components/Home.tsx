@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useFerme } from '../core/store'
-import { WORLDS } from '../games'
+import { WORLDS, preloadGame } from '../games'
 import { sFlip } from '../core/audio'
 import { VoiceStudio } from './VoiceStudio'
 import { TimerButton } from './PlayTimer'
@@ -39,6 +39,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
   const launch = (tile: HTMLElement, id: string, sq: string, badge: string) => {
     if (launching.current) return
     launching.current = true
+    preloadGame(id)
     sFlip()
     const from = (tile.querySelector('.sq, .gc-img') || tile).getBoundingClientRect()
     const z = document.createElement('div')
