@@ -1340,6 +1340,49 @@ body.playing #cpCanvas{max-height:calc(100vh - 160px);}
 .pt-parentbtn:active{transform:scale(.93);}
 .pt-lock-modal{animation:enter .3s var(--spring);}
 
+/* Coin parent (derrière question de grand) */
+.modal.pc-modal{width:min(820px,94vw);max-width:none;max-height:88vh;padding:18px 20px;text-align:left;display:flex;flex-direction:column;overflow:hidden;}
+.pc-wrap{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:hidden;}
+.pc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.pc-head h2{margin:0;font-size:20px;margin-right:auto;}
+.pc-tabs{display:flex;gap:6px;}
+.pc-tabs button,.pc-pills button{border:2px solid #E8DFD3;background:#FFF9F0;color:var(--ink);border-radius:999px;padding:6px 14px;font:700 13px 'Baloo 2';cursor:pointer;}
+.pc-tabs button.sel,.pc-pills button.sel{background:var(--c,#FF7B6B);border-color:var(--c,#FF7B6B);color:#fff;}
+.pc-close{border:none;background:#F3ECE2;color:var(--ink);width:34px;height:34px;border-radius:50%;font-weight:700;cursor:pointer;}
+.pc-body{overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px;}
+.pc-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.pc-pills{display:flex;gap:5px;}
+.pc-meta{font-size:13px;color:var(--muted);margin-left:auto;}
+.pc-potager{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px;align-items:start;}
+.pc-grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px;font:700 11px/1 'Baloo 2';}
+.pc-row-frag{display:contents;}
+.pc-hdr{display:grid;place-items:center;height:24px;color:var(--muted);}
+.pc-cell{display:grid;place-items:center;height:24px;border-radius:6px;font-size:11px;}
+.pc-cell.s-unseen,.pc-legend i.s-unseen{background:#F1EAE0;color:#A69788;}
+.pc-cell.s-hard,.pc-legend i.s-hard{background:#FFD6D2;color:#A12722;}
+.pc-cell.s-work,.pc-legend i.s-work{background:#FFF0B8;color:#8A6200;}
+.pc-cell.s-known,.pc-legend i.s-known{background:#CBEFD3;color:#1D6A35;}
+.pc-cell.s-heart,.pc-legend i.s-heart{background:#4FB86D;color:#fff;}
+.pc-side{display:flex;flex-direction:column;gap:12px;}
+.pc-legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--muted);}
+.pc-legend span{display:inline-flex;align-items:center;gap:4px;}
+.pc-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;}
+.pc-hard b,.pc-others b,.pc-col b{display:block;font-size:13px;margin-bottom:6px;}
+.pc-chips{display:flex;flex-wrap:wrap;gap:5px;}
+.pc-chip{background:#FFE3E0;color:#A12722;padding:3px 9px;border-radius:999px;font:700 12px 'Baloo 2';}
+.pc-empty{margin:0;font-size:13px;color:var(--muted);}
+.pc-olist{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;}
+.pc-oitem,.pc-uitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:#FAF4EB;font-size:13px;}
+.pc-oitem b,.pc-uitem b{margin:0;font-size:12px;color:#5C4A3B;}
+.pc-uitem i{font-style:normal;font-weight:500;color:var(--muted);margin-left:4px;}
+.pc-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.pc-ulist,.pc-never{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;}
+.pc-ngrp{padding:8px 10px;border-radius:10px;background:#FAF4EB;font-size:12px;line-height:1.45;}
+.pc-ngrp em{display:block;font-style:normal;font-weight:700;color:var(--ink);margin-bottom:2px;}
+.pc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #EFE6DA;}
+.pc-reset{padding:8px 14px;font-size:13px;}
+@media(max-width:680px){.pc-potager,.pc-cols{grid-template-columns:1fr;}}
+
 /* ============================================================
    LA CHENILLE / FEU D'ARTIFICE
    ============================================================ */
@@ -2505,6 +2548,16 @@ body.playing .po-card{max-width:880px;}
 .co-obj .co-g-emo{display:block;font-size:11.3cqw;line-height:1.1;font-family:system-ui,sans-serif;}
 .co-obj .co-g-animal{display:block;width:16cqw;height:16cqw;pointer-events:none;}
 .co-obj .co-g-photo{display:block;width:15cqw;height:15cqw;border-radius:2.2cqw;border:.8cqw solid #fff;box-shadow:0 2px 8px rgba(69,54,42,.25);pointer-events:none;object-fit:cover;}
+.co-obj .co-polaroid{display:flex;flex-direction:column;align-items:center;width:22cqw;padding:.9cqw .9cqw 1.3cqw;border-radius:1.4cqw;background:#fff;box-shadow:0 3px 12px rgba(69,54,42,.26);pointer-events:none;}
+.co-obj .co-polaroid img,.co-obj .co-polaroid-vide{display:block;width:100%;aspect-ratio:4/3;border-radius:.7cqw;object-fit:cover;background:#EFE6DA;}
+.co-obj .co-polaroid i{margin-top:.5cqw;font:700 1.65cqw/1.1 'Baloo 2',system-ui,sans-serif;font-style:normal;color:#5C4A3B;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.co-fantome .co-polaroid{display:flex;flex-direction:column;align-items:center;width:146px;padding:6px 6px 8px;border-radius:12px;background:#fff;box-shadow:0 8px 18px rgba(69,54,42,.3);}
+.co-fantome .co-polaroid img{width:100%;height:auto;aspect-ratio:4/3;border-radius:6px;object-fit:cover;}
+.co-fantome .co-polaroid i{margin-top:4px;font:700 12px/1 'Baloo 2',system-ui,sans-serif;font-style:normal;color:#5C4A3B;}
+.co-collant-crea{width:auto;min-width:86px;padding:5px 6px 4px;display:flex;flex-direction:column;gap:2px;}
+.co-collant-crea img{width:72px;height:54px;border-radius:10px;}
+.co-collant-crea i{font:700 10px/1 'Baloo 2',system-ui,sans-serif;font-style:normal;color:#5C4A3B;max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.co-crea-vide{display:inline-flex;align-items:center;height:78px;padding:0 16px;font:600 14px/1.2 'Fredoka',system-ui,sans-serif;color:#8A7766;white-space:nowrap;}
 .co-obj .co-g-forme{display:block;width:13.5cqw;height:13.5cqw;overflow:visible;filter:drop-shadow(0 2px 2px rgba(69,54,42,.2));}
 .co-bin{position:absolute;right:10px;bottom:10px;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;box-shadow:var(--e2);z-index:5;transition:transform .2s var(--spring);}
 .co-bin[hidden]{display:none;}

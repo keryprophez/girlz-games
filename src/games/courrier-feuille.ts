@@ -9,7 +9,8 @@ import { useFerme } from '../core/store'
 import { isSoundOn } from '../core/audio'
 import { isPaused } from '../core/session'
 import { BRUSHES, BRUSH_ICON, BRUSH_NAME, ERASER_ICON, PALETTE, SIZES, heartD, starD, svgI, dab, segment, endStroke, newStroke, type Brush, type Stroke, type Trait } from '../core/pinceaux'
-import { FW, FH, MAX_OBJETS, MAX_VOIX, borner, pincer, vierge, type Gomme, type Lettre, type Objet, type Texte, type Vocal, type XY } from '../core/courrier'
+import { FW, FH, MAX_OBJETS, MAX_PHOTOS, MAX_VOIX, borner, pincer, vierge, type Gomme, type Lettre, type Objet, type Photo, type Texte, type Vocal, type XY } from '../core/courrier'
+import { creationsDe, type CreationPhoto } from '../core/creations'
 import { Saisie, sansEmojis, vide, vus } from '../core/saisie'
 import { enregistrer, jouer, taire, barresHTML, MAX_S, type Prise, type Son } from '../core/vocal'
 import type { HandMove } from '../core/hand'
@@ -71,10 +72,22 @@ export function poser(el: HTMLElement, o: Objet) {
   el.style.top = o.y / FH * 100 + '%'
   el.style.transform = `translate(-50%,-50%) rotate(${o.r}rad) scale(${o.s})`
 }
+/** URL temporaires des photos de créations posées sur la feuille (mises en cache par `Blob`). */
+const photoUrls = new WeakMap<Blob, string>()
+const photoUrlOf = (b: Blob): string => {
+  if (!b.size) return ''
+  let u = photoUrls.get(b)
+  if (!u) { u = URL.createObjectURL(b); photoUrls.set(b, u) }
+  return u
+}
+const polaroidHTML = (src: string, legende?: string) =>
+  `<span class="co-polaroid">${src ? `<img src="${src}" alt="" draggable="false">` : '<span class="co-polaroid-vide"></span>'}${legende ? `<i>${esc(legende)}</i>` : ''}</span>`
+
 /** Habille un objet. `curseur` : le texte qu'on écrit ; `couleur` : celle des voix (la fille qui écrit). */
 export function habiller(el: HTMLElement, o: Objet, couleur: string, curseur: number | null = null) {
   el.className = 'co-obj co-obj-' + o.k
   if (o.k === 'gomme') el.innerHTML = gommeHTML(o.src)
+  else if (o.k === 'photo') el.innerHTML = polaroidHTML(photoUrlOf(o.image), o.legende)
   else if (o.k === 'texte') {
     el.style.color = o.couleur
     el.style.fontFamily = pile(o.police)
@@ -390,7 +403,17 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
   window.addEventListener('pointercancel', haut)
 
   /* --- Les plateaux --- */
-  let onglet: 'animal' | 'emoji' | 'forme' | 'photo' = 'animal', theme: Theme = 'ferme'
+  let onglet: 'animal' | 'emoji' | 'forme' | 'photo' | 'crea' = 'animal', theme: Theme = 'ferme'
+  let mesCreas: CreationPhoto[] = []
+  let creasChargees = false
+  void creationsDe(x.qui).then(list => {
+    if (!vivant) { list.forEach(cr => cr.liberer?.()); return }
+    mesCreas = list
+    creasChargees = true
+    if (mode === 'colle' && onglet === 'crea') plateau()
+  })
+  const nPhotos = () => l.objets.filter(ob => ob.k === 'photo').length
+  const CREA_ICON = svgI('<rect x="7" y="7" width="34" height="34" rx="5" fill="#fff" stroke="#E0A8BC" stroke-width="2.5"/><rect x="11" y="11" width="26" height="20" rx="2.5" fill="#DDF0FF"/><path d="M11 28l7-7 5 5 4-4 10 9H11z" fill="#7CCB8F"/><circle cx="30" cy="17" r="3" fill="#FFD43B"/>')
   const pal = (cur: string) => `<div class="co-pal">${PALETTE.map(p => `<button data-c="${p}" class="${p === cur ? 'sel' : ''}" style="background:${p}" aria-label="Couleur"></button>`).join('')}</div>`
   function plateau() {
     tray.className = 'co-tray t-' + mode
@@ -415,13 +438,18 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
         <span class="tool-item"><button class="sn-tool co-mini ${st.eraser ? 'sel' : ''}" data-b="gomme" aria-label="Gomme">${ERASER_ICON}</button><i class="tool-cap">Gomme</i></span></div>
         <div class="co-rang">${pal(st.color)}<div class="co-tailles">${SIZES.map((_, i) => `<button data-s="${i}" class="${st.size === i ? 'sel' : ''}" aria-label="Taille"><b style="width:${10 + i * 9}px;height:${10 + i * 9}px"></b></button>`).join('')}</div></div>`
     } else {
-      const T = { animal: portraits.chick ? `<img src="${portraits.chick}" alt="">` : '', emoji: '<span class="co-g-emo">😀</span>', forme: gommeHTML('forme:coeur:#E8414F'), photo: `<img class="co-g-photo" src="${photoUrl('cat')}" alt="">` }
-      const N = { animal: 'Animaux', emoji: 'Émojis', forme: 'Gommettes', photo: 'Photos' }
-      const items = onglet === 'animal' ? ANIMAUX.map(a => 'animal:' + a) : onglet === 'emoji' ? EMOJIS_COLLE.map(e => 'emoji:' + e)
-        : onglet === 'forme' ? FORMES : IMAGIER.filter(p => p.theme === theme).map(p => 'photo:' + p.id)
+      const T = { animal: portraits.chick ? `<img src="${portraits.chick}" alt="">` : '', emoji: '<span class="co-g-emo">😀</span>', forme: gommeHTML('forme:coeur:#E8414F'), photo: `<img class="co-g-photo" src="${photoUrl('cat')}" alt="">`, crea: CREA_ICON }
+      const N = { animal: 'Animaux', emoji: 'Émojis', forme: 'Gommettes', photo: 'Photos', crea: 'Créations' }
+      const bande = onglet === 'crea'
+        ? (mesCreas.length
+          ? mesCreas.map((cr, idx) => `<button class="co-collant co-collant-crea" data-crea="${idx}" aria-label="${esc(cr.label)}"><img class="co-g-photo" src="${cr.url}" alt="" draggable="false"><i>${esc(cr.label)}</i></button>`).join('')
+          : `<span class="co-crea-vide">${creasChargees ? '✨ Tes créations (Atelier, Ferme, Coiffure…) apparaîtront ici' : '…'}</span>`)
+        : (onglet === 'animal' ? ANIMAUX.map(a => 'animal:' + a) : onglet === 'emoji' ? EMOJIS_COLLE.map(e => 'emoji:' + e)
+          : onglet === 'forme' ? FORMES : IMAGIER.filter(p => p.theme === theme).map(p => 'photo:' + p.id))
+          .map(s => `<button class="co-collant" data-src="${s}" aria-label="Autocollant">${gommeHTML(s)}</button>`).join('')
       tray.innerHTML = `<div class="co-rang">${(Object.keys(T) as (keyof typeof T)[]).map(k => `<span class="tool-item"><button class="sn-tool co-mini ${onglet === k ? 'sel' : ''}" data-tab="${k}" aria-label="${N[k]}">${T[k]}</button><i class="tool-cap">${N[k]}</i></span>`).join('')}
         ${onglet === 'photo' ? `<div class="co-themes">${THEMES.map(([t, n]) => `<button class="${t === theme ? 'sel' : ''}" data-th="${t}">${n}</button>`).join('')}</div>` : ''}</div>
-        <div class="co-bande">${items.map(s => `<button class="co-collant" data-src="${s}" aria-label="Autocollant">${gommeHTML(s)}</button>`).join('')}</div>`
+        <div class="co-bande">${bande}</div>`
     }
   }
   tray.addEventListener('click', e => {
@@ -443,19 +471,38 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     if (d.th) theme = d.th as Theme
     plateau()
   })
-  // Un autocollant : touché, il se pose au milieu ; tiré vers la feuille, il suit le doigt
+  // Un autocollant (ou une création) : touché, il se pose au milieu ; tiré vers la feuille, il suit le doigt
   tray.addEventListener('pointerdown', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.co-collant')
     if (!b) return
-    const x0 = e.clientX, y0 = e.clientY, src = b.dataset.src!, id = e.pointerId
+    const x0 = e.clientX, y0 = e.clientY, id = e.pointerId
+    const creaIdx = b.dataset.crea !== undefined ? +b.dataset.crea : -1
+    const crea = creaIdx >= 0 ? mesCreas[creaIdx] : null
+    const src = b.dataset.src ?? ''
+    if (!crea && !src) return
     let fantome: HTMLElement | null = null
+    const refuser = () => { sfx('error', { vol: 0.3 }); b.classList.add('non'); c.after(450, () => b.classList.remove('non')) }
     const coller = (p: XY) => {
+      if (crea) {
+        if (nPhotos() >= MAX_PHOTOS) { refuser(); return }
+        void crea.blob().then(image => {
+          if (!vivant || !image || !image.size) return
+          const ob: Photo = borner({ k: 'photo', image, legende: crea.label, x: p.x, y: p.y, s: 1, r: (Math.random() - 0.5) * 0.16 })
+          if (ajouter(ob)) { sfx('pluck', { vol: 0.5 }); o.geste('coller') } else refuser()
+        })
+        return
+      }
       const ob: Gomme = borner({ k: 'gomme', src, x: p.x, y: p.y, s: 1, r: (Math.random() - 0.5) * 0.24 })
-      if (ajouter(ob)) { sfx('pluck', { vol: 0.5 }); o.geste('coller') } else { sfx('error', { vol: 0.3 }); b.classList.add('non'); c.after(450, () => b.classList.remove('non')) }
+      if (ajouter(ob)) { sfx('pluck', { vol: 0.5 }); o.geste('coller') } else refuser()
     }
     const mv = (ev: PointerEvent) => {
       if (ev.pointerId !== id) return
-      if (!fantome && y0 - ev.clientY > 14) { fantome = document.createElement('div'); fantome.className = 'co-fantome'; fantome.innerHTML = gommeHTML(src); document.body.append(fantome) }
+      if (!fantome && y0 - ev.clientY > 14) {
+        fantome = document.createElement('div')
+        fantome.className = 'co-fantome'
+        fantome.innerHTML = crea ? polaroidHTML(crea.url, crea.label) : gommeHTML(src)
+        document.body.append(fantome)
+      }
       if (fantome) { fantome.style.left = ev.clientX + 'px'; fantome.style.top = ev.clientY + 'px' }
     }
     const fin = (ev: PointerEvent) => {
@@ -537,6 +584,8 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     // ligne pendant la cérémonie, et sa réponse tardive remettrait un brouillon dans la liste
     void suivre((async () => { await finirPrise(); if (!parti) enAttente = true; await garder(true) })())
     effacer.disarm()
+    mesCreas.forEach(cr => cr.liberer?.())
+    mesCreas = []
     kb.detruire()
     taire()
     offSon()
@@ -603,6 +652,27 @@ export async function aplatir(l: Lettre, largeur = 1080): Promise<string> {
       g.shadowColor = 'transparent'
       g.fillStyle = whoOf(l.de).color; g.beginPath(); g.arc(-148, 0, 46, 0, 6.3); g.fill()
       ob.pics.forEach((p, i) => { const hh = p * 74; g.beginPath(); g.roundRect(-84 + i * 250 / ob.pics.length, -hh / 2, 6, hh, 3); g.fill() })
+    } else if (ob.k === 'photo') {
+      g.shadowColor = 'rgba(69,54,42,.28)'; g.shadowBlur = 16 * k; g.shadowOffsetY = 5 * k
+      g.fillStyle = '#fff'; g.beginPath(); g.roundRect(-165, -135, 330, 278, 18); g.fill()
+      g.shadowColor = 'transparent'
+      if (ob.image.size) {
+        try {
+          const b = await createImageBitmap(ob.image)
+          g.save()
+          g.beginPath(); g.roundRect(-150, -120, 300, 214, 10); g.clip()
+          const r = Math.max(300 / b.width, 214 / b.height)
+          const dw = b.width * r, dh = b.height * r
+          g.drawImage(b, -dw / 2, -13 - dh / 2, dw, dh)
+          g.restore()
+          b.close()
+        } catch { /* image illisible */ }
+      }
+      if (ob.legende) {
+        g.fillStyle = '#5C4A3B'
+        g.font = '700 24px "Baloo 2",system-ui,sans-serif'
+        g.fillText(ob.legende, 0, 118)
+      }
     } else if (ob.k === 'gomme') {
       const [kind, v, col] = ob.src.split(':')
       if (kind === 'emoji') { g.font = '170px system-ui,sans-serif'; g.fillText(v, 0, 10) }

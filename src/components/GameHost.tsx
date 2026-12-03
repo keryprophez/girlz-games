@@ -16,6 +16,7 @@ import { dollPortraits } from '../core/portraits'
 import type { Look } from '../core/character'
 import { coachHand } from '../core/hand'
 import { WHO, girl, whoOf, type Who } from '../core/mine'
+import { recordPlay } from '../core/parent'
 
 /* L'hôte d'un jeu : plein écran, carton titre, pause, outro, cérémonie de fin.
    Le jeu ne voit que `ctx` ; tout ce qui est commun à 30 jeux vit ici. */
@@ -344,6 +345,7 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
         if (cancelled) return
         void loadGame(game).then(def => {
           if (cancelled || !session.running) return
+          if (!(window as unknown as { __BOT?: boolean }).__BOT) recordPlay(game.id)
           const off = def.mount(ctx)
           // La main qui montre : Créer laisse le temps de contempler
           // Une main par variante (la pizza et le gâteau n'ont pas les mêmes gestes)

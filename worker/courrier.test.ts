@@ -39,7 +39,8 @@ const lettre = (id: string, plus: Partial<LettreFil> = {}): LettreFil => ({
 })
 const ecrire = (l: LettreFil, en: Record<string, string> = {}) => req('PUT', `/api/courrier/lettres/${l.id}`, JSON.stringify(l), { 'content-type': 'application/json', ...en })
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])
-const fichier = (id: string, nom: string, octets = nom.endsWith('.png') ? PNG : new Uint8Array([1, 2, 3]), type = nom.endsWith('.png') ? 'image/png' : 'audio/webm', en: Record<string, string> = {}) =>
+const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 0x10, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0])
+const fichier = (id: string, nom: string, octets = nom.endsWith('.png') ? PNG : nom.endsWith('.webp') ? WEBP : new Uint8Array([1, 2, 3]), type = nom.endsWith('.png') ? 'image/png' : nom.endsWith('.webp') ? 'image/webp' : 'audio/webm', en: Record<string, string> = {}) =>
   req('PUT', `/api/courrier/fichiers/lettres/${id}/${nom}`, octets, { 'content-type': type, ...en })
 const liste = async () => ((await (await req('GET', '/api/courrier/lettres')).json()) as { lettres: LettreFil[] }).lettres
 const pose = { x: 10, s: 1, r: 0 }
@@ -158,6 +159,11 @@ describe('le Courrier en ligne : les fichiers', () => {
     expect((await fichier('gros-1', 'voix-a.webm', undefined, 'image/png')).status).toBe(415)
     expect((await fichier('gros-1', 'peinture.png', undefined, 'image/jpeg')).status).toBe(415)
     expect((await fichier('gros-1', 'peinture.png', new Uint8Array([1, 2, 3]), 'image/png')).status).toBe(415)
+    expect((await fichier('gros-1', 'photo-a1.webp', new Uint8Array([1, 2, 3]), 'image/webp')).status).toBe(415)
+    expect((await fichier('gros-1', 'photo-a1.webp')).status).toBe(200)
+    const lp = lettre('gros-1', { objets: [{ k: 'photo', cle: 'lettres/gros-1/photo-a1.webp', legende: 'Ma ferme', x: 500, y: 400, s: 1, r: 0 }] })
+    expect((await ecrire(lp)).status).toBe(200)
+    expect((await liste()).find(x => x.id === 'gros-1')).toEqual(lp)
     expect((await fichier('gros-1', 'voix-1.mp3')).status).toBe(400)
     expect((await fichier('GROS', 'peinture.png')).status).toBe(400)
     expect((await req('GET', '/api/courrier/fichiers/lettres/gros-1/voix-zz.webm')).status).toBe(404)

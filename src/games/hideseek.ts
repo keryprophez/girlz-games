@@ -189,8 +189,10 @@ interface State {
   pan: V3; tgtPan: V3; vPan: V3
   /** Vue de près : les petits détails et l'ombre du soleil sont allumés. */
   close: boolean
-  /** La prochaine ombre de la lampe, vue de loin ; son point sur l'écran (la carte ×4 : il le garde quand la vue bouge). */
-  torchT: number; torchAt: { x: number; y: number } | null
+  /** Mode à deux en équipe : deux lampes torches la nuit, deux touchers indépendants. */
+  duo: boolean
+  /** La prochaine ombre de la lampe, vue de loin ; ses points sur l'écran (la carte ×4). */
+  torchT: number; torchAt: { x: number; y: number } | null; torch2At: { x: number; y: number } | null
   /** Combien peuvent encore se cacher en entier. */
   cacheLeft: number
   fit: { key: string; d: number; ty: number }
@@ -202,6 +204,8 @@ interface State {
   ray: import('three').Raycaster
   glowMat: import('three').SpriteMaterial | null
   torch: { spot: import('three').SpotLight; beam: Mesh; beamMat: import('three').ShaderMaterial; aim: V3; want: V3 } | null
+  /** Seconde lampe torche (nuit + duo), sans ombre supplémentaire pour ménager la tablette. */
+  torch2: { spot: import('three').SpotLight; beam: Mesh; beamMat: import('three').ShaderMaterial; aim: V3; want: V3 } | null
   tray: HTMLElement
   veil: HTMLElement
   wrap: HTMLElement
@@ -782,7 +786,7 @@ function outro(me: State) {
   setMusicIntensity(3)
   ctx.finish({
     title: me.night ? 'Trouvés dans le noir !' : 'Tout le monde est trouvé !',
-    msg: `Tu as retrouvé les ${n} animaux de la ferme`,
+    msg: me.duo ? `Quelle équipe ! Vous avez retrouvé les ${n} animaux de la ferme` : `Tu as retrouvé les ${n} animaux de la ferme`,
     stars, score: n, scoreIcon: PAW, outroMs: 5600
   })
 }
@@ -996,16 +1000,21 @@ function recenter(me: State) {
   me.tgtPan.set(0, 0, 0); me.vPan.set(0, 0, 0); me.tgtZoom = 1; me.tgtElev = BASE_EL
 }
 
-function aimTorch(me: State, x: number, y: number) {
-  if (!me.torch) return
+function aimTorch(me: State, x: number, y: number, slot: 0 | 1 = 0) {
+  const tc = slot === 1 ? me.torch2 : me.torch
+  if (!tc) return
   const r = me.stage.renderer.domElement.getBoundingClientRect()
   const ndc = new me.T.Vector2(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1)
-  if (me.big) { me.torchAt = { x: ndc.x, y: ndc.y }; return }
+  if (me.big) {
+    if (slot === 1) me.torch2At = { x: ndc.x, y: ndc.y }
+    else me.torchAt = { x: ndc.x, y: ndc.y }
+    return
+  }
   me.ray.setFromCamera(ndc, me.stage.camera)
   const hit = me.ray.intersectObjects(me.farm.occ, false)[0]
-  if (hit) { me.torch.want.copy(hit.point); return }
+  if (hit) { tc.want.copy(hit.point); return }
   const p = new me.T.Vector3()
-  if (me.ray.ray.intersectPlane(new me.T.Plane(new me.T.Vector3(0, 1, 0), -0.3), p)) me.torch.want.copy(p)
+  if (me.ray.ray.intersectPlane(new me.T.Plane(new me.T.Vector3(0, 1, 0), -0.3), p)) tc.want.copy(p)
 }
 
 function step(me: State, dt: number) {
@@ -1053,6 +1062,7 @@ function step(me: State, dt: number) {
       const k = Math.max(0, Math.min(1, u / 1.5))
       me.farm.party(k)
       if (me.torch) { me.torch.spot.intensity = 90 * (1 - k); me.torch.beamMat.uniforms.opacity.value = 0.2 * (1 - k) }
+      if (me.torch2) { me.torch2.spot.intensity = 75 * (1 - k); me.torch2.beamMat.uniforms.opacity.value = 0.18 * (1 - k) }
     }
   }
   // La ferme tourne : au doigt, avec son élan ; pendant la fête, toute seule
@@ -1076,37 +1086,36 @@ function step(me: State, dt: number) {
   }
   if (me.glowMat) me.glowMat.opacity = 0.7 + Math.sin(t * 2.6) * 0.25
   stepHint(me, dt)
-  const tc = me.torch
-  if (tc) {
+  const updateTorch = (tc: NonNullable<State['torch']>, side: number, at: { x: number; y: number } | null, defX: number, baseInt: number, shadow: boolean) => {
     const cam = me.stage.camera.position
     if (me.big) {
-      // Sur la carte ×4, la vue bouge sans le doigt : la lampe garde son point
-      // de l'écran (au départ, un peu sous le milieu), posé sur le sol
-      me.ray.setFromCamera(new me.T.Vector2(me.torchAt?.x ?? 0, me.torchAt?.y ?? -0.15), me.stage.camera)
+      me.ray.setFromCamera(new me.T.Vector2(at?.x ?? defX, at?.y ?? -0.15), me.stage.camera)
       me.ray.ray.intersectPlane(new me.T.Plane(new me.T.Vector3(0, 1, 0), 0), tc.want)
     }
-    tc.spot.position.set(cam.x + 0.8, cam.y - 3.4, cam.z - 2.2)
+    tc.spot.position.set(cam.x + side * 0.8, cam.y - 3.4, cam.z - 2.2)
     tc.aim.lerp(tc.want, Math.min(1, dt * 10))
     tc.spot.target.position.copy(tc.aim)
     tc.beam.position.copy(tc.spot.position)
     tc.beam.lookAt(tc.aim)
     const L = tc.aim.distanceTo(tc.spot.position)
     if (me.big && me.phase !== 'outro') {
-      // Sur la carte ×4, la lampe porte aussi loin que la vue ; de loin, son
-      // ombre n'est redessinée que trois fois par seconde (elle ne s'y voit pas)
-      tc.spot.intensity = 90 * Math.max(1, L / 13)
-      tc.spot.shadow.autoUpdate = me.close
-      if (!me.close && t > me.torchT) { me.torchT = t + 0.33; tc.spot.shadow.needsUpdate = true }
+      tc.spot.intensity = baseInt * Math.max(1, L / 13)
+      if (shadow) {
+        tc.spot.shadow.autoUpdate = me.close
+        if (!me.close && t > me.torchT) { me.torchT = t + 0.33; tc.spot.shadow.needsUpdate = true }
+      }
     }
     const rr = L * Math.tan(tc.spot.angle) * 0.62
     tc.beam.scale.set(rr, rr, L)
   }
+  if (me.torch) updateTorch(me.torch, 1, me.torchAt, me.torch2 ? 0.32 : 0, 90, true)
+  if (me.torch2) updateTorch(me.torch2, -1, me.torch2At, -0.32, 75, false)
   me.farm.step(dt, t)
   me.fx.update(dt)
 }
 
 export const hideseek: GameDef = {
-  id: 'hideseek', name: 'Cache-Cache', icon: '🙈', sq: 'sq-mint', cat: 'reflexion', music: 'meadow',
+  id: 'hideseek', name: 'Cache-Cache', icon: '🙈', sq: 'sq-mint', cat: 'reflexion', music: 'meadow', duo: true,
   subtitle: 'Fais tourner la ferme et trouve les animaux cachés',
   // La main : faire tourner la ferme d'un glissé, puis toucher une cachette
   // (n'importe laquelle : jamais forcément la bonne)
@@ -1213,43 +1222,47 @@ export const hideseek: GameDef = {
         // La carte ×4 s'ouvre sur l'enclos, puis recule sur toute la ferme quand on cherche
         zoom: big ? 3.2 : 1, tgtZoom: big ? 3.2 : 1, elev: BASE_EL, tgtElev: BASE_EL, introK: 1, fit: { key: '', d: 20, ty: 1 },
         el: BASE_EL, big, maxZoom: big ? 16 : 1.4, pan: new T.Vector3(), tgtPan: new T.Vector3(), vPan: new T.Vector3(),
-        close: false, torchT: 0, torchAt: null,
+        close: false, duo: c.duo, torchT: 0, torchAt: null, torch2At: null,
         cacheLeft: c.byTier(0, 4, 6),
         lastFind: 0, streak: 0,
         penNext: 0, outroBurst: 0,
         fx: particles(stage, 500), shake: camShake(stage), ray: new T.Raycaster(),
-        glowMat, torch: null, tray, veil, wrap: arena, help: $('ccHelp'), hint: null, hintMat
+        glowMat, torch: null, torch2: null, tray, veil, wrap: arena, help: $('ccHelp'), hint: null, hintMat
       }
       // L'enclos se remplit dans l'ordre : chacun sa place
       hiders.forEach(h => { h.pen = h.i })
       me.penNext = 0
       if (night) {
-        // La lampe torche : un cône de lumière qui part du bas de l'écran et suit le doigt
-        const spot = new T.SpotLight(0xFFF0D2, 90, 0, 0.24, 0.55, 1.0)
-        spot.castShadow = true
-        spot.shadow.mapSize.set(1024, 1024)
-        spot.shadow.camera.near = 2; spot.shadow.camera.far = big ? 140 : 45
-        spot.shadow.bias = -0.0008
-        stage.scene.add(spot, spot.target)
-        // Le faisceau : plus dense au cœur qu'aux bords, fondu à ses deux bouts
-        const beamMat = new T.ShaderMaterial({
-          uniforms: { color: { value: new T.Color(0xFFE6B0) }, opacity: { value: 0.2 } },
-          vertexShader: `varying vec3 vN; varying vec3 vV; varying float vZ;
-            void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal);
-              vV = normalize(cameraPosition - wp.xyz); vZ = position.z; gl_Position = projectionMatrix * viewMatrix * wp; }`,
-          fragmentShader: `uniform vec3 color; uniform float opacity; varying vec3 vN; varying vec3 vV; varying float vZ;
-            void main(){ float f = abs(dot(normalize(vN), normalize(vV)));
-              float a = pow(f, 3.0) * smoothstep(0.05, 0.4, vZ) * (1.0 - smoothstep(0.45, 0.9, vZ)) * opacity;
-              gl_FragColor = vec4(color, a); }`,
-          transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide
-        })
-        const cone = new T.ConeGeometry(1, 1, 28, 1, true)
-        cone.translate(0, -0.5, 0)
-        cone.rotateX(-Math.PI / 2)
-        const beam = new T.Mesh(cone, beamMat)
-        beam.renderOrder = 3
-        stage.scene.add(beam)
-        me.torch = { spot, beam, beamMat, aim: new T.Vector3(0, 0, 2), want: new T.Vector3(0, 0, 2) }
+        const makeTorch = (lightHex: number, beamHex: number, intensity: number, opacity: number, castShadow: boolean, aimX: number) => {
+          const spot = new T.SpotLight(lightHex, intensity, 0, 0.24, 0.55, 1.0)
+          spot.castShadow = castShadow
+          if (castShadow) {
+            spot.shadow.mapSize.set(1024, 1024)
+            spot.shadow.camera.near = 2; spot.shadow.camera.far = big ? 140 : 45
+            spot.shadow.bias = -0.0008
+          }
+          stage.scene.add(spot, spot.target)
+          const beamMat = new T.ShaderMaterial({
+            uniforms: { color: { value: new T.Color(beamHex) }, opacity: { value: opacity } },
+            vertexShader: `varying vec3 vN; varying vec3 vV; varying float vZ;
+              void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vN = normalize(mat3(modelMatrix) * normal);
+                vV = normalize(cameraPosition - wp.xyz); vZ = position.z; gl_Position = projectionMatrix * viewMatrix * wp; }`,
+            fragmentShader: `uniform vec3 color; uniform float opacity; varying vec3 vN; varying vec3 vV; varying float vZ;
+              void main(){ float f = abs(dot(normalize(vN), normalize(vV)));
+                float a = pow(f, 3.0) * smoothstep(0.05, 0.4, vZ) * (1.0 - smoothstep(0.45, 0.9, vZ)) * opacity;
+                gl_FragColor = vec4(color, a); }`,
+            transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide
+          })
+          const cone = new T.ConeGeometry(1, 1, 28, 1, true)
+          cone.translate(0, -0.5, 0)
+          cone.rotateX(-Math.PI / 2)
+          const beam = new T.Mesh(cone, beamMat)
+          beam.renderOrder = 3
+          stage.scene.add(beam)
+          return { spot, beam, beamMat, aim: new T.Vector3(aimX, 0, 2), want: new T.Vector3(aimX, 0, 2) }
+        }
+        me.torch = makeTorch(0xFFF0D2, 0xFFE6B0, 90, 0.2, true, me.duo ? 2 : 0)
+        if (me.duo) me.torch2 = makeTorch(0xD8F2FF, 0xBFE8FF, 75, 0.18, false, -2)
       }
       cc = me
       hideLoader()
@@ -1266,6 +1279,17 @@ export const hideseek: GameDef = {
       const pts = new Fingers()
       const spin = new Spinner({ max: 3.2, perPx: perWidth(el, 120, 0.36) })
       let tap: { x: number; y: number; t: number; moved: number; multi: boolean } | null = null
+      // En mode duo : suivi individuel par doigt (tap indépendant + attribution des deux lampes torches)
+      const duoTaps = new Map<number, { x: number; y: number; t: number; moved: number }>()
+      const torchIds: [number | null, number | null] = [null, null]
+      const torchSlot = (pid: number): 0 | 1 => {
+        if (!me.torch2) return 0
+        if (torchIds[0] === pid) return 0
+        if (torchIds[1] === pid) return 1
+        if (torchIds[0] === null) { torchIds[0] = pid; return 0 }
+        if (torchIds[1] === null) { torchIds[1] = pid; return 1 }
+        return 0
+      }
       let mode: 'turn' | 'pan' | 'hold' = 'turn'
       /** Deux doigts : leur écart, leur angle, leur milieu et leurs hauteurs au départ du geste, et le geste choisi. */
       let two: { d0: number; a0: number; m: { x: number; y: number }; m0: { x: number; y: number }; ys: number[]; zoom0: number; rot0: number; el0: number; kind: 'pinch' | 'tilt' | null } | null = null
@@ -1283,9 +1307,10 @@ export const hideseek: GameDef = {
         // L'heure de l'événement, pas celle où on le traite : une image lente entre l'appui et le lever ne transforme pas un toucher en appui long
         if (pts.size === 1) { tap = { x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0, multi: false }; mode = me.big ? 'pan' : 'turn' }
         else if (tap) tap.multi = true
+        if (me.duo) duoTaps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: e.timeStamp, moved: 0 })
         if (pts.size === 2) startTwo(me.big ? null : 'pinch')
         me.drag = true
-        aimTorch(me, e.clientX, e.clientY)
+        aimTorch(me, e.clientX, e.clientY, torchSlot(e.pointerId))
       }
       const onMove = (e: PointerEvent) => {
         if (cc !== me) return
@@ -1293,7 +1318,9 @@ export const hideseek: GameDef = {
         if (!m) return
         const { dx, dy } = m
         if (tap) tap.moved += Math.abs(dx) + Math.abs(dy)
-        aimTorch(me, e.clientX, e.clientY)
+        const dtap = duoTaps.get(e.pointerId)
+        if (dtap) dtap.moved += Math.abs(dx) + Math.abs(dy)
+        aimTorch(me, e.clientX, e.clientY, torchSlot(e.pointerId))
         if (me.phase !== 'seek') return
         if (pts.size === 1) {
           if (mode === 'hold') return
@@ -1333,15 +1360,27 @@ export const hideseek: GameDef = {
       const onUp = (e: PointerEvent) => {
         if (!pts.has(e.pointerId) || cc !== me) return
         pts.up(e)
+        if (torchIds[0] === e.pointerId) torchIds[0] = null
+        if (torchIds[1] === e.pointerId) torchIds[1] = null
+        const dtap = duoTaps.get(e.pointerId)
+        duoTaps.delete(e.pointerId)
         if (pts.size < 2) two = null
         me.drag = pts.size > 0
-        // Le doigt qui reste après deux doigts ne fait rien (pas de tour ni de glissé surprise)
-        if (pts.size > 0) { spin.hold(me); me.vPan.set(0, 0, 0); mode = 'hold'; return }
+        // À deux : un toucher bref compte même si sa sœur a déjà un doigt sur l'écran
+        if (pts.size > 0) {
+          spin.hold(me); me.vPan.set(0, 0, 0); mode = 'hold'
+          if (me.duo && e.type !== 'pointercancel' && dtap && dtap.moved <= 14 && e.timeStamp - dtap.t <= 650) {
+            onTap(me, e.clientX, e.clientY)
+          }
+          return
+        }
         // Un doigt qui s'est arrêté avant de se lever ne lance rien
         if (spin.still()) { me.vRot = 0; me.vPan.set(0, 0, 0) }
         const t = tap
         tap = null
-        if (e.type === 'pointercancel' || !t || t.multi || t.moved > 14 || e.timeStamp - t.t > 650) return
+        const soloOk = !!(t && !t.multi && t.moved <= 14 && e.timeStamp - t.t <= 650)
+        const duoOk = !!(me.duo && dtap && dtap.moved <= 14 && e.timeStamp - dtap.t <= 650)
+        if (e.type === 'pointercancel' || (!soloOk && !duoOk)) return
         me.vRot = 0; me.vPan.set(0, 0, 0)
         onTap(me, e.clientX, e.clientY)
       }

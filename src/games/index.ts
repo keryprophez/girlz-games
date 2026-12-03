@@ -92,7 +92,7 @@ const maze: GameEntry = {
   load: () => import('./maze').then(m => m.maze)
 }
 const taquin: GameEntry = {
-  id: 'taquin2', name: 'Puzzle', icon: '🧩', sq: 'sq-sky', cat: 'reflexion',
+  id: 'taquin2', name: 'Puzzle', icon: '🧩', sq: 'sq-sky', cat: 'reflexion', duo: true,
   subtitle: 'Attrape les pièces et reconstruis l\'image',
   load: () => import('./taquin').then(m => m.taquin)
 }
@@ -132,7 +132,7 @@ const bijoux: GameEntry = {
   load: () => import('./bijoux').then(m => m.bijoux)
 }
 const hideseek: GameEntry = {
-  id: 'hideseek', name: 'Cache-Cache', icon: '🙈', sq: 'sq-mint', cat: 'reflexion', music: 'meadow',
+  id: 'hideseek', name: 'Cache-Cache', icon: '🙈', sq: 'sq-mint', cat: 'reflexion', music: 'meadow', duo: true,
   subtitle: 'Fais tourner la ferme et trouve les animaux cachés',
   load: () => import('./hideseek').then(m => m.hideseek)
 }

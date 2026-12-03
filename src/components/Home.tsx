@@ -4,6 +4,7 @@ import { WORLDS, preloadGame } from '../games'
 import { sFlip } from '../core/audio'
 import { VoiceStudio } from './VoiceStudio'
 import { TimerButton } from './PlayTimer'
+import { ParentButton } from './ParentCorner'
 import { ICON, starsHTML } from '../core/icons'
 import { BADGE, WORLD_BADGE } from '../core/badges'
 import { POSTERS } from '../core/posters'
@@ -66,6 +67,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
           <div className="stat"><button onClick={() => store.toggleSound()}><Svg html={store.sound ? ICON.sound : ICON.mute} /></button></div>
           <div className="stat"><button onClick={() => setVoicesOpen(true)} title="Voix de la famille"><Svg html={ICON.mic} /></button></div>
           <TimerButton />
+          <ParentButton />
         </div>
       </div>
 

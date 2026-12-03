@@ -21,6 +21,7 @@ export type ObjetFil =
   | (PoseFil & { k: 'texte'; t: string; couleur: string; police: string; taille: number })
   | (PoseFil & { k: 'gomme'; src: string })
   | (PoseFil & { k: 'voix'; cle: string; pics: number[]; duree: number })
+  | (PoseFil & { k: 'photo'; cle: string; legende?: string })
 export interface EnveloppeFil { couleur: string; cachet: string; timbre: string }
 export interface LettreFil {
   id: string
@@ -43,19 +44,23 @@ export interface PrefsFil { envois: number; env: EnveloppeFil | null; faits: str
 /** Les mêmes que `core/courrier.ts` (un test le vérifie). */
 export const MAX_OBJETS = 40
 export const MAX_VOIX = 5
+export const MAX_PHOTOS = 6
 /** Le pire PNG de 1500 × 1000 (du bruit pur) fait 6 Mo. */
 export const MAX_PEINTURE = 8 * 1024 * 1024
 export const MAX_VOIX_OCTETS = 2 * 1024 * 1024
+export const MAX_PHOTO_OCTETS = 1024 * 1024
 export const MAX_LETTRE_OCTETS = 128 * 1024
 
 export const ID = /^[a-z0-9-]{1,64}$/
 const QUI: readonly string[] = ['jade', 'joyce']
 const VOIX = /^voix-[a-z0-9]{1,16}\.webm$/
+const PHOTO = /^photo-[a-z0-9]{1,16}\.(webp|png|jpg)$/
 
 export const cleDe = (id: string, nom: string) => `lettres/${id}/${nom}`
-export function nomFichier(nom: string): 'peinture' | 'voix' | null {
+export function nomFichier(nom: string): 'peinture' | 'voix' | 'photo' | null {
   if (nom === 'peinture.png') return 'peinture'
-  return VOIX.test(nom) ? 'voix' : null
+  if (VOIX.test(nom)) return 'voix'
+  return PHOTO.test(nom) ? 'photo' : null
 }
 
 type Brut = Record<string, unknown>
@@ -85,6 +90,12 @@ function lireObjet(x: unknown, id: string): ObjetFil | null {
     if (!fini(x.duree) || x.duree < 0 || x.duree > 30) return null
     return { k: 'voix', cle: x.cle, pics: [...x.pics], duree: x.duree, ...pose }
   }
+  if (x.k === 'photo') {
+    const nom = typeof x.cle === 'string' ? x.cle.slice(cleDe(id, '').length) : ''
+    if (x.cle !== cleDe(id, nom) || nomFichier(nom) !== 'photo') return null
+    if (x.legende !== undefined && !chaine(x.legende, 40)) return null
+    return { k: 'photo', cle: x.cle, ...(x.legende ? { legende: x.legende } : {}), ...pose }
+  }
   return null
 }
 
@@ -108,6 +119,7 @@ export function lireLettre(x: unknown, id: string): LettreFil | null {
     objets.push(lu)
   }
   if (objets.filter(o => o.k === 'voix').length > MAX_VOIX) return null
+  if (objets.filter(o => o.k === 'photo').length > MAX_PHOTOS) return null
   return {
     id, de: de as QuiFil, a: a as QuiFil, etat: etat as EtatFil, cree: x.cree, postee: x.postee, tour: x.tour,
     papier: x.papier, env, objets, peinture: x.peinture, version: x.version as number
@@ -142,10 +154,10 @@ export function lireArrivee(x: unknown): ArriveeFil | null {
   return { id: x.id, de: de as QuiFil, a: a as QuiFil, couleur, cachet }
 }
 
-/** Les clés R2 que la lettre désigne : son dessin, puis chaque voix. */
+/** Les clés R2 que la lettre désigne : son dessin, puis chaque voix et photo de création. */
 export const fichiersDe = (l: LettreFil): string[] => [
   ...(l.peinture ? [l.peinture] : []),
-  ...l.objets.flatMap(o => (o.k === 'voix' ? [o.cle] : []))
+  ...l.objets.flatMap(o => (o.k === 'voix' || o.k === 'photo' ? [o.cle] : []))
 ]
 
 /** Ce que le père lit dans D1 : les textes de haut en bas, émojis compris. */
