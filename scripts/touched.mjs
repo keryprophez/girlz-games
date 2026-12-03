@@ -119,7 +119,7 @@ function botsFor(base) {
   for (const f of files) for (const [k, own] of Object.entries(OWN)) if (own.includes(f)) bots.add(k)
   for (const s of scenariosTouched(base)) if (![...bots].some(k => s.includes(k))) bots.add(s)
   const known = new Set(Object.values(OWN).flat())
-  const orphans = files.filter(f => /^src\/games\/[^/]+\.tsx?$/.test(f) && !known.has(f) && !NO_BOT.has(f))
+  const orphans = files.filter(f => /^src\/games\/[^/]+\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !known.has(f) && !NO_BOT.has(f))
   return { files, bots: [...bots], orphans }
 }
 
