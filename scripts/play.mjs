@@ -64,14 +64,14 @@ const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH }
     : existsSync(local) ? { executablePath: local }
     : { channel: 'chrome' }),
-  args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
+  args: ['--no-sandbox', '--mute-audio', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${FAKE_VOICE}`]
 })
 const ctx = await browser.newContext({
   viewport: { width: 900, height: 640 },
   serviceWorkers: 'block' // sa maj auto recharge la page en plein test (piège connu)
 })
-await ctx.addInitScript(() => { window.__BOT = true })
+await ctx.addInitScript(() => { window.__BOT = true; try { window.speechSynthesis.speak = () => {} } catch { /* */ } })
 const page = await ctx.newPage()
 // THROTTLE=4 npm run test:play → processeur ralenti ×4, pour jouer comme sur
 // le serveur d'intégration (plus lent que la session : pilotes à éprouver)
@@ -2531,6 +2531,18 @@ await scenario('coiffure', async () => {
   await page.waitForTimeout(800)
   await page.evaluate(() => window.__cf.dbg.etapeA('raie'))
   await jusqua('rassembler')
+  // Le miroir + le salon libre + une barrette posée et sauvegardée
+  await page.locator('#cfMirror').click({ force: true })
+  await page.waitForFunction(() => window.__cf.mirror, null, { timeout: 5000 })
+  await page.locator('#cfLibre').click({ force: true })
+  await page.waitForFunction(() => window.__cf.phase === 'salon', null, { timeout: 5000 })
+  await page.waitForTimeout(500)
+  const posed = await page.evaluate(() => {
+    const p = window.__cf.dbg.proj(0, 2)
+    return window.__cf.placePin('etoile', p.x, p.y)
+  })
+  if (!posed || (await page.evaluate(() => window.__cf.pins)) !== 1) throw new Error('la barrette ne se pose pas sur les cheveux')
+  if ((await page.evaluate(() => window.__cf.saved.pins?.length ?? 0)) !== 1) throw new Error('la barrette n’est pas sauvegardée')
 })
 
 await scenario('cache-cache-jour', () => cacheCache('easy', 'Tout le monde est trouvé'))
@@ -2802,22 +2814,23 @@ await scenario('gouter-complet', async () => {
   await openGame('Le Goûter', '__gt', 'easy')
   for (let i = 0; i < 16; i++) {
     if (await page.locator('#result.show').isVisible()) break
-    await page.waitForFunction(() => !window.__gt || !window.__gt.busy, null, { timeout: 10000 })
-    if (await page.locator('#result.show').isVisible()) break
+    await page.waitForFunction(() => !window.__gt || window.__gt.phase !== 'celebrate', null, { timeout: 15000 })
+    if (await page.evaluate(() => !window.__gt || window.__gt.phase === 'done')) break
     const ok = await page.evaluate(() => window.__gt?.solve())
     if (!ok) break
-    await page.waitForTimeout(1500)
+    await page.waitForTimeout(1800)
   }
   await page.waitForSelector('#result.show', { timeout: 15000 })
 })
 
 await scenario('dominos-cascade', async () => {
   await openGame('Cascade de Dominos', '__dm')
-  await page.evaluate(() => { window.__dm.open('jade'); window.__dm.preset('wave') })
+  await page.waitForSelector('.dm-card[data-who="jade"]', { state: 'visible', timeout: 10000 })
+  await page.locator('.dm-card[data-who="jade"]').click()
   await page.waitForFunction(() => window.__dm.phase === 'build' && window.__dm.count >= 20, null, { timeout: 10000 })
-  await page.evaluate(() => window.__dm.push())
+  await page.locator('#dmPlay').click()
   await page.waitForFunction(() => window.__dm.fallen >= 25, null, { timeout: 45000, polling: 300 })
-  await page.evaluate(() => window.__dm.reset())
+  await page.locator('#dmReset').click()
   await page.waitForFunction(() => window.__dm.phase === 'build', null, { timeout: 5000 })
 })
 

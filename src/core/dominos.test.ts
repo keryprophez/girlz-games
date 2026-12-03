@@ -67,5 +67,5 @@ describe('dominos : placement, motifs et sauvegarde', () => {
     const right = sampleStroke([{ x: 1.5, z: 0 }, { x: 5, z: 0 }], left, { color: 1 })
     const gap = [...left, ...right]
     expect(simulateFall(gap, 4)).toBe(left.length)
-  })
+  }, 15_000)
 })

@@ -181,44 +181,50 @@ function clouds(T: T3, tex: import('three').Texture) {
   return list
 }
 
-/** Des montagnes en facettes, coiffées de neige, sur tout l'horizon. */
-function mountains(T: T3, scene: import('three').Scene) {
+/** Des montagnes en facettes, coiffées de neige, sur tout l'horizon (2 InstancedMesh). */
+function mountains(stage: Stage) {
+  const { T, scene } = stage
   const rockMat = new T.MeshStandardMaterial({ color: 0x5E7396, roughness: 0.95, flatShading: true })
   const capMat = new T.MeshStandardMaterial({ color: 0xF2F7FF, roughness: 0.8, flatShading: true })
-  const g = new T.Group()
-  const n = 16
+  const coneGeo = new T.ConeGeometry(1, 1, 6, 1)
+  const n = 16, k = 0.38
+  const rocks = new T.InstancedMesh(coneGeo, rockMat, n)
+  const caps = new T.InstancedMesh(coneGeo, capMat, n)
+  const m = new T.Matrix4(), pos = new T.Vector3(), q = new T.Quaternion(), scl = new T.Vector3(), e = new T.Euler()
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.2
     const r = 62 + Math.random() * 18
     const h = 14 + Math.random() * 16
     const w = 16 + Math.random() * 12
-    const seg = 5 + (i % 3)
-    const peak = new T.Mesh(new T.ConeGeometry(w, h, seg, 1), rockMat)
-    peak.position.set(Math.cos(a) * r, h / 2 - 1, Math.sin(a) * r)
-    peak.rotation.y = Math.random() * Math.PI
-    // La calotte : le même cône, plus petit, recalé sur le sommet
-    const k = 0.38
-    const cap = new T.Mesh(new T.ConeGeometry(w * k * 1.04, h * k, seg, 1), capMat)
-    cap.position.y = h / 2 - (h * k) / 2 + 0.05
-    peak.add(cap)
-    g.add(peak)
+    const x = Math.cos(a) * r, z = Math.sin(a) * r, ry = Math.random() * Math.PI
+    q.setFromEuler(e.set(0, ry, 0))
+    m.compose(pos.set(x, h / 2 - 1, z), q, scl.set(w, h, w))
+    rocks.setMatrixAt(i, m)
+    m.compose(pos.set(x, h - 1 - (h * k) / 2 + 0.05, z), q, scl.set(w * k * 1.04, h * k, w * k * 1.04))
+    caps.setMatrixAt(i, m)
   }
-  scene.add(g)
+  rocks.instanceMatrix.needsUpdate = caps.instanceMatrix.needsUpdate = true
+  stage.keep({ dispose: () => { rocks.dispose(); caps.dispose() } })
+  scene.add(rocks, caps)
 }
 
-/** Des collines de neige douces entre la tour et les montagnes. */
-function hills(T: T3, scene: import('three').Scene, snowMat: import('three').Material) {
-  const geo = new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)
-  for (const [x, z, s, h] of [
+/** Des collines de neige douces entre la tour et les montagnes (1 InstancedMesh). */
+function hills(stage: Stage, snowMat: import('three').Material) {
+  const { T, scene } = stage
+  const geo = new T.SphereGeometry(1, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)
+  const pts = [
     [-34, -38, 16, 3.2], [8, -50, 20, 4], [42, -28, 15, 2.8], [48, 10, 17, 3.4],
     [26, 44, 16, 3], [-20, 46, 18, 3.6], [-50, 8, 17, 3.2], [-44, -14, 12, 2.2]
-  ] as const) {
-    const m = new T.Mesh(geo, snowMat)
-    m.scale.set(s, h, s * 0.8)
-    m.position.set(x, -0.2, z)
-    m.receiveShadow = true
-    scene.add(m)
-  }
+  ] as const
+  const im = new T.InstancedMesh(geo, snowMat, pts.length)
+  const m = new T.Matrix4(), pos = new T.Vector3(), q = new T.Quaternion(), scl = new T.Vector3()
+  pts.forEach(([x, z, s, h], i) => {
+    im.setMatrixAt(i, m.compose(pos.set(x, -0.2, z), q, scl.set(s, h, s * 0.8)))
+  })
+  im.instanceMatrix.needsUpdate = true
+  im.receiveShadow = true
+  stage.keep({ dispose: () => im.dispose() })
+  scene.add(im)
 }
 
 /* ---- Le chalet : grille de 2 × 2 cases (une case = 1 unité Kenney) ----
@@ -228,15 +234,28 @@ function hills(T: T3, scene: import('three').Scene, snowMat: import('three').Mat
 async function cabin(T: T3): Promise<{ obj: import('three').Group; chimney: import('three').Vector3 }> {
   const names = ['cabin-wall', 'cabin-window-a', 'cabin-door-rotate', 'cabin-corner-logs', 'cabin-roof-snow',
     'cabin-roof-snow-chimney', 'cabin-wall-roof', 'cabin-wall-wreath'] as const
-  const proto = Object.fromEntries(await Promise.all(names.map(async n => [n, await loadModel('holiday', n)] as const)))
+  const [protoEntries, U] = await Promise.all([
+    Promise.all(names.map(async n => [n, await loadModel('holiday', n)] as const)),
+    import('three/examples/jsm/utils/BufferGeometryUtils.js')
+  ])
+  const proto = Object.fromEntries(protoEntries)
   const g = new T.Group()
+  // Partage des matériaux assombris entre toutes les pièces du chalet (permet la fusion en 1-2 appels)
+  const sharedMats = new Map<string, import('three').MeshStandardMaterial>()
   const put = (name: typeof names[number], x: number, y: number, z: number, rot: number, mirror = false) => {
     const o = proto[name].clone(true)
     o.traverse(m => {
       const mesh = m as import('three').Mesh
       if (!mesh.isMesh) return
-      const mat = (mesh.material as import('three').MeshStandardMaterial).clone()
-      mat.color.multiplyScalar(SHADE * 0.82)
+      const src = mesh.material as import('three').MeshStandardMaterial
+      const key = `${src.map?.uuid ?? ''}|${src.color.getHex()}|${mirror ? 'm' : 'n'}`
+      let mat = sharedMats.get(key)
+      if (!mat) {
+        mat = src.clone()
+        mat.color.multiplyScalar(SHADE * 0.82)
+        if (mirror) mat.side = T.DoubleSide
+        sharedMats.set(key, mat)
+      }
       mesh.material = mat
     })
     o.position.set(x, y, z)
@@ -269,8 +288,34 @@ async function cabin(T: T3): Promise<{ obj: import('three').Group; chimney: impo
   put('cabin-roof-snow-chimney', 0.5, 1, -0.5, 0)
   put('cabin-roof-snow', -0.5, 1, 0.5, P)
   put('cabin-roof-snow', -0.5, 1, -0.5, P)
+  // Fusion des 20 pièces par matériau (de ~40 appels de dessin à 1-2)
+  g.updateMatrixWorld(true)
+  const byMat = new Map<import('three').Material, import('three').BufferGeometry[]>()
+  g.traverse(o => {
+    const mesh = o as import('three').Mesh
+    if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material)) return
+    const cloned = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
+    cloned.applyMatrix4(mesh.matrixWorld)
+    // Garder uniquement position / normal / uv pour garantir des attributs compatibles
+    for (const k of Object.keys(cloned.attributes)) {
+      if (k !== 'position' && k !== 'normal' && k !== 'uv') cloned.deleteAttribute(k)
+    }
+    let list = byMat.get(mesh.material)
+    if (!list) byMat.set(mesh.material, list = [])
+    list.push(cloned)
+  })
+  const merged = new T.Group()
+  for (const [mat, geos] of byMat) {
+    const geo = U.mergeGeometries(geos, false)
+    geos.forEach(x => x.dispose())
+    if (!geo) continue
+    const m = new T.Mesh(geo, mat)
+    m.castShadow = true
+    m.receiveShadow = true
+    merged.add(m)
+  }
   // Le haut de la cheminée : le point le plus haut de sa pièce, côté cheminée
-  return { obj: g, chimney: new T.Vector3(0.3, 2.45, -0.45) }
+  return { obj: merged.children.length ? merged : g, chimney: new T.Vector3(0.3, 2.45, -0.45) }
 }
 
 /** Pose tout le décor ; les modèles arrivent en arrière-plan (le jeu n'attend pas). */
@@ -282,8 +327,8 @@ export function winterScene(stage: Stage, o: {
   const sky = skyDome(T)
   scene.add(sky.mesh)
   scene.background = new T.Color(WINTER_SKY.horizon)
-  mountains(T, scene)
-  hills(T, scene, o.snowMat)
+  mountains(stage)
+  hills(stage, o.snowMat)
 
   const dot = stage.keep(dotTex(T))
   const starPts = stars(T, dot)

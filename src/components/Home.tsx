@@ -34,8 +34,8 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
     try { localStorage.setItem(WORLD_KEY, id) } catch { /* stockage refusé */ }
   }
 
-  /* Ouvrir un jeu (23/09) : la vignette touchée grandit jusqu'à remplir
-     l'écran, puis le jeu apparaît dessous — on VOIT où on entre. */
+  /* Ouvrir un jeu : FLIP pur GPU (`transform` uniquement, 0 reflow) — la vignette
+     grandit jusqu'à remplir l'écran puis s'efface une fois la scène dessous prête. */
   const launching = useRef(false)
   const launch = (tile: HTMLElement, id: string, sq: string, badge: string) => {
     if (launching.current) return
@@ -43,17 +43,18 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
     preloadGame(id)
     sFlip()
     const from = (tile.querySelector('.sq, .gc-img') || tile).getBoundingClientRect()
+    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight)
+    const sx = Math.max(0.05, from.width / vw), sy = Math.max(0.05, from.height / vh)
     const z = document.createElement('div')
     z.className = 'gc-zoom sq ' + sq
-    // L'affiche grandit jusqu'à remplir l'écran ; sans affiche, la vignette
     if (POSTERS.has(id)) z.style.background = `center/cover no-repeat url("${posterUrl(id)}")`
     else z.innerHTML = `<span class="gc-zoom-badge">${badge}</span>`
-    Object.assign(z.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' })
+    z.style.transform = `translate3d(${from.left}px,${from.top}px,0) scale(${sx},${sy})`
     document.body.appendChild(z)
     requestAnimationFrame(() => requestAnimationFrame(() => z.classList.add('go')))
-    window.setTimeout(() => { launching.current = false; onPlay(id) }, 380)
-    window.setTimeout(() => z.classList.add('out'), 520)
-    window.setTimeout(() => z.remove(), 1000)
+    window.setTimeout(() => { launching.current = false; onPlay(id) }, 290)
+    window.setTimeout(() => z.classList.add('out'), 420)
+    window.setTimeout(() => z.remove(), 740)
   }
 
   return (
@@ -86,6 +87,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
           const best = store.best[g.id] || 0
           return (
             <button className={'gc' + (POSTERS.has(g.id) ? ' gc-poster' : '')} key={g.id} data-id={g.id}
+              onPointerDown={() => preloadGame(g.id)}
               onClick={e => launch(e.currentTarget, g.id, g.sq, BADGE[g.id] || g.icon)}>
               {POSTERS.has(g.id)
                 ? <img className="gc-img" src={posterUrl(g.id)} alt="" draggable={false} />

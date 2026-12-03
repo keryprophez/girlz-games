@@ -463,10 +463,10 @@ for (let i = 0; ; i++) {
 const local = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   ...(existsSync(local) ? { executablePath: local } : { channel: 'chrome' }),
-  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']
+  args: ['--mute-audio', '--use-gl=swiftshader', '--enable-unsafe-swiftshader']
 })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, serviceWorkers: 'block' })
-await ctx.addInitScript(() => { window.__BOT = true })
+await ctx.addInitScript(() => { window.__BOT = true; try { window.speechSynthesis.speak = () => {} } catch { /* */ } })
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', e => errors.push(e.message))

@@ -1,523 +1,1160 @@
-/* @version 2026-12-03 18:25 */
+/* @version 2026-12-03 23:22 */
 import type { GameContext, GameDef } from '../core/types'
-import { sfx, preloadSfx, cry, preloadCries, type AnimalVoice } from '../core/sfx'
+import { createStage, loader, woodTex, type Stage, type T3 } from '../core/three3d'
+import { particles, toScreen, type Particles } from '../core/scene3d'
+import { critterKit, type Critter, type CritterKind, type CritterKit } from '../core/critters'
+import { sfx, preloadSfx, cry, preloadCries, CRY, type AnimalVoice } from '../core/sfx'
 import { tone } from '../core/audio'
 import { confetti } from '../core/fx'
-import { critterPortraits } from '../core/portraits'
-import { FARM, type CritterKind } from '../core/critters'
-import { comeBack, recall, type Item, type Recall } from '../core/facts'
-import { visible, handNow } from '../core/hand'
+import { recall, type Item, type Recall } from '../core/facts'
+import { visible, handNow, type HandMove } from '../core/hand'
 import {
-  cutChoices, fractionSpeech, isEqualFraction, neededSlices, poolFor, ROUNDS, starsFor,
-  type Food, type FractionQ
+  ROUNDS, cutChoices, fractionSpeech, isEqualFraction, neededSlices, poolFor, starsFor,
+  type FractionQ
 } from '../core/fractions'
 
-/* 🥧 LE GOÛTER À PARTAGER (Apprendre) — les fractions par le geste !
-   - Partage (Fleur, Éclair) : des animaux de la ferme s'assoient autour de la
-     table ; on choisit la découpe (ou on tranche au doigt !) pour faire autant
-     de parts égales que d'amis, puis chaque part file dans une assiette.
-   - Fractions & équivalences (Fleur, Éclair, Flamme) : une carte montre la
-     fraction en grand et la voix dit uniquement son nom (« trois quarts ! »,
-     « un demi ! ») ; on touche les parts à servir sur le plat (un second
-     toucher la remet), puis la coche verte valide.
-   Aucune lecture requise, aucune sanction (règle 2). La mémoire (`recall('gouter')`)
-   ramène une manche ratée trois questions plus loin. */
+/* 🍰 LE GOÛTER À PARTAGER (Apprendre, vraie 3D) — pique-nique dans le pré de la
+   ferme : une vraie table nappée vichy, les animaux 3D autour avec leurs
+   assiettes, et un vrai mets 3D (tarte aux fraises, pizza ou tablette de
+   chocolat) qu'on tranche au couteau 3D puis qu'on sert au doigt (tap ou
+   glissé) !
+   - Fleur (6 ans) : partage équitable (2 ou 4 amis) + premières fractions.
+   - Éclair (7–8 ans) : partages en 3, 4 ou 6 + fractions (tiers, quarts,
+     sixièmes, huitièmes).
+   - Flamme (8 ans+) : fractions équivalentes (servir 1/2 sur 6 ou 8 parts,
+     2/3 sur 6, 3/4 sur 8…).
+   - Apprendre : aucune sanction, suivi adaptatif `recall('gouter')`, voix
+     uniquement sur la fraction prononcée (« trois quarts »). */
 
-const CRY_OF: Partial<Record<CritterKind, AnimalVoice>> = {
-  cow: 'vache', pig: 'cochon', chick: 'poule', duck: 'canard', sheep: 'mouton', horse: 'cheval', cat: 'chat', dog: 'chien'
+type Group = import('three').Group
+type Mesh = import('three').Mesh
+type V3 = import('three').Vector3
+
+const GUESTS: CritterKind[] = ['rabbit', 'cat', 'sheep', 'chick', 'dog', 'pig', 'duck', 'cow']
+
+interface Slice3D {
+  idx: number
+  obj: Group
+  /** Position de repos sur le plat (dans le repère monde) et rotation. */
+  homePos: V3
+  homeRotY: number
+  /** Où se trouve la part : -1 = sur le plat, >= 0 = index d'assiette. */
+  plate: number
+  /** Position cible actuelle (animation lisse). */
+  curPos: V3
+  targetPos: V3
+  targetRotY: number
+  /** Vol en arc parabolique (0..1, 1 = arrivé). */
+  flyT: number
+  flyFrom: V3
+  flyArc: number
+  /** Écart d'ouverture après la coupe. */
+  popT: number
 }
-const FRIENDS: CritterKind[] = ['rabbit', 'chick', 'cat', 'duck', 'pig', 'sheep', 'cow', 'dog']
+
+interface Guest3D {
+  critter: Critter
+  platePos: V3
+  plateMesh: Group
+  ring: Mesh
+  baseY: number
+  happyT: number
+  shakeT: number
+  phase: number
+}
+
+interface KnifeAnim {
+  t: number
+  ang: number
+  active: boolean
+}
 
 interface State {
   ctx: GameContext
   root: HTMLElement
-  running: boolean
-  memo: Recall
-  queue: Item<FractionQ>[]
+  stage: Stage
+  T: T3
+  RB: typeof import('three/examples/jsm/geometries/RoundedBoxGeometry.js')
+  fx: Particles
+  kit: CritterKit
+  mem: Recall
+  items: Item<FractionQ>[]
   round: number
   misses: number
-  rmiss: number
-  /** Nombre de parts actuellement découpées (1 = entier pas encore coupé en mode `partage`). */
+  q: FractionQ
+  phase: 'cut' | 'serve' | 'celebrate' | 'done'
   cuts: number
-  /** Indices des parts sélectionnées / servies. */
-  picked: Set<number>
-  /** Portraits 3D rendus des animaux. */
-  portraits: Record<string, string>
-  /** Animaux assis autour de cette manche. */
-  guests: CritterKind[]
-  busy: boolean
-  canvas: HTMLCanvasElement
-  g: CanvasRenderingContext2D
-  slash: { pts: { x: number; y: number }[]; t: number } | null
-  raf: number
+  platterPos: V3
+  platter: Group
+  foodGroup: Group
+  guestsGroup: Group
+  knife: Group
+  knifeAnim: KnifeAnim
+  slices: Slice3D[]
+  guests: Guest3D[]
+  trash: { dispose(): void }[]
+  ray: import('three').Raycaster
+  /** Glissé d'une part en cours ou tracé de couteau. */
+  drag:
+    | { kind: 'slice'; pid: number; slice: Slice3D; x0: number; y0: number; moved: number }
+    | { kind: 'cut'; pid: number; pts: { x: number; y: number }[] }
+    | null
+  trailEl: SVGPolylineElement
+  time: number
+  running: boolean
+  celebrateT: number
 }
 
 let me_: State | null = null
 
-/* ---------- Dessin HD du plat (tarte, pizza, tablette de chocolat) ---------- */
+/* ---------- Textures procédurales chaleureuses ---------- */
 
-function drawFood(me: State) {
-  const cv = me.canvas, g = me.g
-  const W = cv.width, H = cv.height
-  g.clearRect(0, 0, W, H)
-  const q = me.queue[me.round]?.fact
-  if (!q) return
-  const cx = W / 2, cy = H / 2
-  const R = Math.min(W, H) * 0.39
-  const cuts = me.cuts
-
-  if (q.food === 'chocolat') {
-    const bw = R * 2.15, bh = R * 1.28
-    const cols = cuts <= 2 ? cuts : cuts === 3 ? 3 : cuts / 2
-    const rows = cuts <= 3 ? 1 : 2
-    const cw = bw / cols, ch = bh / rows
-    const x0 = cx - bw / 2, y0 = cy - bh / 2
-
-    // Plateau bois clair
-    g.save()
-    g.shadowColor = 'rgba(69,54,42,.22)'; g.shadowBlur = 18; g.shadowOffsetY = 8
-    g.fillStyle = '#F7EFE2'
-    g.beginPath(); g.roundRect(x0 - 22, y0 - 22, bw + 44, bh + 44, 28); g.fill()
-    g.restore()
-
-    for (let i = 0; i < cuts; i++) {
-      const col = i % cols, row = Math.floor(i / cols)
-      const sel = me.picked.has(i)
-      const ox = x0 + col * cw, oy = y0 + row * ch
-      const lift = sel ? -12 : 0
-      const pad = cuts > 1 ? 4 : 0
-      g.save()
-      g.translate(0, lift)
-      g.shadowColor = sel ? 'rgba(94,201,123,.48)' : 'rgba(58,34,18,.28)'
-      g.shadowBlur = sel ? 18 : 8
-      g.shadowOffsetY = sel ? 10 : 4
-      const grad = g.createLinearGradient(ox, oy, ox + cw, oy + ch)
-      grad.addColorStop(0, sel ? '#7D4B2A' : '#6A3D20')
-      grad.addColorStop(1, sel ? '#583016' : '#4A2711')
-      g.fillStyle = grad
-      g.beginPath(); g.roundRect(ox + pad, oy + pad, cw - pad * 2, ch - pad * 2, 12); g.fill()
-      // Biseau intérieur façon vrai carré de chocolat
-      g.shadowColor = 'transparent'
-      g.strokeStyle = sel ? '#A8F0BC' : 'rgba(255,224,188,.26)'
-      g.lineWidth = sel ? 4 : 2.5
-      g.beginPath(); g.roundRect(ox + pad + 9, oy + pad + 9, cw - pad * 2 - 18, ch - pad * 2 - 18, 7); g.stroke()
-      if (sel) {
-        g.strokeStyle = '#48B86A'
-        g.lineWidth = 4.5
-        g.beginPath(); g.roundRect(ox + pad, oy + pad, cw - pad * 2, ch - pad * 2, 12); g.stroke()
-      }
-      g.restore()
-    }
-  } else {
-    // Grande assiette ronde
-    g.save()
-    g.shadowColor = 'rgba(69,54,42,.2)'; g.shadowBlur = 22; g.shadowOffsetY = 9
-    g.fillStyle = '#FFFDF9'
-    g.beginPath(); g.arc(cx, cy, R + 22, 0, Math.PI * 2); g.fill()
-    g.shadowColor = 'transparent'
-    g.strokeStyle = '#E8DFD2'; g.lineWidth = 4
-    g.beginPath(); g.arc(cx, cy, R + 10, 0, Math.PI * 2); g.stroke()
-    g.restore()
-
-    const step = (Math.PI * 2) / cuts
-    for (let i = 0; i < cuts; i++) {
-      const a0 = -Math.PI / 2 + i * step
-      const a1 = a0 + step
-      const mid = (a0 + a1) / 2
-      const sel = me.picked.has(i)
-      const shift = sel ? 16 : cuts > 1 ? 3.5 : 0
-      const px = cx + Math.cos(mid) * shift, py = cy + Math.sin(mid) * shift
-
-      g.save()
-      g.translate(px, py)
-      g.beginPath()
-      if (cuts === 1) {
-        g.arc(0, 0, R, 0, Math.PI * 2)
-      } else {
-        g.moveTo(0, 0)
-        g.arc(0, 0, R, a0, a1)
-        g.closePath()
-      }
-      g.save()
-      g.shadowColor = sel ? 'rgba(72,184,106,.45)' : 'rgba(69,54,42,.18)'
-      g.shadowBlur = sel ? 18 : 6
-      g.fillStyle = q.food === 'tarte' ? '#E4A95B' : '#E2A451'
-      g.fill()
-      g.restore()
-
-      g.clip()
-      // Intérieur (crème & fraises pour tarte, tomate & fromage pour pizza)
-      if (q.food === 'tarte') {
-        g.fillStyle = '#FFF3C4'
-        g.beginPath(); g.arc(0, 0, R * 0.87, 0, Math.PI * 2); g.fill()
-        // Fraises illustrées sur la part
-        const fr = cuts <= 2 ? 4 : cuts <= 4 ? 2 : 1
-        for (let k = 0; k < fr; k++) {
-          const ang = a0 + step * ((k + 0.5) / fr)
-          const dist = R * (k % 2 ? 0.42 : 0.62)
-          const fx = Math.cos(ang) * dist, fy = Math.sin(ang) * dist
-          g.fillStyle = '#E84258'
-          g.beginPath(); g.arc(fx, fy, R * 0.14, 0, Math.PI * 2); g.fill()
-          g.fillStyle = '#FF8FA0'
-          g.beginPath(); g.arc(fx - 4, fy - 4, R * 0.045, 0, Math.PI * 2); g.fill()
-          g.fillStyle = '#48B86A'
-          g.beginPath(); g.ellipse(fx, fy - R * 0.12, R * 0.07, R * 0.035, 0, 0, Math.PI * 2); g.fill()
-        }
-      } else {
-        g.fillStyle = '#E6513C'
-        g.beginPath(); g.arc(0, 0, R * 0.86, 0, Math.PI * 2); g.fill()
-        g.fillStyle = '#FFE484'
-        g.beginPath(); g.arc(0, 0, R * 0.78, 0, Math.PI * 2); g.fill()
-        const tp = cuts <= 2 ? 4 : cuts <= 4 ? 2 : 1
-        for (let k = 0; k < tp; k++) {
-          const ang = a0 + step * ((k + 0.5) / tp)
-          const dist = R * (k % 2 ? 0.36 : 0.58)
-          const fx = Math.cos(ang) * dist, fy = Math.sin(ang) * dist
-          g.fillStyle = '#D93B2B'
-          g.beginPath(); g.arc(fx, fy, R * 0.12, 0, Math.PI * 2); g.fill()
-          g.fillStyle = '#3E9E4E'
-          g.beginPath(); g.ellipse(fx + R * 0.11, fy + 4, R * 0.08, R * 0.045, ang, 0, Math.PI * 2); g.fill()
-        }
-      }
-      g.restore()
-
-      // Contour de la part (doré ou vert vif si sélectionnée)
-      g.save()
-      g.translate(px, py)
-      g.beginPath()
-      if (cuts === 1) g.arc(0, 0, R, 0, Math.PI * 2)
-      else { g.moveTo(0, 0); g.arc(0, 0, R, a0, a1); g.closePath() }
-      g.strokeStyle = sel ? '#34B361' : 'rgba(130,82,36,.42)'
-      g.lineWidth = sel ? 6 : 2.5
-      g.stroke()
-      g.restore()
-    }
+function ginghamTex(T: T3) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 512
+  const g = c.getContext('2d')!
+  g.fillStyle = '#FFF7EB'
+  g.fillRect(0, 0, 512, 512)
+  const step = 64
+  g.fillStyle = 'rgba(224, 92, 92, 0.34)'
+  for (let x = 0; x < 512; x += step * 2) g.fillRect(x, 0, step, 512)
+  for (let y = 0; y < 512; y += step * 2) g.fillRect(0, y, 512, step)
+  // Fines rayures tissées
+  g.strokeStyle = 'rgba(255,255,255,0.28)'
+  g.lineWidth = 2
+  for (let i = 0; i < 512; i += 16) {
+    g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.stroke()
+    g.beginPath(); g.moveTo(0, i); g.lineTo(512, i); g.stroke()
   }
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.SRGBColorSpace
+  t.wrapS = t.wrapT = T.RepeatWrapping
+  t.repeat.set(2.4, 1.5)
+  return t
+}
 
-  // Trait de couteau fugitif quand on coupe au doigt
-  if (me.slash && me.slash.pts.length > 1) {
-    g.save()
-    g.strokeStyle = `rgba(255,255,255,${Math.max(0, me.slash.t * 2.4)})`
-    g.lineWidth = 7
-    g.lineCap = 'round'
+function meadowTex(T: T3) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 512
+  const g = c.getContext('2d')!
+  const grad = g.createRadialGradient(256, 256, 40, 256, 256, 260)
+  grad.addColorStop(0, '#85C462')
+  grad.addColorStop(1, '#68A84B')
+  g.fillStyle = grad
+  g.fillRect(0, 0, 512, 512)
+  for (let i = 0; i < 320; i++) {
+    g.fillStyle = i % 2 ? 'rgba(92,150,62,0.22)' : 'rgba(170,222,120,0.2)'
     g.beginPath()
-    me.slash.pts.forEach((p, i) => (i ? g.lineTo(p.x, p.y) : g.moveTo(p.x, p.y)))
-    g.stroke()
-    g.restore()
+    g.arc(Math.random() * 512, Math.random() * 512, 6 + Math.random() * 18, 0, Math.PI * 2)
+    g.fill()
   }
+  const t = new T.CanvasTexture(c)
+  t.colorSpace = T.SRGBColorSpace
+  return t
 }
 
-/** Quelle part (0..cuts-1) est sous le point (x, y) du canvas ? −1 hors du plat. */
-function hitSlice(me: State, x: number, y: number): number {
-  const q = me.queue[me.round]?.fact
-  if (!q) return -1
-  const W = me.canvas.width, H = me.canvas.height
-  const cx = W / 2, cy = H / 2
-  const R = Math.min(W, H) * 0.39
-  const cuts = me.cuts
+/* ---------- Construction des objets 3D ---------- */
+
+function buildPlate3D(T: T3, radius: number, accent: number): { g: Group; ring: Mesh; trash: { dispose(): void }[] } {
+  const g = new T.Group()
+  const trash: { dispose(): void }[] = []
+  const prof = [
+    new T.Vector2(0, 0),
+    new T.Vector2(radius * 0.72, 0),
+    new T.Vector2(radius * 0.96, 0.09),
+    new T.Vector2(radius, 0.12),
+    new T.Vector2(radius * 0.92, 0.13),
+    new T.Vector2(radius * 0.68, 0.045),
+    new T.Vector2(0, 0.045)
+  ]
+  const geo = new T.LatheGeometry(prof, 32)
+  const mat = new T.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.25, metalness: 0.04 })
+  const dish = new T.Mesh(geo, mat)
+  dish.castShadow = true
+  dish.receiveShadow = true
+  g.add(dish)
+  const rimGeo = new T.TorusGeometry(radius * 0.94, 0.028, 8, 36)
+  rimGeo.rotateX(Math.PI / 2)
+  const rimMat = new T.MeshStandardMaterial({ color: accent, roughness: 0.35, metalness: 0.2 })
+  const rim = new T.Mesh(rimGeo, rimMat)
+  rim.position.y = 0.12
+  g.add(rim)
+  // Anneau lumineux doré quand l'assiette appelle une part
+  const ringGeo = new T.TorusGeometry(radius + 0.15, 0.055, 8, 40)
+  ringGeo.rotateX(Math.PI / 2)
+  const ringMat = new T.MeshBasicMaterial({ color: 0xFFD43B, transparent: true, opacity: 0.85 })
+  const ring = new T.Mesh(ringGeo, ringMat)
+  ring.position.y = 0.04
+  g.add(ring)
+  trash.push(geo, mat, rimGeo, rimMat, ringGeo, ringMat)
+  return { g, ring, trash }
+}
+
+function buildKnife3D(T: T3): Group {
+  const g = new T.Group()
+  const blade = new T.Mesh(
+    new T.BoxGeometry(0.05, 0.22, 1.55),
+    new T.MeshStandardMaterial({ color: 0xE6EEF5, metalness: 0.85, roughness: 0.18 })
+  )
+  blade.position.set(0, 0, 0.55)
+  blade.castShadow = true
+  const handle = new T.Mesh(
+    new T.CapsuleGeometry(0.085, 0.72, 6, 12),
+    new T.MeshStandardMaterial({ color: 0x8F4D28, roughness: 0.55 })
+  )
+  handle.rotation.x = Math.PI / 2
+  handle.position.set(0, 0.02, -0.58)
+  handle.castShadow = true
+  const guard = new T.Mesh(
+    new T.CylinderGeometry(0.11, 0.11, 0.09, 14),
+    new T.MeshStandardMaterial({ color: 0xE0B046, metalness: 0.75, roughness: 0.25 })
+  )
+  guard.rotation.x = Math.PI / 2
+  guard.position.set(0, 0.01, -0.18)
+  g.add(blade, handle, guard)
+  g.visible = false
+  return g
+}
+
+/** Crée une géométrie de secteur circulaire (part de tarte ou de pizza) centrée en (0,0,0),
+    l'angle partant de `-a/2` à `+a/2` autour de l'axe +X, posée sur `y = 0`. */
+function wedgeGeo(T: T3, r: number, h: number, angle: number, bevel = 0.025) {
+  const sh = new T.Shape()
+  const half = angle / 2
+  const segs = Math.max(8, Math.round((angle / (Math.PI * 2)) * 40))
+  if (angle >= Math.PI * 1.99) {
+    sh.absarc(0, 0, r, 0, Math.PI * 2, false)
+  } else {
+    sh.moveTo(0, 0)
+    for (let i = 0; i <= segs; i++) {
+      const a = -half + (angle * i) / segs
+      sh.lineTo(Math.cos(a) * r, Math.sin(a) * r)
+    }
+    sh.closePath()
+  }
+  const g = new T.ExtrudeGeometry(sh, {
+    depth: h,
+    bevelEnabled: bevel > 0,
+    bevelThickness: bevel,
+    bevelSize: bevel,
+    bevelSegments: 2,
+    curveSegments: 16
+  })
+  g.rotateX(-Math.PI / 2)
+  g.translate(0, bevel, 0)
+  return g
+}
+
+function buildRoundSlice(T: T3, food: 'tarte' | 'pizza', angle: number, whole: boolean): { g: Group; trash: { dispose(): void }[] } {
+  const g = new T.Group()
+  const trash: { dispose(): void }[] = []
+  const R = 1.62
+  const isTarte = food === 'tarte'
+  const baseH = isTarte ? 0.24 : 0.14
+  const crustGeo = wedgeGeo(T, R, baseH, angle, 0.03)
+  const crustMat = new T.MeshStandardMaterial({
+    color: isTarte ? 0xD99A4E : 0xD89E54,
+    roughness: 0.68
+  })
+  const base = new T.Mesh(crustGeo, crustMat)
+  base.castShadow = true
+  base.receiveShadow = true
+  g.add(base)
+  trash.push(crustGeo, crustMat)
+
+  // Garniture sur le dessus (crème vanille ou sauce tomate + fromage doré)
+  const topGeo = wedgeGeo(T, R - 0.14, 0.06, angle, 0.015)
+  const topMat = new T.MeshStandardMaterial({
+    color: isTarte ? 0xFFF4D6 : 0xF5C242,
+    roughness: isTarte ? 0.36 : 0.42
+  })
+  const top = new T.Mesh(topGeo, topMat)
+  top.position.y = baseH + 0.02
+  top.receiveShadow = true
+  g.add(top)
+  trash.push(topGeo, topMat)
+
+  // Trottoir / bordure dorée le long de l'arc extérieur
+  const rimSegs = Math.max(8, Math.round((angle / (Math.PI * 2)) * 36))
+  const rimGeo = new T.TorusGeometry(R - 0.06, isTarte ? 0.11 : 0.125, 8, rimSegs, angle)
+  rimGeo.rotateX(Math.PI / 2)
+  rimGeo.rotateY(angle / 2)
+  const rimMat = new T.MeshStandardMaterial({ color: isTarte ? 0xC6833A : 0xCC8B3E, roughness: 0.7 })
+  const rim = new T.Mesh(rimGeo, rimMat)
+  rim.position.y = baseH + 0.02
+  rim.castShadow = true
+  g.add(rim)
+  trash.push(rimGeo, rimMat)
+
+  if (isTarte) {
+    // Vraies fraises 3D dodues rouges lustrées avec collerette de feuilles vertes au sommet
+    const berryGeo = new T.SphereGeometry(0.185, 14, 12)
+    const berryMat = new T.MeshStandardMaterial({ color: 0xD62642, roughness: 0.22, metalness: 0.04 })
+    const leafGeo = new T.SphereGeometry(0.08, 8, 6)
+    const leafMat = new T.MeshStandardMaterial({ color: 0x3A9C44, roughness: 0.6 })
+    trash.push(berryGeo, berryMat, leafGeo, leafMat)
+    const count = whole ? 8 : angle > 1.8 ? 3 : angle > 1.1 ? 2 : 1
+    for (let k = 0; k < count; k++) {
+      const a = whole
+        ? (k / count) * Math.PI * 2
+        : count === 1 ? 0 : (-0.28 + (0.56 * k) / (count - 1)) * angle
+      const rad = whole ? (k % 2 ? 1.04 : 0.62) : (count === 1 ? 0.92 : 0.72 + (k % 2) * 0.42)
+      const st = new T.Group()
+      const b = new T.Mesh(berryGeo, berryMat)
+      b.scale.set(1.05, 0.85, 0.95)
+      b.position.y = 0.11
+      b.castShadow = true
+      st.add(b)
+      for (let f = 0; f < 4; f++) {
+        const fa = (f / 4) * Math.PI * 2
+        const lf = new T.Mesh(leafGeo, leafMat)
+        lf.scale.set(1.2, 0.28, 0.65)
+        lf.position.set(Math.cos(fa) * 0.09, 0.23, Math.sin(fa) * 0.09)
+        lf.rotation.y = -fa
+        st.add(lf)
+      }
+      st.position.set(Math.cos(a) * rad, baseH + 0.06, -Math.sin(a) * rad)
+      st.rotation.z = (k % 2 ? 1 : -1) * 0.16
+      g.add(st)
+    }
+  } else {
+    // Sauce tomate visible sous le fromage + rondelles de chorizo et feuilles de basilic
+    const sauceGeo = wedgeGeo(T, R - 0.11, 0.02, angle, 0.008)
+    const sauceMat = new T.MeshStandardMaterial({ color: 0xC83226, roughness: 0.55 })
+    const sauce = new T.Mesh(sauceGeo, sauceMat)
+    sauce.position.y = baseH + 0.012
+    g.add(sauce)
+    const pepGeo = new T.CylinderGeometry(0.18, 0.18, 0.04, 14)
+    const pepMat = new T.MeshStandardMaterial({ color: 0xB82D22, roughness: 0.48 })
+    const basGeo = new T.SphereGeometry(0.12, 8, 6)
+    const basMat = new T.MeshStandardMaterial({ color: 0x2F8A3A, roughness: 0.55 })
+    trash.push(sauceGeo, sauceMat, pepGeo, pepMat, basGeo, basMat)
+    const count = whole ? 10 : angle > 1.8 ? 3 : angle > 1.1 ? 2 : 1
+    for (let k = 0; k < count; k++) {
+      const a = whole ? (k / count) * Math.PI * 2 : count === 1 ? 0 : (-0.26 + (0.52 * k) / (count - 1)) * angle
+      const rad = whole ? (k % 2 ? 1.04 : 0.58) : (count === 1 ? 0.9 : 0.68 + (k % 2) * 0.44)
+      const pep = new T.Mesh(pepGeo, pepMat)
+      pep.position.set(Math.cos(a) * rad, baseH + 0.1, -Math.sin(a) * rad)
+      pep.castShadow = true
+      g.add(pep)
+      const bas = new T.Mesh(basGeo, basMat)
+      bas.scale.set(1.2, 0.24, 0.7)
+      bas.position.set(Math.cos(a + 0.16) * (rad * 0.72), baseH + 0.12, -Math.sin(a + 0.16) * (rad * 0.72))
+      bas.rotation.y = k * 1.1
+      g.add(bas)
+    }
+  }
+  return { g, trash }
+}
+
+function buildChocoTile(
+  T: T3,
+  RB: typeof import('three/examples/jsm/geometries/RoundedBoxGeometry.js'),
+  w: number,
+  d: number
+): { g: Group; trash: { dispose(): void }[] } {
+  const g = new T.Group()
+  const trash: { dispose(): void }[] = []
+  const baseGeo = new RB.RoundedBoxGeometry(w, 0.22, d, 2, 0.04)
+  const chocoMat = new T.MeshStandardMaterial({ color: 0x5C331C, roughness: 0.28, metalness: 0.06 })
+  const topMat = new T.MeshStandardMaterial({ color: 0x6E3E22, roughness: 0.24, metalness: 0.08 })
+  const base = new T.Mesh(baseGeo, chocoMat)
+  base.position.y = 0.11
+  base.castShadow = true
+  base.receiveShadow = true
+  g.add(base)
+  const capGeo = new RB.RoundedBoxGeometry(w * 0.74, 0.09, d * 0.74, 2, 0.025)
+  const cap = new T.Mesh(capGeo, topMat)
+  cap.position.y = 0.23
+  cap.castShadow = true
+  g.add(cap)
+  trash.push(baseGeo, chocoMat, topMat, capGeo)
+  return { g, trash }
+}
+
+/* ---------- Bouton visuel de découpe (camembert SVG) ---------- */
+function pieIcon(n: number): string {
+  const lines = Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2
+    return `<line x1="24" y1="24" x2="${(24 + Math.cos(a) * 18).toFixed(1)}" y2="${(24 + Math.sin(a) * 18).toFixed(1)}" stroke="#FFFDF8" stroke-width="2.6"/>`
+  }).join('')
+  return `<svg viewBox="0 0 48 48" width="40" height="40" aria-hidden="true"><circle cx="24" cy="24" r="18" fill="#F09A43" stroke="#9C5618" stroke-width="2.5"/>${lines}<circle cx="24" cy="24" r="2.6" fill="#FFFDF8"/></svg>`
+}
+
+const CHECK_ICON = '<svg viewBox="0 0 48 48" width="38" height="38" aria-hidden="true"><path d="m12 24.5 8 8L36 16" fill="none" stroke="#fff" stroke-width="5.2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+const VOICE_ICON = '<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden="true"><path d="M11 19h7l9-7v24l-9-7h-7z" fill="#45362A"/><path d="M32 18c2.6 2.6 2.6 9.4 0 12M36 13c5 5 5 17 0 22" fill="none" stroke="#45362A" stroke-width="3.2" stroke-linecap="round"/></svg>'
+
+/* ---------- Mise en place d'une manche ---------- */
+
+function clearRound(me: State) {
+  while (me.foodGroup.children.length) me.foodGroup.remove(me.foodGroup.children[0])
+  while (me.guestsGroup.children.length) me.guestsGroup.remove(me.guestsGroup.children[0])
+  for (const d of me.trash) d.dispose()
+  me.trash = []
+  me.slices = []
+  me.guests = []
+  me.drag = null
+  me.trailEl.setAttribute('points', '')
+}
+
+function buildFoodSlices(me: State, count: number, spread = false) {
+  const { T, RB, q } = me
+  while (me.foodGroup.children.length) me.foodGroup.remove(me.foodGroup.children[0])
+  me.slices = []
+
+  const cx = me.platterPos.x, cz = me.platterPos.z
+  const baseY = 0.14
+
   if (q.food === 'chocolat') {
-    const bw = R * 2.15, bh = R * 1.28
-    const x0 = cx - bw / 2, y0 = cy - bh / 2
-    if (x < x0 || x > x0 + bw || y < y0 || y > y0 + bh) return -1
-    const cols = cuts <= 2 ? cuts : cuts === 3 ? 3 : cuts / 2
-    const rows = cuts <= 3 ? 1 : 2
-    const col = Math.min(cols - 1, Math.floor((x - x0) / (bw / cols)))
-    const row = Math.min(rows - 1, Math.floor((y - y0) / (bh / rows)))
-    return row * cols + col
+    const cols = count <= 1 ? 1 : count <= 3 ? count : count === 4 ? 2 : count === 6 ? 3 : 4
+    const rows = count <= 3 ? 1 : 2
+    const totalW = 2.8, totalD = rows === 1 ? 1.55 : 1.95
+    const gap = count > 1 ? 0.11 : 0
+    const tileW = (totalW - gap * (cols - 1)) / cols
+    const tileD = (totalD - gap * (rows - 1)) / rows
+    let idx = 0
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        if (idx >= count) break
+        const { g, trash } = buildChocoTile(T, RB, tileW, tileD)
+        me.trash.push(...trash)
+        const ox = (c - (cols - 1) / 2) * (tileW + gap)
+        const oz = (r - (rows - 1) / 2) * (tileD + gap)
+        const home = new T.Vector3(cx + ox, baseY, cz + oz)
+        g.position.copy(home)
+        me.foodGroup.add(g)
+        me.slices.push({
+          idx, obj: g, homePos: home.clone(), homeRotY: 0, plate: -1,
+          curPos: home.clone(), targetPos: home.clone(), targetRotY: 0,
+          flyT: 1, flyFrom: home.clone(), flyArc: 0, popT: spread ? 1 : 0
+        })
+        idx++
+      }
+    }
+    return
   }
-  const dx = x - cx, dy = y - cy
-  if (Math.hypot(dx, dy) > R + 20) return -1
-  if (cuts === 1) return 0
-  let ang = Math.atan2(dy, dx) + Math.PI / 2
-  if (ang < 0) ang += Math.PI * 2
-  return Math.min(cuts - 1, Math.floor(ang / ((Math.PI * 2) / cuts)))
-}
 
-/** Icône SVG d'un plat coupé en `n` parts (pour les boutons de découpe, zéro chiffre requis). */
-function cutIconSVG(n: number, food: Food): string {
-  if (food === 'chocolat') {
-    const cols = n <= 3 ? n : n / 2, rows = n <= 3 ? 1 : 2
-    const lines: string[] = []
-    for (let c = 1; c < cols; c++) lines.push(`<line x1="${6 + c * 36 / cols}" y1="12" x2="${6 + c * 36 / cols}" y2="36"/>`)
-    if (rows === 2) lines.push('<line x1="6" y1="24" x2="42" y2="24"/>')
-    return `<svg viewBox="0 0 48 48" width="44" height="44"><rect x="6" y="12" width="36" height="24" rx="5" fill="#6A3D20" stroke="#452410" stroke-width="2"/><g stroke="#FFF3DF" stroke-width="2">${lines.join('')}</g></svg>`
-  }
-  const lines: string[] = []
+  const n = Math.max(1, count)
+  const step = (Math.PI * 2) / n
+  const explode = n > 1 ? 0.12 : 0
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (i * Math.PI * 2) / n
-    lines.push(`<line x1="24" y1="24" x2="${(24 + Math.cos(a) * 18).toFixed(1)}" y2="${(24 + Math.sin(a) * 18).toFixed(1)}"/>`)
-  }
-  return `<svg viewBox="0 0 48 48" width="44" height="44"><circle cx="24" cy="24" r="18" fill="#F2B863" stroke="#C98332" stroke-width="2"/><circle cx="24" cy="24" r="14" fill="${food === 'tarte' ? '#FFE8A8' : '#FFD86B'}"/><g stroke="#8F4C1E" stroke-width="2">${lines.join('')}</g></svg>`
-}
-
-function paintDots(me: State) {
-  const el = me.root.querySelector<HTMLElement>('.gt-dots')!
-  el.innerHTML = me.queue.map((_, i) => `<i class="sn-dot${i < me.round ? ' on' : ''}${i === me.round ? ' cur' : ''}"></i>`).join('')
-}
-
-function paintGuests(me: State) {
-  const q = me.queue[me.round]?.fact
-  const host = me.root.querySelector<HTMLElement>('.gt-guests')!
-  if (!q) return
-  if (q.kind === 'partage') {
-    const ready = me.cuts === q.cuts
-    host.innerHTML = me.guests.map((k, i) => `
-      <div class="gt-guest${ready ? ' happy' : ''}">
-        ${me.portraits[k] ? `<img src="${me.portraits[k]}" alt="" draggable="false">` : ''}
-        <span class="gt-plate${i < me.picked.size ? ' full' : ''}"></span>
-      </div>`).join('')
-  } else {
-    const k = me.guests[0]
-    host.innerHTML = `
-      <div class="gt-ask">
-        <div class="gt-guest big">${me.portraits[k] ? `<img src="${me.portraits[k]}" alt="" draggable="false">` : ''}</div>
-        <button class="gt-frac" id="gtSpeak" aria-label="${fractionSpeech(q.num, q.den)}">
-          <b>${q.num}</b><i></i><b>${q.den}</b>
-        </button>
-      </div>`
-    host.querySelector<HTMLElement>('#gtSpeak')!.onclick = () => {
-      sfx('select', { vol: 0.4 })
-      me.ctx.say(fractionSpeech(q.num, q.den))
-    }
-  }
-}
-
-function paintBar(me: State) {
-  const q = me.queue[me.round]?.fact
-  const bar = me.root.querySelector<HTMLElement>('.gt-bar')!
-  if (!q) return
-  if (q.kind === 'partage') {
-    const opts = cutChoices(q.cuts)
-    bar.innerHTML = opts.map(n => `
-      <span class="tool-item">
-        <button class="sn-tool gt-cut${me.cuts === n ? ' sel' : ''}" data-n="${n}" aria-label="${n} parts">${cutIconSVG(n, q.food)}</button>
-        <i class="tool-cap">${n} parts</i>
-      </span>`).join('')
-    bar.querySelectorAll<HTMLElement>('.gt-cut').forEach(b => {
-      b.onclick = () => tryCut(me, +b.dataset.n!, b)
+    const { g, trash } = buildRoundSlice(T, q.food, step, n === 1)
+    me.trash.push(...trash)
+    const ang = -Math.PI / 2 + step * (i + 0.5)
+    const dx = Math.cos(ang) * explode, dz = -Math.sin(ang) * explode
+    const home = new T.Vector3(cx + dx, baseY, cz + dz)
+    g.position.copy(home)
+    g.rotation.y = ang
+    me.foodGroup.add(g)
+    me.slices.push({
+      idx: i, obj: g, homePos: home.clone(), homeRotY: ang, plate: -1,
+      curPos: home.clone(), targetPos: home.clone(), targetRotY: ang,
+      flyT: 1, flyFrom: home.clone(), flyArc: 0, popT: spread ? 1 : 0
     })
-  } else {
-    bar.innerHTML = `
-      <div class="gt-count"><b>${me.picked.size}</b> / ${me.cuts}</div>
-      <button class="bigbtn primary gt-ok" id="gtOk" ${me.picked.size === 0 ? 'disabled' : ''}>✔ Servir</button>`
-    bar.querySelector<HTMLElement>('#gtOk')!.onclick = () => checkFraction(me)
   }
 }
 
-function celebrate(me: State) {
-  me.busy = true
-  const ok = me.rmiss === 0
-  me.memo.note(me.queue[me.round], ok)
-  if (!ok) comeBack(me.queue, me.round)
-  sfx('confirm', { vol: 0.7 })
-  const voice = CRY_OF[me.guests[0]]
-  if (voice) cry(voice, { vol: 0.7 })
-  confetti()
-  me.root.querySelectorAll('.gt-guest').forEach(el => el.classList.add('joy'))
-  me.ctx.after(1350, () => {
-    if (!me.running) return
-    me.round++
-    if (me.round >= me.queue.length) {
-      me.ctx.finish({
-        title: 'Tout le monde s’est régalé !',
-        msg: `Tu as réussi ${me.queue.length} goûters à partager`,
-        stars: starsFor(me.misses)
-      })
-      return
+function updateHud(me: State) {
+  const { root, q } = me
+  const dots = root.querySelector<HTMLElement>('#gtDots')
+  if (dots) {
+    dots.innerHTML = Array.from({ length: ROUNDS }, (_, i) =>
+      `<i class="${i < me.round ? 'on' : i === me.round ? 'cur' : ''}"></i>`).join('')
+  }
+  const cutsBar = root.querySelector<HTMLElement>('#gtCuts')
+  const serveBtn = root.querySelector<HTMLButtonElement>('#gtServe')
+  const card = root.querySelector<HTMLElement>('#gtFracCard')
+  const eq = root.querySelector<HTMLElement>('#gtEq')
+  const picked = me.slices.filter(s => s.plate >= 0).length
+
+  if (cutsBar) {
+    cutsBar.hidden = me.phase !== 'cut'
+    if (me.phase === 'cut') {
+      const choices = cutChoices(q.den)
+      cutsBar.innerHTML = choices.map(n =>
+        `<button class="gt-cut3d${me.cuts === n ? ' sel' : ''}" data-n="${n}" aria-label="Couper en ${n}">${pieIcon(n)}<b>${n}</b></button>`
+      ).join('')
     }
-    startRound(me)
+  }
+  if (card) {
+    if (q.kind === 'partage') {
+      card.hidden = true
+    } else {
+      card.hidden = false
+      const numEl = card.querySelector<HTMLElement>('.gt-fnum')!
+      const denEl = card.querySelector<HTMLElement>('.gt-fden')!
+      const progEl = card.querySelector<HTMLElement>('.gt-fprog')!
+      numEl.textContent = String(q.num)
+      denEl.textContent = String(q.den)
+      progEl.textContent = `${picked}/${q.cuts}`
+    }
+  }
+  if (serveBtn) {
+    const show = q.kind !== 'partage' && me.phase === 'serve'
+    serveBtn.hidden = !show
+    serveBtn.disabled = picked === 0
+  }
+  if (eq && me.phase !== 'celebrate') eq.hidden = true
+  // Anneaux lumineux sur les assiettes qui attendent une part
+  me.guests.forEach((g, idx) => {
+    const has = me.slices.some(s => s.plate === idx)
+    g.ring.visible = me.phase === 'serve' && (q.kind === 'partage' ? !has : true)
   })
 }
 
-function tryCut(me: State, n: number, btn?: HTMLElement) {
-  const q = me.queue[me.round]?.fact
-  if (!q || q.kind !== 'partage' || me.busy) return
-  me.cuts = n
-  me.picked.clear()
-  sfx('slice', { vol: 0.65 })
-  drawFood(me)
-  if (n === q.cuts) {
-    for (let i = 0; i < n; i++) me.picked.add(i)
-    drawFood(me)
-    paintGuests(me)
-    paintBar(me)
-    celebrate(me)
-  } else {
-    me.rmiss++
-    me.misses++
-    sfx('error', { vol: 0.25 })
-    btn?.classList.add('non')
-    me.ctx.after(450, () => btn?.classList.remove('non'))
-    paintGuests(me)
-    paintBar(me)
-  }
-}
+function positionPlatterAndGuests(me: State) {
+  const { T, q } = me
+  const isPartage = q.kind === 'partage'
+  me.platterPos.set(isPartage ? 0 : -1.45, 0, isPartage ? 0.72 : 0.45)
+  me.platter.position.set(me.platterPos.x, 0.02, me.platterPos.z)
 
-function checkFraction(me: State) {
-  const q = me.queue[me.round]?.fact
-  if (!q || q.kind === 'partage' || me.busy) return
-  if (isEqualFraction(me.picked.size, me.cuts, q.num, q.den)) {
-    celebrate(me)
-    return
+  const count = isPartage ? q.den : 1
+  const palette = [0xFF6B81, 0x4FB8E7, 0x5EC97B, 0xFFD43B, 0xB197FC, 0xFFA94D]
+  const offset = (me.round * 3) % GUESTS.length
+
+  for (let i = 0; i < count; i++) {
+    const kind = GUESTS[(offset + i) % GUESTS.length]
+    let gx: number, gz: number, px: number, pz: number, plateR: number, cSize: number
+    if (isPartage) {
+      const span = count <= 2 ? 0.66 : count <= 4 ? 0.78 : 0.88
+      const t = count === 1 ? 0.5 : i / (count - 1)
+      const a = Math.PI * (0.5 + span * (t - 0.5)) // autour du fond (−z)
+      const rx = count >= 6 ? 4.8 : 4.25, rz = count >= 6 ? 3.0 : 2.85
+      gx = -Math.cos(a) * rx
+      gz = -Math.sin(a) * rz + 0.15
+      px = gx * 0.74
+      pz = gz * 0.64 + 0.15
+      plateR = count >= 6 ? 0.6 : 0.86
+      cSize = count >= 6 ? 1.2 : 1.46
+    } else {
+      gx = 2.05
+      gz = -2.05
+      px = 2.15
+      pz = 0.48
+      plateR = 1.42
+      cSize = 1.72
+    }
+    const crit = me.kit.make(kind, cSize)
+    const baseY = -0.35
+    crit.obj.position.set(gx, baseY, gz)
+    crit.obj.lookAt(me.platterPos.x * 0.4, baseY, me.platterPos.z)
+    me.guestsGroup.add(crit.obj)
+
+    const { g: plateMesh, ring, trash } = buildPlate3D(T, plateR, palette[i % palette.length])
+    me.trash.push(...trash)
+    plateMesh.position.set(px, 0.01, pz)
+    me.guestsGroup.add(plateMesh)
+
+    me.guests.push({
+      critter: crit,
+      platePos: new T.Vector3(px, 0.14, pz),
+      plateMesh,
+      ring,
+      baseY,
+      happyT: 0,
+      shakeT: 0,
+      phase: i * 1.1
+    })
   }
-  me.rmiss++
-  me.misses++
-  sfx('error', { vol: 0.28 })
-  const card = me.root.querySelector<HTMLElement>('.gt-frac')
-  card?.classList.add('non')
-  me.ctx.after(500, () => card?.classList.remove('non'))
 }
 
 function startRound(me: State) {
-  const q = me.queue[me.round].fact
-  me.busy = false
-  me.rmiss = 0
-  me.picked.clear()
-  me.cuts = q.kind === 'partage' ? 1 : q.cuts
-  const nGuests = q.kind === 'partage' ? q.cuts : 1
-  const shuffled = [...FRIENDS].sort(() => Math.random() - 0.5)
-  me.guests = shuffled.slice(0, nGuests)
-  paintDots(me)
-  paintGuests(me)
-  paintBar(me)
-  drawFood(me)
-  if (q.kind !== 'partage') {
-    me.ctx.after(350, () => { if (me.running) me.ctx.say(fractionSpeech(q.num, q.den)) })
+  clearRound(me)
+  me.q = me.items[me.round].fact
+  positionPlatterAndGuests(me)
+  if (me.q.kind === 'partage') {
+    me.phase = 'cut'
+    me.cuts = 1
+    buildFoodSlices(me, 1, false)
+  } else {
+    me.phase = 'serve'
+    me.cuts = me.q.cuts
+    buildFoodSlices(me, me.q.cuts, true)
+    me.ctx.after(300, () => {
+      if (me_ === me && me.running) me.ctx.say(fractionSpeech(me.q.num, me.q.den))
+    })
   }
+  updateHud(me)
   handNow()
 }
 
-export const gouter: GameDef = {
-  id: 'gouter', name: 'Le Goûter', icon: '🥧', sq: 'sq-peach', cat: 'reflexion', music: 'meadow',
-  subtitle: 'Coupe en parts égales et sers la bonne fraction !',
-  // La main : ne donne jamais la réponse — montre les boutons de coupe, ou une part à toucher
-  hand: root => {
-    const me = me_
-    if (!me || me.busy) return null
-    const q = me.queue[me.round]?.fact
-    if (!q) return null
-    if (q.kind === 'partage') {
-      const btns = [...root.querySelectorAll<HTMLElement>('.gt-cut')]
-      return btns.length ? { choose: btns } : null
+/* ---------- Actions : découper, servir, valider ---------- */
+
+function applyCut(me: State, targetCuts: number, slashAngle = 0) {
+  if (me.phase !== 'cut') return
+  me.cuts = targetCuts
+  me.knifeAnim = { t: 0, ang: slashAngle, active: true }
+  me.knife.visible = true
+  buildFoodSlices(me, targetCuts, true)
+  sfx(me.q.food === 'chocolat' ? 'tick' : 'drop', { vol: 0.65, rate: 1.05 })
+  me.fx.burst(
+    { x: me.platterPos.x, y: 0.45, z: me.platterPos.z },
+    { count: 16, color: [0xFFF3C4, 0xFFD43B, 0xF5A962], speed: 2.6, spread: 1, life: 0.6, size: 0.09, gravity: 7 }
+  )
+
+  if (targetCuts === me.q.den) {
+    // Bon nombre de parts : les animaux sautillent et appellent !
+    me.phase = 'serve'
+    tone(587, 0.14, 'triangle', 0.1)
+    tone(784, 0.2, 'triangle', 0.1, 0.1)
+    me.guests.forEach(g => { g.happyT = 0.65 })
+    handNow()
+  } else {
+    // Pas autant de parts que d'amis : les amis secouent gentiment la tête, on peut recouper tout de suite
+    me.misses++
+    me.guests.forEach(g => { g.shakeT = 0.55 })
+    tone(330, 0.14, 'sine', 0.08)
+  }
+  updateHud(me)
+}
+
+function sendSliceToPlate(me: State, sl: Slice3D, plateIdx: number) {
+  const { q } = me
+  sl.plate = plateIdx
+  sl.flyFrom.copy(sl.curPos)
+  sl.flyT = 0
+  sl.flyArc = 1.25
+  if (plateIdx < 0) {
+    sl.targetPos.copy(sl.homePos)
+    sl.targetRotY = sl.homeRotY
+    sfx('pluck', { vol: 0.45, rate: 0.9 })
+    updateHud(me)
+    return
+  }
+  const guest = me.guests[plateIdx]
+  if (q.kind === 'partage') {
+    // Centrer la part joliment dans l'assiette de cet ami
+    const back = q.food === 'chocolat' ? 0 : 0.62
+    const ang = sl.homeRotY
+    sl.targetPos.set(
+      guest.platePos.x - Math.cos(ang) * back,
+      guest.platePos.y + 0.03,
+      guest.platePos.z + Math.sin(ang) * back
+    )
+    sl.targetRotY = ang
+  } else {
+    // Mode fraction : les parts se rangent ensemble dans la grande assiette dorée !
+    const inPlate = me.slices.filter(s => s.plate === plateIdx)
+    const slot = inPlate.indexOf(sl)
+    if (q.food === 'chocolat') {
+      const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(q.cuts))))
+      const r = Math.floor(slot / cols), c = slot % cols
+      sl.targetPos.set(guest.platePos.x + (c - (cols - 1) / 2) * 0.62, guest.platePos.y + 0.03, guest.platePos.z + (r - 0.5) * 0.68)
+      sl.targetRotY = 0
+    } else {
+      const step = (Math.PI * 2) / q.cuts
+      const ang = -Math.PI / 2 + step * (slot + 0.5)
+      sl.targetPos.set(
+        guest.platePos.x + Math.cos(ang) * 0.08,
+        guest.platePos.y + 0.03,
+        guest.platePos.z - Math.sin(ang) * 0.08
+      )
+      sl.targetRotY = ang
     }
-    if (me.picked.size === 0) return { tap: visible(root, '.gt-canvas')[0] ?? { fx: 0.5, fy: 0.55 } }
-    const ok = visible(root, '#gtOk')[0]
-    return ok ? { tap: ok } : null
+  }
+  guest.happyT = 0.55
+  sfx('pluck', { vol: 0.55, rate: 1.15 + Math.min(0.4, me.slices.filter(s => s.plate >= 0).length * 0.06) })
+  me.fx.burst(
+    { x: guest.platePos.x, y: 0.35, z: guest.platePos.z },
+    { count: 10, color: [0xFFD43B, 0xFFF7DA, 0xFF9E7A], speed: 2.0, spread: 0.9, life: 0.55, size: 0.08, gravity: 5 }
+  )
+  updateHud(me)
+
+  if (q.kind === 'partage' && me.guests.every((_, idx) => me.slices.some(s => s.plate === idx))) {
+    celebrateRound(me)
+  }
+}
+
+function validateServe(me: State) {
+  if (me.phase !== 'serve' || me.q.kind === 'partage') return
+  const picked = me.slices.filter(s => s.plate >= 0).length
+  if (isEqualFraction(picked, me.q.cuts, me.q.num, me.q.den)) {
+    celebrateRound(me)
+  } else {
+    me.misses++
+    me.mem.note(me.items[me.round], false)
+    me.guests[0].shakeT = 0.65
+    tone(310, 0.16, 'sine', 0.09)
+    const card = me.root.querySelector<HTMLElement>('#gtFracCard')
+    if (card) { card.classList.remove('gt-nudge'); void card.offsetWidth; card.classList.add('gt-nudge') }
+  }
+}
+
+function celebrateRound(me: State) {
+  me.phase = 'celebrate'
+  me.celebrateT = 0
+  me.mem.note(me.items[me.round], true)
+  sfx('confirm', { vol: 0.72 })
+  ;[523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'triangle', 0.08, i * 0.08))
+  me.guests.forEach((g, i) => {
+    g.happyT = 1.6
+    me.fx.burst(
+      { x: g.platePos.x, y: 0.5, z: g.platePos.z },
+      { count: 22, color: [0xFFD43B, 0xFF6B81, 0x5EC97B, 0x4FB8E7], speed: 3.4, spread: 1, life: 0.9, size: 0.1, gravity: 5 }
+    )
+    if (i < 2) {
+      const v = CRY[g.critter.kind]
+      if (v) me.ctx.after(i * 180, () => { if (me_ === me && me.running) cry(v, { vol: 0.55 }) })
+    }
+  })
+  if (me.q.kind === 'equiv') {
+    const eq = me.root.querySelector<HTMLElement>('#gtEq')
+    if (eq) {
+      eq.textContent = `${neededSlices(me.q)}/${me.q.cuts} = ${me.q.num}/${me.q.den} !`
+      eq.hidden = false
+    }
+  }
+  updateHud(me)
+  me.ctx.after(1550, () => {
+    if (me_ !== me || !me.running) return
+    me.round++
+    if (me.round >= ROUNDS) {
+      me.phase = 'done'
+      confetti()
+      me.ctx.finish({
+        title: 'Quel délicieux goûter !',
+        msg: 'Tout le monde a eu sa juste part !',
+        stars: starsFor(me.misses)
+      })
+    } else {
+      startRound(me)
+    }
+  })
+}
+
+/* ---------- Projection / Picking ultra tolérant ---------- */
+
+function floorHit(me: State, clientX: number, clientY: number, yPlane = 0.25): V3 | null {
+  const { T, stage } = me
+  const r = stage.renderer.domElement.getBoundingClientRect()
+  const ndc = new T.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
+  me.ray.setFromCamera(ndc, stage.camera)
+  const out = new T.Vector3()
+  return me.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -yPlane), out) ? out : null
+}
+
+function pickSliceAt(me: State, clientX: number, clientY: number): Slice3D | null {
+  const { T, stage } = me
+  const r = stage.renderer.domElement.getBoundingClientRect()
+  const ndc = new T.Vector2(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1)
+  me.ray.setFromCamera(ndc, stage.camera)
+  const hits = me.ray.intersectObjects(me.slices.map(s => s.obj), true)
+  if (hits.length) {
+    const hitObj = hits[0].object
+    const found = me.slices.find(s => {
+      for (let x: import('three').Object3D | null = hitObj; x; x = x.parent) if (x === s.obj) return true
+      return false
+    })
+    if (found) return found
+  }
+  // Filet tolérant : la part la plus proche du point touché sur la table
+  const p = floorHit(me, clientX, clientY, 0.25)
+  if (!p) return null
+  let best: Slice3D | null = null, bestD = 1.15
+  for (const s of me.slices) {
+    const center = s.obj.position.clone()
+    if (me.q.food !== 'chocolat') {
+      center.x += Math.cos(s.obj.rotation.y) * 0.78
+      center.z -= Math.sin(s.obj.rotation.y) * 0.78
+    }
+    const d = Math.hypot(center.x - p.x, center.z - p.z)
+    if (d < bestD) { bestD = d; best = s }
+  }
+  return best
+}
+
+/* ---------- Boucle d'animation ---------- */
+
+function step(me: State, dt: number) {
+  me.time += dt
+
+  // Animaux : clignement des yeux, respiration, sauts de joie ou petit non de la tête
+  for (const g of me.guests) {
+    me.kit.blink(g.critter, dt)
+    const breathe = Math.sin(me.time * 2.4 + g.phase) * 0.025
+    let jump = 0
+    if (g.happyT > 0) {
+      g.happyT = Math.max(0, g.happyT - dt)
+      jump = Math.abs(Math.sin(g.happyT * Math.PI * 3.5)) * 0.34
+    }
+    g.critter.obj.position.y = g.baseY + breathe + jump
+    if (g.shakeT > 0) {
+      g.shakeT = Math.max(0, g.shakeT - dt)
+      g.critter.obj.rotation.z = Math.sin(g.shakeT * 26) * 0.16
+    } else {
+      g.critter.obj.rotation.z *= Math.max(0, 1 - dt * 12)
+    }
+    if (g.ring.visible) {
+      const pulse = 1 + Math.sin(me.time * 5.2 + g.phase) * 0.07
+      g.ring.scale.setScalar(pulse)
+    }
+  }
+
+  // Couteau 3D qui tranche
+  if (me.knifeAnim.active) {
+    me.knifeAnim.t += dt / 0.26
+    const u = Math.min(1, me.knifeAnim.t)
+    const swing = Math.sin(u * Math.PI)
+    me.knife.position.set(
+      me.platterPos.x + Math.cos(me.knifeAnim.ang) * (u - 0.5) * 1.4,
+      0.35 + (1 - swing) * 1.35,
+      me.platterPos.z + Math.sin(me.knifeAnim.ang) * (u - 0.5) * 1.4
+    )
+    me.knife.rotation.set(0.35 * (1 - swing), -me.knifeAnim.ang + Math.PI / 2, 0)
+    if (me.knifeAnim.t >= 1) { me.knifeAnim.active = false; me.knife.visible = false }
+  }
+
+  // Parts 3D : vol en parabole, écartement après découpe, suivi du doigt
+  const dragged = me.drag?.kind === 'slice' ? me.drag.slice : null
+  for (const s of me.slices) {
+    if (s === dragged) continue
+    if (s.flyT < 1) {
+      s.flyT = Math.min(1, s.flyT + dt / 0.36)
+      const e = s.flyT * s.flyT * (3 - 2 * s.flyT)
+      s.curPos.lerpVectors(s.flyFrom, s.targetPos, e)
+      s.curPos.y += Math.sin(s.flyT * Math.PI) * s.flyArc
+    } else {
+      s.curPos.lerp(s.targetPos, Math.min(1, dt * 14))
+    }
+    let popLift = 0
+    if (s.popT > 0) {
+      s.popT = Math.max(0, s.popT - dt * 3.2)
+      popLift = Math.sin(s.popT * Math.PI) * 0.22
+    }
+    s.obj.position.set(s.curPos.x, s.curPos.y + popLift, s.curPos.z)
+    const dy = Math.atan2(Math.sin(s.targetRotY - s.obj.rotation.y), Math.cos(s.targetRotY - s.obj.rotation.y))
+    s.obj.rotation.y += dy * Math.min(1, dt * 14)
+    // Petite oscillation pendant la fête (les animaux croquent !)
+    if (me.phase === 'celebrate' && s.plate >= 0) {
+      me.celebrateT += dt * 0.1
+      const sc = Math.max(0.25, 1 - Math.max(0, me.celebrateT - 0.2) * 0.9)
+      s.obj.scale.setScalar(sc)
+    } else {
+      s.obj.scale.setScalar(1)
+    }
+  }
+
+  me.fx.update(dt)
+}
+
+/* ---------- Définition du jeu ---------- */
+
+export const gouter: GameDef = {
+  id: 'gouter',
+  name: 'Le Goûter',
+  icon: '🥧',
+  sq: 'sq-peach',
+  cat: 'reflexion',
+  music: 'meadow',
+  subtitle: 'Coupe en parts égales et sers la bonne fraction !',
+  hand: (root): HandMove | null => {
+    const me = me_
+    if (!me || me.phase === 'celebrate' || me.phase === 'done') return null
+    if (me.phase === 'cut') {
+      const btn = visible(root, `#gtCuts .gt-cut3d[data-n="${me.q.den}"]`)[0]
+      return btn ? { tap: btn } : { drag: [{ fx: 0.36, fy: 0.56 }, { fx: 0.64, fy: 0.56 }] }
+    }
+    const free = me.slices.find(s => s.plate < 0)
+    if (free && me.guests.length) {
+      const targetGuest = me.q.kind === 'partage'
+        ? me.guests.find((_, i) => !me.slices.some(s => s.plate === i))
+        : me.guests[0]
+      if (targetGuest) {
+        const pFrom = toScreen(me.stage, free.obj.position)
+        const pTo = toScreen(me.stage, targetGuest.platePos)
+        return { drag: [pFrom, pTo] }
+      }
+    }
+    const serve = visible(root, '#gtServe')[0]
+    return serve ? { tap: serve } : null
   },
   mount(c) {
     c.root.innerHTML = `
-      <div class="arena gt-arena">
-        <div class="mem-dots gt-dots"></div>
-        <div class="gt-guests"></div>
-        <div class="gt-board"><canvas class="gt-canvas" width="640" height="440"></canvas></div>
-        <div class="gt-bar"></div>
+      <div class="arena g3-arena gt3-arena">
+        <div class="gt3-scene"></div>
+        <svg class="gt3-trail" aria-hidden="true"><polyline id="gtTrail" points="" fill="none" stroke="#FFF9E6" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="gt3-dots" id="gtDots"></div>
+        <div class="gt3-card" id="gtFracCard" hidden>
+          <div class="gt3-frac"><span class="gt-fnum">3</span><i class="gt3-bar"></i><span class="gt-fden">4</span></div>
+          <button class="gt3-voice" id="gtVoice" aria-label="Écouter">${VOICE_ICON}</button>
+          <span class="gt-fprog">0/4</span>
+        </div>
+        <div class="gt3-eq" id="gtEq" hidden></div>
+        <div class="gt3-cuts" id="gtCuts" hidden></div>
+        <button class="gt3-serve" id="gtServe" hidden aria-label="Servir">${CHECK_ICON}<span>Servir</span></button>
       </div>`
-    preloadSfx(['slice', 'pluck', 'select', 'confirm', 'error'])
-    preloadCries(Object.values(CRY_OF).filter((v): v is AnimalVoice => !!v))
-    const memo = recall('gouter')
-    const queue = memo.series<FractionQ>(poolFor(c.tier), ROUNDS)
-    const canvas = c.root.querySelector<HTMLCanvasElement>('.gt-canvas')!
-    const me: State = {
-      ctx: c, root: c.root, running: true, memo, queue, round: 0, misses: 0, rmiss: 0,
-      cuts: 1, picked: new Set(), portraits: {}, guests: [], busy: false,
-      canvas, g: canvas.getContext('2d')!, slash: null, raf: 0
-    }
-    me_ = me
 
-    void critterPortraits([...FARM], 136).then(urls => {
-      if (!me.running) return
-      me.portraits = urls
-      paintGuests(me)
-    })
+    preloadSfx(['drop', 'pluck', 'tick', 'confirm', 'select'])
+    preloadCries(GUESTS.map(k => CRY[k]).filter((v): v is AnimalVoice => !!v))
 
-    // Toucher une part (fraction) ou glisser à travers le plat (partage)
-    const toCanvas = (e: PointerEvent) => {
-      const r = canvas.getBoundingClientRect()
-      return { x: ((e.clientX - r.left) / Math.max(1, r.width)) * canvas.width, y: ((e.clientY - r.top) / Math.max(1, r.height)) * canvas.height }
-    }
-    let slicing: { id: number; pts: { x: number; y: number }[] } | null = null
-    const onDown = (e: PointerEvent) => {
-      if (me.busy) return
-      const q = me.queue[me.round]?.fact
-      if (!q) return
-      const p = toCanvas(e)
-      if (q.kind === 'partage') {
-        slicing = { id: e.pointerId, pts: [p] }
-        return
+    const sceneEl = c.root.querySelector<HTMLElement>('.gt3-scene')!
+    const trailEl = c.root.querySelector<SVGPolylineElement>('#gtTrail')!
+    const hideLoader = loader(sceneEl, 'gouter')
+    let dead = false
+    const cleanups: (() => void)[] = []
+
+    ;(async () => {
+      const [stage, RB] = await Promise.all([
+        createStage(sceneEl, {
+          sky: '#9ED6F5', fov: 34, cam: [0, 7.2, 8.9], target: [0, 0.12, -0.25],
+          hemi: ['#FFF7E8', '#5E8E46', 1.0],
+          sun: { pos: [6, 13, 8], color: '#FFF0D0', intensity: 2.35, area: 9, far: 36 },
+          fill: 0.45, exposure: 1.04, iblIntensity: 0.55
+        }),
+        import('three/examples/jsm/geometries/RoundedBoxGeometry.js')
+      ])
+      if (dead || !stage.alive) { stage.dispose(); return }
+      const T = stage.T
+      if (stage.sun) stage.sun.shadow.mapSize.set(1024, 1024)
+
+      // Grand pré fleuri autour de la table de pique-nique
+      const grass = new T.Mesh(
+        new T.CircleGeometry(28, 48),
+        new T.MeshStandardMaterial({ map: stage.keep(meadowTex(T)), roughness: 0.94 })
+      )
+      grass.rotation.x = -Math.PI / 2
+      grass.position.y = -1.25
+      grass.receiveShadow = true
+      stage.scene.add(grass)
+
+      // Petites fleurs du pré en un seul InstancedMesh
+      const flGeo = new T.SphereGeometry(0.14, 8, 6)
+      const flMat = new T.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.65 })
+      const flowers = new T.InstancedMesh(flGeo, flMat, 48)
+      const fm = new T.Matrix4(), fpos = new T.Vector3(), fq = new T.Quaternion(), fs = new T.Vector3(1, 0.45, 1)
+      const fcol = new T.Color(), flCols = [0xFFE066, 0xFF8FA3, 0xFFFFFF, 0xB8E0FF, 0xFFB870]
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2 + (i % 3) * 0.2
+        const r = 5.6 + (i % 7) * 1.5
+        fm.compose(fpos.set(Math.cos(a) * r, -1.2, Math.sin(a) * r - 1.5), fq, fs)
+        flowers.setMatrixAt(i, fm)
+        flowers.setColorAt(i, fcol.setHex(flCols[i % flCols.length]))
       }
-      const idx = hitSlice(me, p.x, p.y)
-      if (idx < 0) return
-      if (me.picked.has(idx)) { me.picked.delete(idx); tone(420, 0.08, 'sine', 0.06) }
-      else { me.picked.add(idx); sfx('pluck', { vol: 0.55, rate: 0.95 + me.picked.size * 0.08 }) }
-      drawFood(me)
-      paintBar(me)
-    }
-    const onMove = (e: PointerEvent) => {
-      if (!slicing || slicing.id !== e.pointerId) return
-      slicing.pts.push(toCanvas(e))
-      me.slash = { pts: [...slicing.pts], t: 0.4 }
-      drawFood(me)
-    }
-    const onUp = (e: PointerEvent) => {
-      if (!slicing || slicing.id !== e.pointerId) return
-      const pts = slicing.pts
-      slicing = null
-      const q = me.queue[me.round]?.fact
-      if (!q || q.kind !== 'partage' || pts.length < 2) return
-      const a = pts[0], b = pts[pts.length - 1]
-      if (Math.hypot(b.x - a.x, b.y - a.y) < 110) return
-      // Un grand coup de couteau double les parts (1 → 2 → 4 → 8) ou coupe droit au bon nombre si impair
-      const next = me.cuts === 1 ? (q.cuts === 3 ? 3 : 2) : Math.min(8, me.cuts * 2)
-      tryCut(me, next)
-    }
-    canvas.addEventListener('pointerdown', onDown)
-    window.addEventListener('pointermove', onMove)
-    window.addEventListener('pointerup', onUp)
-    window.addEventListener('pointercancel', onUp)
+      flowers.instanceMatrix.needsUpdate = true
+      if (flowers.instanceColor) flowers.instanceColor.needsUpdate = true
+      stage.scene.add(flowers)
+      stage.keep({ dispose: () => flowers.dispose() })
 
-    const tick = () => {
-      if (!me.running) return
-      if (me.slash) {
-        me.slash.t -= 0.02
-        if (me.slash.t <= 0) me.slash = null
-        drawFood(me)
+      // Table de pique-nique en bois + nappe vichy rouge & crème
+      const woodMat = new T.MeshStandardMaterial({ map: stage.keep(woodTex(T, '#A66F3F', 2)), roughness: 0.72 })
+      const tableBase = new T.Mesh(new RB.RoundedBoxGeometry(10.6, 0.34, 6.2, 2, 0.08), woodMat)
+      tableBase.position.set(0, -0.22, -0.15)
+      tableBase.receiveShadow = true
+      tableBase.castShadow = true
+      stage.scene.add(tableBase)
+
+      const clothTex = stage.keep(ginghamTex(T))
+      const clothMat = new T.MeshStandardMaterial({ map: clothTex, roughness: 0.82 })
+      const clothTop = new T.Mesh(new RB.RoundedBoxGeometry(9.9, 0.1, 5.6, 2, 0.04), clothMat)
+      clothTop.position.set(0, -0.02, -0.15)
+      clothTop.receiveShadow = true
+      stage.scene.add(clothTop)
+      // Pan avant de la nappe qui retombe doucement
+      const skirt = new T.Mesh(new T.BoxGeometry(9.88, 0.56, 0.08), clothMat)
+      skirt.position.set(0, -0.32, 2.62)
+      skirt.receiveShadow = true
+      stage.scene.add(skirt)
+
+      // Plat à gâteau central en céramique blanche et or
+      const platter = new T.Group()
+      const plDish = new T.Mesh(
+        new T.CylinderGeometry(1.96, 1.82, 0.14, 48),
+        new T.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.24 })
+      )
+      plDish.position.y = 0.07
+      plDish.castShadow = true
+      plDish.receiveShadow = true
+      const plRim = new T.Mesh(
+        new T.TorusGeometry(1.94, 0.045, 8, 48),
+        new T.MeshStandardMaterial({ color: 0xE5B54A, metalness: 0.55, roughness: 0.28 })
+      )
+      plRim.rotation.x = Math.PI / 2
+      plRim.position.y = 0.13
+      platter.add(plDish, plRim)
+      stage.scene.add(platter)
+
+      const foodGroup = new T.Group()
+      const guestsGroup = new T.Group()
+      const knife = buildKnife3D(T)
+      stage.scene.add(foodGroup, guestsGroup, knife)
+
+      const mem = recall('gouter')
+      const items = mem.series(poolFor(c.tier), ROUNDS)
+      const me: State = {
+        ctx: c, root: c.root, stage, T, RB,
+        fx: particles(stage, 360), kit: critterKit(T), mem, items,
+        round: 0, misses: 0, q: items[0].fact, phase: 'cut', cuts: 1,
+        platterPos: new T.Vector3(0, 0, 0.72), platter, foodGroup, guestsGroup,
+        knife, knifeAnim: { t: 0, ang: 0, active: false },
+        slices: [], guests: [], trash: [], ray: new T.Raycaster(),
+        drag: null, trailEl, time: 0, running: true, celebrateT: 0
       }
-      me.raf = requestAnimationFrame(tick)
-    }
-    me.raf = requestAnimationFrame(tick)
-    startRound(me)
+      me_ = me
 
-    if ((window as unknown as { __BOT?: boolean }).__BOT) {
-      ;(window as unknown as { __gt: unknown }).__gt = {
-        get round() { return me.round },
-        get total() { return me.queue.length },
-        get busy() { return me.busy },
-        get q() { return me.queue[me.round]?.fact ?? null },
-        get picked() { return me.picked.size },
-        solve() {
-          const q = me.queue[me.round]?.fact
-          if (!q || me.busy) return false
-          if (q.kind === 'partage') { tryCut(me, q.cuts); return true }
-          me.picked.clear()
-          const need = neededSlices(q)
-          for (let i = 0; i < need; i++) me.picked.add(i)
-          drawFood(me)
-          paintBar(me)
-          checkFraction(me)
-          return true
+      // Clics sur les boutons de coupe, voix et validation
+      const onClick = (e: MouseEvent) => {
+        const el = e.target as HTMLElement
+        const cutBtn = el.closest<HTMLElement>('.gt-cut3d')
+        if (cutBtn && me.phase === 'cut') {
+          applyCut(me, Number(cutBtn.dataset.n), 0)
+          return
+        }
+        if (el.closest('#gtVoice')) {
+          me.ctx.say(fractionSpeech(me.q.num, me.q.den))
+          return
+        }
+        if (el.closest('#gtServe')) {
+          validateServe(me)
         }
       }
-    }
+      c.root.addEventListener('click', onClick)
+      cleanups.push(() => c.root.removeEventListener('click', onClick))
+
+      // Gestes tactiles sur le canvas 3D : trancher au doigt (cut) OU taper/glisser une part (serve)
+      const canvas = stage.renderer.domElement
+      const onDown = (e: PointerEvent) => {
+        if (me.drag || me.phase === 'celebrate' || me.phase === 'done') return
+        if (me.phase === 'cut') {
+          const r = canvas.getBoundingClientRect()
+          me.drag = { kind: 'cut', pid: e.pointerId, pts: [{ x: e.clientX - r.left, y: e.clientY - r.top }] }
+          return
+        }
+        if (me.phase === 'serve') {
+          const sl = pickSliceAt(me, e.clientX, e.clientY)
+          if (!sl) return
+          // En mode partage, une part déjà servie reste chez son ami
+          if (me.q.kind === 'partage' && sl.plate >= 0) return
+          me.drag = { kind: 'slice', pid: e.pointerId, slice: sl, x0: e.clientX, y0: e.clientY, moved: 0 }
+          sfx('select', { vol: 0.32, rate: 1.2 })
+        }
+      }
+      const onMove = (e: PointerEvent) => {
+        const d = me.drag
+        if (!d || d.pid !== e.pointerId) return
+        if (d.kind === 'cut') {
+          const r = canvas.getBoundingClientRect()
+          d.pts.push({ x: e.clientX - r.left, y: e.clientY - r.top })
+          if (d.pts.length > 24) d.pts.shift()
+          me.trailEl.setAttribute('points', d.pts.map(p => `${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '))
+          return
+        }
+        d.moved = Math.max(d.moved, Math.hypot(e.clientX - d.x0, e.clientY - d.y0))
+        if (d.moved > 14) {
+          const p = floorHit(me, e.clientX, e.clientY, 0.78)
+          if (p) {
+            if (me.q.food !== 'chocolat') {
+              p.x -= Math.cos(d.slice.obj.rotation.y) * 0.72
+              p.z += Math.sin(d.slice.obj.rotation.y) * 0.72
+            }
+            d.slice.curPos.copy(p)
+            d.slice.obj.position.copy(p)
+            d.slice.flyT = 1
+          }
+        }
+      }
+      const onUp = (e: PointerEvent) => {
+        const d = me.drag
+        if (!d || d.pid !== e.pointerId) return
+        me.drag = null
+        if (d.kind === 'cut') {
+          me.trailEl.setAttribute('points', '')
+          if (d.pts.length < 2) return
+          const first = d.pts[0], last = d.pts[d.pts.length - 1]
+          if (Math.hypot(last.x - first.x, last.y - first.y) < 55) return
+          // Passe au palier de découpe suivant parmi les choix de la manche
+          const choices = cutChoices(me.q.den)
+          const next = choices.find(n => n > me.cuts) ?? choices[0]
+          applyCut(me, next, Math.atan2(last.y - first.y, last.x - first.x))
+          return
+        }
+        // Part : tap rapide OU dépôt glissé
+        const sl = d.slice
+        if (d.moved <= 18) {
+          // Tap rapide : envoie directement dans l'assiette en attente (ou renvoie sur le plat si déjà servie)
+          if (sl.plate >= 0) {
+            sendSliceToPlate(me, sl, -1)
+          } else if (me.q.kind === 'partage') {
+            const nextEmpty = me.guests.findIndex((_, idx) => !me.slices.some(s => s.plate === idx))
+            if (nextEmpty >= 0) sendSliceToPlate(me, sl, nextEmpty)
+          } else {
+            sendSliceToPlate(me, sl, 0)
+          }
+          return
+        }
+        // Glissé : trouver l'assiette la plus proche du point de lâcher
+        const drop = floorHit(me, e.clientX, e.clientY, 0.14)
+        if (!drop) { sendSliceToPlate(me, sl, sl.plate); return }
+        // Si lâché près du plat → retour sur le plat
+        const dPlatter = Math.hypot(drop.x - me.platterPos.x, drop.z - me.platterPos.z)
+        let bestIdx = -1, bestD = 2.0
+        me.guests.forEach((g, idx) => {
+          if (me.q.kind === 'partage' && me.slices.some(s => s.plate === idx && s !== sl)) return
+          const dist = Math.hypot(drop.x - g.platePos.x, drop.z - g.platePos.z)
+          if (dist < bestD) { bestD = dist; bestIdx = idx }
+        })
+        if (bestIdx >= 0 && bestD < dPlatter) sendSliceToPlate(me, sl, bestIdx)
+        else if (me.q.kind !== 'partage' && drop.x > 0.45) sendSliceToPlate(me, sl, 0)
+        else sendSliceToPlate(me, sl, -1)
+      }
+      canvas.addEventListener('pointerdown', onDown)
+      window.addEventListener('pointermove', onMove)
+      window.addEventListener('pointerup', onUp)
+      window.addEventListener('pointercancel', onUp)
+      cleanups.push(() => {
+        canvas.removeEventListener('pointerdown', onDown)
+        window.removeEventListener('pointermove', onMove)
+        window.removeEventListener('pointerup', onUp)
+        window.removeEventListener('pointercancel', onUp)
+      })
+
+      startRound(me)
+      hideLoader()
+      stage.start(dt => { if (me_ === me && me.running) step(me, dt) })
+
+      if ((window as unknown as { __BOT?: boolean }).__BOT) {
+        ;(window as unknown as { __gt: unknown }).__gt = {
+          get round() { return me.round },
+          get phase() { return me.phase },
+          get busy() { return me.phase === 'celebrate' || me.phase === 'done' },
+          get q() { return me.q },
+          get slices() { return me.slices.length },
+          solve() {
+            if (me.phase === 'celebrate' || me.phase === 'done') return false
+            if (me.phase === 'cut') applyCut(me, me.q.den, 0)
+            if (me.q.kind === 'partage') {
+              me.guests.forEach((_, idx) => {
+                const free = me.slices.find(s => s.plate < 0)
+                if (free) sendSliceToPlate(me, free, idx)
+              })
+            } else {
+              const need = neededSlices(me.q)
+              for (const s of me.slices) if (s.plate >= 0) sendSliceToPlate(me, s, -1)
+              for (let i = 0; i < need && i < me.slices.length; i++) sendSliceToPlate(me, me.slices[i], 0)
+              validateServe(me)
+            }
+            return true
+          }
+        }
+        cleanups.push(() => { delete (window as { __gt?: unknown }).__gt })
+      }
+    })().catch(err => {
+      hideLoader()
+      console.error(err)
+      if (!dead) throw err
+    })
 
     return () => {
-      me.running = false
-      cancelAnimationFrame(me.raf)
-      canvas.removeEventListener('pointerdown', onDown)
-      window.removeEventListener('pointermove', onMove)
-      window.removeEventListener('pointerup', onUp)
-      window.removeEventListener('pointercancel', onUp)
-      if (me_ === me) me_ = null
-      delete (window as { __gt?: unknown }).__gt
+      if (dead) return
+      dead = true
+      if (me_) {
+        me_.running = false
+        clearRound(me_)
+        me_.fx.dispose()
+        me_.kit.dispose()
+        try { me_.stage.dispose() } catch { /* déjà démonté */ }
+        me_ = null
+      }
+      cleanups.forEach(f => f())
     }
   }
 }

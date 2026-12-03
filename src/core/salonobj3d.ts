@@ -163,5 +163,90 @@ export function salonObjets(THREE: T3) {
     g.userData.bow = bow
     return g
   }
-  return { brosse, elastique }
+
+  /** Une barrette 3D (étoile dorée, fleur rose, papillon lilas ou cœur rouge),
+      la face décorée vers +z pour se plaquer contre la normale des cheveux. */
+  function barrette(env: THREE.Texture, kind: 'etoile' | 'fleur' | 'papillon' | 'coeur') {
+    const g = new THREE.Group()
+    const or = new THREE.MeshPhysicalMaterial({ color: '#E8B43C', metalness: 0.92, roughness: 0.24, envMap: env, envMapIntensity: 0.85 })
+    const laque = (color: string) => new THREE.MeshPhysicalMaterial({
+      color, roughness: 0.26, clearcoat: 0.95, clearcoatRoughness: 0.1, envMap: env, envMapIntensity: 0.45
+    })
+    // Petite pince dorée discrète derrière le motif
+    const clip = new THREE.Mesh(new THREE.CapsuleGeometry(0.022, 0.22, 6, 12), or)
+    clip.rotation.z = Math.PI / 2
+    clip.position.z = -0.012
+    g.add(clip)
+
+    if (kind === 'etoile') {
+      const sh = new THREE.Shape()
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2 + Math.PI / 10 - Math.PI / 2
+        const r = k & 1 ? 0.068 : 0.145
+        sh[k ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r)
+      }
+      sh.closePath()
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.022, bevelEnabled: true, bevelThickness: 0.014, bevelSize: 0.014, bevelSegments: 3 })
+      const m = new THREE.Mesh(geo, or)
+      m.position.z = 0.004
+      g.add(m)
+      const gem = new THREE.Mesh(new THREE.SphereGeometry(0.036, 14, 12), laque('#FF77A8'))
+      gem.scale.set(1, 1, 0.55)
+      gem.position.z = 0.036
+      g.add(gem)
+    } else if (kind === 'fleur') {
+      const petMat = laque('#F57AA8')
+      const petGeo = new THREE.SphereGeometry(0.068, 14, 12)
+      for (let k = 0; k < 5; k++) {
+        const a = (k / 5) * Math.PI * 2 + Math.PI / 2
+        const p = new THREE.Mesh(petGeo, petMat)
+        p.scale.set(0.95, 1.15, 0.42)
+        p.position.set(Math.cos(a) * 0.088, Math.sin(a) * 0.088, 0.018)
+        p.rotation.z = a - Math.PI / 2
+        g.add(p)
+      }
+      const center = new THREE.Mesh(new THREE.SphereGeometry(0.052, 14, 12), or)
+      center.scale.set(1, 1, 0.55)
+      center.position.z = 0.032
+      g.add(center)
+    } else if (kind === 'papillon') {
+      const wingMat = laque('#9E7BFF')
+      const dotMat = laque('#FFE07A')
+      const big = new THREE.SphereGeometry(0.095, 14, 12)
+      const small = new THREE.SphereGeometry(0.068, 14, 12)
+      for (const s of [-1, 1]) {
+        const topW = new THREE.Mesh(big, wingMat)
+        topW.scale.set(1.15, 0.85, 0.24)
+        topW.position.set(s * 0.1, 0.055, 0.035)
+        topW.rotation.set(-0.15, -s * 0.42, s * 0.22)
+        g.add(topW)
+        const botW = new THREE.Mesh(small, wingMat)
+        botW.scale.set(1.0, 0.9, 0.24)
+        botW.position.set(s * 0.075, -0.058, 0.028)
+        botW.rotation.set(0.1, -s * 0.35, -s * 0.25)
+        g.add(botW)
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.026, 10, 8), dotMat)
+        dot.scale.set(1, 1, 0.4)
+        dot.position.set(s * 0.11, 0.06, 0.056)
+        g.add(dot)
+      }
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.02, 0.12, 6, 10), or)
+      body.position.z = 0.025
+      g.add(body)
+    } else {
+      const sh = new THREE.Shape()
+      sh.moveTo(0, -0.11)
+      sh.bezierCurveTo(0.14, -0.02, 0.16, 0.12, 0.07, 0.13)
+      sh.bezierCurveTo(0.02, 0.135, 0, 0.08, 0, 0.06)
+      sh.bezierCurveTo(0, 0.08, -0.02, 0.135, -0.07, 0.13)
+      sh.bezierCurveTo(-0.16, 0.12, -0.14, -0.02, 0, -0.11)
+      const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.024, bevelEnabled: true, bevelThickness: 0.016, bevelSize: 0.016, bevelSegments: 4 })
+      const m = new THREE.Mesh(geo, laque('#E23D62'))
+      m.position.z = 0.005
+      g.add(m)
+    }
+    return g
+  }
+
+  return { brosse, elastique, barrette }
 }

@@ -39,4 +39,16 @@ describe('ce que le Salon garde', () => {
   it('une coiffure inconnue ne perd pas la teinte', () => {
     expect(readSalon({ c: 'chignon', t: 3 })).toEqual({ c: null, t: 3 })
   })
+  it('sauvegarde et relit les barrettes en filtrant les entrées invalides', () => {
+    const saved = {
+      c: 'queue' as const,
+      t: 2,
+      pins: [
+        { k: 'etoile' as const, p: [0.3, 0.7, -0.5] as [number, number, number], n: [0.3, 0.7, -0.5] as [number, number, number] },
+        { k: 'papillon' as const, p: [-0.4, 0.6, -0.4] as [number, number, number], n: [-0.4, 0.6, -0.4] as [number, number, number] }
+      ]
+    }
+    expect(readSalon(JSON.parse(JSON.stringify(packSalon(saved))))).toEqual(saved)
+    expect(readSalon({ c: null, t: 1, pins: [{ k: 'inconnu', p: [0, 0, 0], n: [0, 1, 0] }, { k: 'fleur', p: [1], n: [0, 1, 0] }] })).toEqual({ c: null, t: 1 })
+  })
 })

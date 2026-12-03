@@ -277,7 +277,8 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
     setOutro(false)
     setCard(true)
     const cardT = window.setTimeout(() => setCard(false), TITLE_CARD_MS)
-    iris() // entrée de scène : le cercle s'ouvre sur le jeu
+    // Pas de double transition par-dessus le zoom de la tuile (jeux sans écran de niveau)
+    if (runId > 0 || !(game.noTier && !game.duo && !game.variants)) iris()
     if (game.music) playMusic(game.music)
     const session = new Session()
     sessionRef.current = session
@@ -360,9 +361,9 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
         })
       })
     }
-    const waitFs = document.fullscreenEnabled && !document.fullscreenElement && runId === 0
+    const waitFs = document.fullscreenEnabled && !document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches && runId === 0
     if (waitFs) document.addEventListener('fullscreenchange', doMount)
-    const mountT = window.setTimeout(doMount, waitFs ? 350 : 0)
+    const mountT = window.setTimeout(doMount, waitFs ? 140 : 0)
     return () => {
       cancelled = true
       cancelAnimationFrame(raf)

@@ -22,15 +22,14 @@ export function spring(
   return () => cancelAnimationFrame(raf)
 }
 
-/** Transition en iris : un cercle s'ouvre depuis le centre et révèle la scène. */
-export function iris(ms = 520) {
+/** Transition d'entrée de scène (100 % GPU : opacité + léger zoom). */
+export function iris(ms = 340) {
   const el = document.createElement('div')
   el.className = 'jc-iris'
   el.style.transitionDuration = ms + 'ms'
   document.body.appendChild(el)
-  // double rAF : laisse le navigateur peindre l'état fermé d'abord
   requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('open')))
-  setTimeout(() => el.remove(), ms + 120)
+  setTimeout(() => el.remove(), ms + 80)
 }
 
 /** Secousse rapide d'un élément (impact, erreur, explosion). */

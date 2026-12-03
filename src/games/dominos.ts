@@ -41,6 +41,8 @@ interface State {
   fx: Particles
   ray: import('three').Raycaster
   mesh: import('three').InstancedMesh
+  chimeTops: import('three').InstancedMesh
+  startPin: import('three').Group
   dummy: import('three').Object3D
   specs: DominoSpec[]
   undoStack: DominoSpec[][]
@@ -72,9 +74,10 @@ const ICON_CHIME = '<svg viewBox="0 0 48 48" width="30" height="30"><circle cx="
 const ICON_RAINBOW = '<svg viewBox="0 0 48 48" width="30" height="30"><path d="M7 34a17 17 0 0 1 34 0" fill="none" stroke="#FF6B81" stroke-width="5"/><path d="M12 34a12 12 0 0 1 24 0" fill="none" stroke="#FFD43B" stroke-width="5"/><path d="M17 34a7 7 0 0 1 14 0" fill="none" stroke="#4FB8E7" stroke-width="5"/></svg>'
 
 function syncStanding(me: State) {
-  const { T, mesh, dummy, specs } = me
+  const { T, mesh, chimeTops, startPin, dummy, specs } = me
   const col = new T.Color()
   mesh.count = specs.length
+  let chimes = 0
   for (let i = 0; i < specs.length; i++) {
     const d = specs[i]
     dummy.position.set(d.x, DOM_H / 2, d.z)
@@ -83,11 +86,25 @@ function syncStanding(me: State) {
     dummy.scale.set(1, 1, 1)
     dummy.updateMatrix()
     mesh.setMatrixAt(i, dummy.matrix)
-    col.set(d.chime ? '#FFD43B' : DOMINO_COLORS[d.color] ?? '#FF6B81')
+    col.set(d.chime ? '#F5BE32' : DOMINO_COLORS[d.color] ?? '#FF6B81')
     mesh.setColorAt(i, col)
+    if (d.chime) {
+      dummy.position.set(d.x, DOM_H + 0.14, d.z)
+      dummy.rotation.set(0, -d.ang, 0)
+      dummy.scale.set(1, 1, 1)
+      dummy.updateMatrix()
+      chimeTops.setMatrixAt(chimes++, dummy.matrix)
+    }
   }
+  chimeTops.count = chimes
+  chimeTops.instanceMatrix.needsUpdate = true
   mesh.instanceMatrix.needsUpdate = true
   if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+  startPin.visible = me.phase === 'build' && specs.length >= 2
+  if (specs.length) {
+    startPin.position.set(specs[0].x, DOM_H + 0.36, specs[0].z)
+    startPin.rotation.y = -specs[0].ang
+  }
 }
 
 function updateButtons(me: State) {
@@ -95,8 +112,11 @@ function updateButtons(me: State) {
   const reset = me.root.querySelector<HTMLButtonElement>('#dmReset')
   const undo = me.root.querySelector<HTMLButtonElement>('#dmUndo')
   const count = me.root.querySelector<HTMLElement>('#dmCount')
-  if (play) { play.disabled = me.specs.length < 2 || me.phase === 'fall'; play.hidden = me.phase === 'fall' }
-  if (reset) reset.hidden = me.phase !== 'fall'
+  if (play) {
+    play.disabled = me.specs.length < 2 || me.phase === 'fall'
+    if (play.parentElement) play.parentElement.hidden = me.phase === 'fall'
+  }
+  if (reset && reset.parentElement) reset.parentElement.hidden = me.phase !== 'fall'
   if (undo) undo.disabled = me.undoStack.length === 0 || me.phase === 'fall'
   if (count) count.textContent = `${me.specs.length}/${MAX_DOMINOS}`
   me.root.querySelectorAll<HTMLElement>('.dm-col').forEach(b => {
@@ -129,6 +149,8 @@ function startFall(me: State) {
   me.settledT = 0
   me.finishedFall = false
   me.phase = 'fall'
+  me.startPin.visible = false
+  me.chimeTops.visible = false
   sfx('drop', { vol: 0.6, rate: 0.95 })
   updateButtons(me)
 }
@@ -139,6 +161,7 @@ function resetStanding(me: State) {
   me.fallen = []
   me.fallenCount = 0
   me.phase = 'build'
+  me.chimeTops.visible = true
   me.camTarget.set(0, 0, 0)
   syncStanding(me)
   updateButtons(me)
@@ -176,7 +199,7 @@ export const dominos: GameDef = {
   },
   mount(c) {
     c.root.innerHTML = `
-      <div class="arena g3-arena dm-arena">
+      <div class="arena g3-arena dm-arena" data-who="">
         <div class="dm-scene"></div>
         <div class="dm-hud" hidden>
           <div class="dm-top">
@@ -190,7 +213,7 @@ export const dominos: GameDef = {
           </div>
           <div class="dm-right">
             <span class="tool-item"><button class="sn-tool dm-go" id="dmPlay" aria-label="Pousser">${ICON_PLAY}</button><i class="tool-cap">Pousser</i></span>
-            <span class="tool-item"><button class="sn-tool dm-reset" id="dmReset" hidden aria-label="Relever">${ICON_RESET}</button><i class="tool-cap">Relever</i></span>
+            <span class="tool-item" hidden><button class="sn-tool dm-reset" id="dmReset" aria-label="Relever">${ICON_RESET}</button><i class="tool-cap">Relever</i></span>
             <span class="tool-item"><button class="sn-tool" id="dmUndo" aria-label="Annuler">${ICON_UNDO}</button><i class="tool-cap">Annuler</i></span>
             ${trashButton('dmTrash', 'dm-trash', 'Tout effacer')}
           </div>
@@ -204,9 +227,9 @@ export const dominos: GameDef = {
       </div>`
 
     preloadSfx(['drop', 'pluck', 'select', 'switch', 'whoosh', 'confirm'])
+    const arenaEl = c.root.querySelector<HTMLElement>('.dm-arena')!
     const sceneEl = c.root.querySelector<HTMLElement>('.dm-scene')!
     const hudEl = c.root.querySelector<HTMLElement>('.dm-hud')!
-    const whoEl = c.root.querySelector<HTMLElement>('.dm-who')!
     const hideLoader = loader(sceneEl, 'dominos')
     paintCards(c.root, box, BADGE.dominos)
     const gate = calm(450)
@@ -220,47 +243,92 @@ export const dominos: GameDef = {
     }
 
     ;(async () => {
-      const [T, C] = await loadPhysics()
+      const [[T, C], RB] = await Promise.all([
+        loadPhysics(),
+        import('three/examples/jsm/geometries/RoundedBoxGeometry.js')
+      ])
       if (dead) return
       const stage = await createStage(sceneEl, {
-        sky: '#EBF5FF', fov: 38, cam: [0, 12.5, 11.5], target: [0, 0, 0],
-        hemi: ['#FFF7E8', '#9C7B56', 0.9],
-        sun: { pos: [7, 15, 8], color: '#FFF4DC', intensity: 2.2, area: 9, far: 40 },
-        fill: 0.4, exposure: 1.02
+        sky: '#F4EAE0', fov: 38, cam: [0, 12.2, 11.4], target: [0, 0, 0],
+        hemi: ['#FFF9EE', '#9E7D58', 1.05],
+        sun: { pos: [7, 15, 8], color: '#FFF4DC', intensity: 2.3, area: 9, far: 40 },
+        fill: 0.45, exposure: 1.04
       })
       if (dead || !stage.alive) { stage.dispose(); return }
 
-      // Grand plancher bois + bordure douce
-      const floor = new T.Mesh(
-        new T.CircleGeometry(BOARD_R + 1.4, 56),
-        new T.MeshStandardMaterial({ map: woodTex(T, '#D5A972', 3), roughness: 0.72 })
+      // Sol doux de la salle de jeu + grand plateau circulaire en bois verni et rebord mouluré
+      const rug = new T.Mesh(
+        new T.PlaneGeometry(54, 54),
+        new T.MeshStandardMaterial({ color: 0xE6EFEA, roughness: 0.94 })
       )
-      floor.rotation.x = -Math.PI / 2
-      floor.receiveShadow = true
-      stage.scene.add(floor)
+      rug.rotation.x = -Math.PI / 2
+      rug.position.y = -0.32
+      rug.receiveShadow = true
+      stage.scene.add(rug)
+
+      const tableTop = new T.Mesh(
+        new T.CylinderGeometry(BOARD_R + 1.15, BOARD_R + 1.25, 0.34, 64),
+        new T.MeshStandardMaterial({ map: woodTex(T, '#D8AE76', 3), roughness: 0.64 })
+      )
+      tableTop.position.y = -0.17
+      tableTop.receiveShadow = true
+      stage.scene.add(tableTop)
+
       const rim = new T.Mesh(
-        new T.TorusGeometry(BOARD_R + 0.35, 0.12, 10, 64),
-        new T.MeshStandardMaterial({ color: 0xFFF2D6, roughness: 0.6 })
+        new T.TorusGeometry(BOARD_R + 0.42, 0.14, 12, 64),
+        new T.MeshStandardMaterial({ color: 0xFFF3D9, roughness: 0.5 })
       )
       rim.rotation.x = Math.PI / 2
       rim.position.y = 0.06
       rim.receiveShadow = true
+      rim.castShadow = true
       stage.scene.add(rim)
 
-      // UN SEUL InstancedMesh pour tous les dominos (1 draw call !)
-      const geo = new T.BoxGeometry(DOM_T, DOM_H, DOM_W)
-      const mat = new T.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.42, metalness: 0.05 })
+      // UN SEUL InstancedMesh aux bords arrondis pour tous les dominos (pré-initialisé avant le 1er rendu !)
+      const geo = new RB.RoundedBoxGeometry(DOM_T, DOM_H, DOM_W, 2, 0.026)
+      const mat = new T.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.32, metalness: 0.06 })
       const mesh = new T.InstancedMesh(geo, mat, MAX_DOMINOS)
       mesh.castShadow = true
       mesh.receiveShadow = true
-      mesh.count = 0
       mesh.frustumCulled = false
+      const zeroM = new T.Matrix4().makeScale(0, 0, 0)
+      const white = new T.Color(0xFFFFFF)
+      for (let i = 0; i < MAX_DOMINOS; i++) {
+        mesh.setMatrixAt(i, zeroM)
+        mesh.setColorAt(i, white)
+      }
+      mesh.instanceMatrix.needsUpdate = true
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.count = 0
       stage.scene.add(mesh)
+      stage.keep({ dispose: () => mesh.dispose() })
+
+      // Petits grelots dorés au sommet des dominos clochettes (1 seul InstancedMesh)
+      const bellGeo = new T.SphereGeometry(0.11, 12, 10)
+      const bellMat = new T.MeshStandardMaterial({ color: 0xFFD95A, metalness: 0.72, roughness: 0.22 })
+      const chimeTops = new T.InstancedMesh(bellGeo, bellMat, MAX_DOMINOS)
+      chimeTops.castShadow = true
+      chimeTops.frustumCulled = false
+      chimeTops.count = 0
+      stage.scene.add(chimeTops)
+      stage.keep({ dispose: () => chimeTops.dispose() })
+
+      // Flèche verte animée au-dessus du 1er domino pour indiquer où pousser
+      const startPin = new T.Group()
+      const pinMat = new T.MeshStandardMaterial({ color: 0x45C96B, emissive: 0x1E7B3A, emissiveIntensity: 0.25, roughness: 0.35 })
+      const pinHead = new T.Mesh(new T.ConeGeometry(0.16, 0.3, 12), pinMat)
+      pinHead.rotation.x = Math.PI
+      pinHead.position.y = 0.08
+      const pinCap = new T.Mesh(new T.SphereGeometry(0.11, 12, 10), pinMat)
+      pinCap.position.y = 0.3
+      startPin.add(pinHead, pinCap)
+      startPin.visible = false
+      stage.scene.add(startPin)
 
       const me: State = {
         ctx: c, root: c.root, running: true, who: null, phase: 'who',
         stage, T, C, fx: particles(stage, 420), ray: new T.Raycaster(),
-        mesh, dummy: new T.Object3D(), specs: [], undoStack: [],
+        mesh, chimeTops, startPin, dummy: new T.Object3D(), specs: [], undoStack: [],
         color: 0, rainbow: true, chime: false,
         world: null, bodies: [], fallen: [], fallenCount: 0, chimeIdx: 0, lastWoodAt: 0,
         settledT: 0, finishedFall: false, stroke: null,
@@ -278,7 +346,7 @@ export const dominos: GameDef = {
         me.specs = saved.length ? saved : presetWave()
         me.undoStack = []
         me.phase = 'build'
-        whoEl.hidden = true
+        arenaEl.dataset.who = w
         hudEl.hidden = false
         syncStanding(me)
         updateButtons(me)
@@ -296,7 +364,7 @@ export const dominos: GameDef = {
         me.who = null
         me.phase = 'who'
         hudEl.hidden = true
-        whoEl.hidden = false
+        arenaEl.dataset.who = ''
         gate.mark()
         sfx('switch', { vol: 0.45 })
       }
@@ -442,6 +510,10 @@ export const dominos: GameDef = {
             confetti()
             me.fx.burst({ x: me.camTarget.x, y: 1.4, z: me.camTarget.z }, { count: 60, color: [0xFF6B81, 0xFFD43B, 0x5EC97B, 0x4FB8E7, 0xB197FC], speed: 5.5, spread: 1, life: 1.3, size: 0.12, gravity: 5 })
           }
+        }
+        // Animation douce de la flèche de départ au-dessus du 1er domino
+        if (me.startPin.visible && me.specs.length) {
+          me.startPin.position.y = DOM_H + 0.36 + Math.sin(now * 0.005) * 0.12
         }
         // Caméra douce qui suit la vague pendant la chute, ou montre tout le plateau en construction
         const desired = me.phase === 'fall' ? me.camTarget : new T.Vector3(0, 0, 0)
