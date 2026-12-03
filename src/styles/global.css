@@ -2359,6 +2359,12 @@ body.playing .po-card{max-width:880px;}
 .ec-scene{position:absolute;inset:0;}
 .ec-scene canvas{display:block;width:100%;height:100%;}
 .ec-dots{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:3;}
+.ec-matchbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:14px;}
+.ec-turn{padding:8px 20px;border-radius:999px;font:800 17px/1 'Baloo 2';box-shadow:var(--e1);border:3px solid #fff;transition:background .25s,color .25s;}
+.ec-turn.w{background:#FFFDF7;color:#45362A;}
+.ec-turn.b{background:#3A2618;color:#FFF5E6;}
+.ec-btn{font-size:22px;font-weight:800;color:#45362A;}
+.ec-btn:disabled{opacity:.38;pointer-events:none;}
 .gp-arena{position:relative;padding:0;overflow:hidden;background:#E6D5BE;touch-action:none;}
 .gp-arena [hidden]{display:none !important;}
 .gp-scene{position:absolute;inset:0;}
@@ -2747,3 +2753,55 @@ body.playing .po-card{max-width:880px;}
 /* « Écouter » quand le son est coupé : barré */
 .co-lec .sn-tool.barre{opacity:.5;position:relative;}
 .co-lec .sn-tool.barre::after{content:"";position:absolute;left:16%;top:47%;width:68%;height:7px;border-radius:9px;background:#45362A;transform:rotate(-40deg);}
+
+/* ============================================================
+   LE GOÛTER À PARTAGER (Apprendre, fractions)
+   ============================================================ */
+.gt-arena{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;align-items:center;justify-items:center;padding:54px 16px 14px;gap:8px;overflow:hidden;touch-action:none;
+  background:repeating-linear-gradient(0deg,rgba(255,148,138,.12) 0 28px,transparent 28px 56px),repeating-linear-gradient(90deg,rgba(255,148,138,.12) 0 28px,transparent 28px 56px),#FFF8EE;}
+.gt-dots{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:3;}
+.gt-guests{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,24px);flex-wrap:wrap;z-index:2;}
+.gt-guest{display:flex;flex-direction:column;align-items:center;gap:4px;transition:transform .3s var(--spring);}
+.gt-guest img{width:clamp(60px,9vmin,96px);height:clamp(60px,9vmin,96px);object-fit:contain;filter:drop-shadow(0 3px 6px rgba(69,54,42,.2));}
+.gt-guest.big img{width:clamp(80px,12vmin,118px);height:clamp(80px,12vmin,118px);}
+.gt-guest.joy{transform:translateY(-10px) scale(1.1);}
+.gt-plate{width:46px;height:14px;border-radius:999px;background:#FFFDF9;border:2.5px solid #E5D9C8;box-shadow:0 2px 4px rgba(69,54,42,.15);transition:background .25s,border-color .25s;}
+.gt-plate.full{background:#FFE28A;border-color:#48B86A;}
+.gt-ask{display:flex;align-items:center;gap:18px;}
+.gt-frac{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:96px;padding:10px 24px;border-radius:24px;border:3px solid #fff;background:#FFFDF9;box-shadow:var(--e2);cursor:pointer;color:#45362A;}
+.gt-frac b{font:800 clamp(28px,5.2vmin,48px)/1 'Baloo 2';}
+.gt-frac i{display:block;width:46px;height:5px;border-radius:9px;background:#FF6B81;margin:4px 0;}
+.gt-frac:active{transform:scale(.95);}
+.gt-frac.non,.gt-cut.non{animation:coNon .45s;}
+.gt-board{display:grid;place-items:center;width:100%;height:100%;min-height:0;}
+.gt-canvas{max-width:min(640px,92vw);max-height:100%;width:auto;height:auto;touch-action:none;cursor:pointer;}
+.gt-bar{display:flex;align-items:center;justify-content:center;gap:clamp(10px,1.8vw,20px);z-index:2;}
+.gt-cut{width:66px;height:66px;}
+.gt-count{padding:8px 18px;border-radius:999px;background:#FFFDF9;border:2.5px solid #E8DFD3;font:800 22px/1 'Baloo 2';color:#5C4A3B;box-shadow:var(--e1);}
+.gt-count b{color:#2E9E57;}
+.gt-ok{min-width:140px;}
+.gt-ok:disabled{opacity:.42;pointer-events:none;}
+
+/* ============================================================
+   LA CASCADE DE DOMINOS (Créer, 3D physique)
+   ============================================================ */
+.dm-arena{position:relative;padding:0;overflow:hidden;touch-action:none;background:#EBF5FF;}
+.dm-scene{position:absolute;inset:0;}
+.dm-scene canvas{display:block;width:100%;height:100%;}
+.dm-hud[hidden]{display:none;}
+.dm-top{position:absolute;top:14px;left:84px;right:210px;display:flex;align-items:center;gap:12px;z-index:4;pointer-events:none;}
+.dm-top > *{pointer-events:auto;}
+.dm-top .mine-me{position:static;}
+.dm-presets{display:flex;gap:8px;flex-wrap:wrap;}
+.dm-pre{border:2.5px solid #fff;background:rgba(255,253,248,.94);color:#45362A;border-radius:999px;padding:7px 14px;font:700 14px/1 'Baloo 2';box-shadow:var(--e1);cursor:pointer;}
+.dm-pre:active{transform:scale(.94);}
+.dm-count{padding:6px 12px;border-radius:999px;background:rgba(255,253,248,.9);font:700 13px/1 'Baloo 2';color:#6E5C4B;box-shadow:var(--e1);}
+.dm-right{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:4;}
+.dm-right .mine-trash{position:static;}
+.dm-go{background:linear-gradient(140deg,#5EC97B,#38A85B) !important;border-color:#fff !important;}
+.dm-go:disabled{opacity:.42;pointer-events:none;}
+.dm-right .sn-tool:disabled{opacity:.38;pointer-events:none;}
+.dm-palette{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(255,253,248,.94);box-shadow:var(--e2);z-index:4;}
+.dm-tool,.dm-col{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 5px rgba(69,54,42,.2);cursor:pointer;display:grid;place-items:center;background:#FFF9F0;transition:transform .15s;}
+.dm-tool.sel,.dm-col.sel{transform:scale(1.16);border-color:#45362A;}
+.dm-tool svg{width:28px;height:28px;}

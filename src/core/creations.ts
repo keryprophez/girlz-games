@@ -29,7 +29,8 @@ const JEUX_MINE: readonly [string, string][] = [
   ['cartable', 'Mon cartable'],
   ['poterie', 'Ma poterie'],
   ['chateau', 'Mon château'],
-  ['aquarium', 'Mon aquarium']
+  ['aquarium', 'Mon aquarium'],
+  ['dominos', 'Mes dominos']
 ]
 
 const MONUMENTS_NOMS: Record<string, string> = {

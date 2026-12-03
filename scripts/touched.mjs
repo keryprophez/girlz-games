@@ -67,6 +67,8 @@ const OWN = {
   'differences': ['src/games/differences.ts', 'src/core/differences.ts'],
   'bille': ['src/games/bille.ts', 'src/core/bille.ts', 'src/core/labyrinth.ts'],
   'courrier': ['src/games/courrier.ts', 'src/games/courrier-feuille.ts', 'src/games/courrier-envoi.ts', 'src/core/boites3d.ts', 'src/core/cire.ts', 'src/core/creations.ts', 'src/core/courrier.ts', 'src/core/courrierdb.ts', 'src/core/courrierfil.ts', 'src/core/courrierenligne.ts', 'src/core/saisie.ts', 'src/core/clavier.ts', 'src/core/vocal.ts'],
+  'gouter': ['src/games/gouter.ts', 'src/core/fractions.ts', 'src/core/facts.ts'],
+  'dominos': ['src/games/dominos.ts', 'src/core/dominos.ts'],
 }
 // Les jeux qui n'ont pas (encore) de bot : pas d'alerte pour eux
 const NO_BOT = new Set(['src/games/sentences.ts', 'src/games/index.ts'])

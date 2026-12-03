@@ -211,7 +211,7 @@ const differences: GameEntry = {
   load: () => import('./differences').then(m => m.differences)
 }
 const echecs: GameEntry = {
-  id: 'echecs', name: 'Les Échecs', icon: '♟️', sq: 'sq-peach', cat: 'reflexion',
+  id: 'echecs', name: 'Les Échecs', icon: '♟️', sq: 'sq-peach', cat: 'reflexion', duo: true,
   subtitle: 'Apprends où vont les pièces et comment elles bougent',
   load: () => import('./echecs').then(m => m.echecs)
 }
@@ -220,6 +220,16 @@ const courrier: GameEntry = {
   subtitle: 'Écris une lettre à ta sœur et poste-la dans sa boîte',
   load: () => import('./courrier').then(m => m.courrier)
 }
+const gouter: GameEntry = {
+  id: 'gouter', name: 'Le Goûter', icon: '🥧', sq: 'sq-peach', cat: 'reflexion', music: 'meadow',
+  subtitle: 'Coupe en parts égales et sers la bonne fraction !',
+  load: () => import('./gouter').then(m => m.gouter)
+}
+const dominos: GameEntry = {
+  id: 'dominos', name: 'Cascade de Dominos', icon: '🁢', sq: 'sq-sun', cat: 'creatif', noTier: true, music: 'meadow',
+  subtitle: 'Trace un chemin de dominos et lance la cascade !',
+  load: () => import('./dominos').then(m => m.dominos)
+}
 
 export const GAMES: GameEntry[] = [
   icetower, ninja, hideseek, drawguess, maze, taquin, memory, simonGame,
@@ -227,7 +237,7 @@ export const GAMES: GameEntry[] = [
   clock, potager, market, intrus, geoGame, space, patterns, mirror, letters, sentences,
   dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
   poterie, chateau, aquarium, coiffure, tracteur, geoplan, echecs, courrier,
-  bille, differences
+  bille, differences, gouter, dominos
 ]
 
 /* L'accueil est découpé en trois univers. Chaque jeu vit dans
@@ -263,13 +273,13 @@ export const WORLDS: { id: string; label: string; icon: string; games: GameEntry
   },
   {
     id: 'apprendre', label: 'Apprendre', icon: '📚',
-    games: [clock, potager, market, intrus, geoGame, space, patterns, letters, sentences, tracteur, geoplan, echecs]
+    games: [clock, potager, gouter, market, intrus, geoGame, space, patterns, letters, sentences, tracteur, geoplan, echecs]
   },
   {
     id: 'creer', label: 'Créer', icon: '🎨',
     games: [
       dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
-      poterie, chateau, aquarium, coiffure, courrier
+      poterie, chateau, aquarium, coiffure, courrier, dominos
     ]
   }
 ]

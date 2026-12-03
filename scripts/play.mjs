@@ -2798,6 +2798,29 @@ await scenario('courrier-lettre', async () => {
     .catch(() => { throw new Error('la lettre gardée n’est pas dans les Souvenirs') })
 })
 
+await scenario('gouter-complet', async () => {
+  await openGame('Le Goûter', '__gt', 'easy')
+  for (let i = 0; i < 16; i++) {
+    if (await page.locator('#result.show').isVisible()) break
+    await page.waitForFunction(() => !window.__gt || !window.__gt.busy, null, { timeout: 10000 })
+    if (await page.locator('#result.show').isVisible()) break
+    const ok = await page.evaluate(() => window.__gt?.solve())
+    if (!ok) break
+    await page.waitForTimeout(1500)
+  }
+  await page.waitForSelector('#result.show', { timeout: 15000 })
+})
+
+await scenario('dominos-cascade', async () => {
+  await openGame('Cascade de Dominos', '__dm')
+  await page.evaluate(() => { window.__dm.open('jade'); window.__dm.preset('wave') })
+  await page.waitForFunction(() => window.__dm.phase === 'build' && window.__dm.count >= 20, null, { timeout: 10000 })
+  await page.evaluate(() => window.__dm.push())
+  await page.waitForFunction(() => window.__dm.fallen >= 25, null, { timeout: 45000, polling: 300 })
+  await page.evaluate(() => window.__dm.reset())
+  await page.waitForFunction(() => window.__dm.phase === 'build', null, { timeout: 5000 })
+})
+
 await browser.close()
 if (failures.length) {
   console.error(`\n${failures.length} scénario(s) en échec : ${failures.join(', ')}`)

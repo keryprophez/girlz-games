@@ -153,6 +153,7 @@ export interface ApprendreItem {
 
 const APPRENDRE_MEMS: readonly [string, string][] = [
   ['clock', 'Quelle heure ?'],
+  ['gouter', 'Le Goûter'],
   ['letters', 'Chasse aux lettres'],
   ['market', 'Le Marché'],
   ['geo', 'Le Tour du Monde'],

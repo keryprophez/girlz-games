@@ -328,6 +328,14 @@ const STAGE = {
   },
   letters: { wait: 4000 },
   sentences: { wait: 4000 },
+  gouter: { tier: 'med', wait: 2200 },
+  dominos: {
+    ready: () => !!window.__dm, wait: 1200,
+    act: async p => {
+      await p.evaluate(() => { window.__dm.open('jade'); window.__dm.preset('spiral') })
+    },
+    after: 1200
+  },
   // Créer
   dressup: { ready: () => window.__du && window.__du.ready, wait: 2500, zoom: 1.5, cx: 0.335, cy: 0.56 },
   // Un collier bien commencé sur le fil (le motif de la maquette), le boîtier à côté

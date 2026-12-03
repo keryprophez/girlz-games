@@ -5,8 +5,9 @@ import { particles, toScreen, type Particles } from '../core/scene3d'
 import { comeBack, recall, type Item, type Recall } from '../core/facts'
 import { chessSet, HEIGHT, squareAt, squareXZ, type ChessSet } from '../core/chess3d'
 import {
-  NAME, allLegal, attackers, build, clone, inCheck, isHome, isLegal, kingSq, lessonRank, pawnStuck, plan, play,
-  pseudo, rankOf, reply, starsFor, type Exo, type Kind, type Move, type Piece, type Pos, type Round
+  NAME, allLegal, attackers, build, clone, hanging, inCheck, isHome, isInsufficient, isLegal, isMate, isStale, kingSq,
+  legal, lessonRank, other, pawnStuck, plan, play, pseudo, rankOf, reply, startPos, starsFor,
+  type Exo, type Kind, type Move, type Piece, type Pos, type Round, type Side
 } from '../core/chess'
 
 /* ♟️ LES ÉCHECS (21/11, Apprendre) — pas une partie : huit petits exercices
@@ -88,6 +89,16 @@ interface State {
   clock: number
   cam: { pos: import('three').Vector3; tg: import('three').Vector3 } | null
   goal: { pos: import('three').Vector3; tg: import('three').Vector3 } | null
+  /** Mode vraie partie à deux sur la tablette (`ctx.duo`). */
+  match: boolean
+  /** Caméra retournée côté noirs (bouton « Tourner » en mode partie à deux). */
+  flipped: boolean
+  /** Historique des positions pour le bouton « Annuler » en partie à deux. */
+  history: Snap[]
+  /** Camp vainqueur (ou 'draw') en fin de partie à deux. */
+  winner: Side | 'draw' | null
+  /** Anneaux doux sur les pièces en prise (aide fleur en partie à deux). */
+  warnRings: Mesh[]
 }
 
 let me_: State | null = null
@@ -109,9 +120,11 @@ const miss = (me: State) => { me.rmiss++; me.misses++ }
 /* ---------- Le cadrage ---------- */
 function frame(me: State, snap = false) {
   const st = me.stage!, T = me.T!, cam = st.camera
-  const wide = me.rd.goal === 'place'
+  const wide = !me.match && me.rd.goal === 'place'
+  const tilt = me.match ? 0.52 : TILT
+  const side = me.match && me.flipped ? -1 : 1
   const box = { x0: -4.7, x1: wide ? SIDE_X + 1.9 : 4.7, z0: -4.7, z1: 4.7 }
-  const dir = new T.Vector3(0, Math.cos(TILT), Math.sin(TILT))
+  const dir = new T.Vector3(0, Math.cos(tilt), Math.sin(tilt) * side)
   const tg = new T.Vector3((box.x0 + box.x1) / 2, 0, 0)
   let dist = 30
   const corners = [box.x0, box.x1].flatMap(x => [box.z0, box.z1].flatMap(z => [0, 1.5].map(y => new T.Vector3(x, y, z))))
@@ -131,8 +144,8 @@ function frame(me: State, snap = false) {
     const s = Math.max((x1 - x0) / want.w, (y1 - y0) / want.h)
     dist *= 0.35 + 0.65 * s
     const half = Math.tan(cam.fov * Math.PI / 360) * dist
-    tg.x += ((x0 + x1) / 2 - want.cx) * half * cam.aspect * 0.8
-    tg.z -= ((y0 + y1) / 2 - want.cy) * half / Math.cos(TILT) * 0.8
+    tg.x += ((x0 + x1) / 2 - want.cx) * half * cam.aspect * 0.8 * side
+    tg.z -= ((y0 + y1) / 2 - want.cy) * half / Math.cos(tilt) * 0.8 * side
   }
   me.goal = { pos: tg.clone().addScaledVector(dir, dist), tg }
   if (snap || !me.cam) me.cam = { pos: me.goal.pos.clone(), tg: me.goal.tg.clone() }
@@ -149,6 +162,20 @@ function aimCam(me: State) {
 }
 
 function paintDots(me: State) {
+  if (me.match) {
+    const turn = me.pos.turn
+    const hud = me.root.querySelector<HTMLElement>('.ec-matchbar')
+    if (hud) {
+      const badge = hud.querySelector<HTMLElement>('.ec-turn')
+      if (badge) {
+        badge.className = 'ec-turn ' + (turn === 'w' ? 'w' : 'b')
+        badge.textContent = turn === 'w' ? 'Blancs' : 'Noirs'
+      }
+      const undo = hud.querySelector<HTMLButtonElement>('#ecUndo')
+      if (undo) undo.disabled = me.history.length === 0 || me.phase !== 'play'
+    }
+    return
+  }
   $(me, '.ec-dots').innerHTML = me.queue.map((_, i) =>
     `<i class="sn-dot${i < me.round ? ' on' : ''}${i === me.round ? ' cur' : ''}"></i>`).join('')
 }
@@ -236,6 +263,7 @@ function marks(me: State) {
   const rd = me.rd, pos = me.pos
   me.dots.forEach(d => { d.visible = false })
   me.rings.forEach(r => { r.visible = false; r.userData.hot = false })
+  me.warnRings.forEach(r => { r.visible = false })
   let nd = 0, nr = 0
   const ring = (s: number, hot: boolean) => {
     let r = me.rings.find(x => x.visible && x.userData.sq === s)
@@ -246,14 +274,26 @@ function marks(me: State) {
     r.userData.hot = hot || r.userData.hot
     r.visible = true
   }
-  if (rd.goal === 'takes') pos.board.forEach((p, s) => { if (p?.s === 'b') ring(s, false) })
+  if (!me.match && rd.goal === 'takes') pos.board.forEach((p, s) => { if (p?.s === 'b') ring(s, false) })
+  // En partie à deux à la fleur : halo doux sur les pièces en prise (aide anti-gaffe)
+  if (me.match && me.ctx.tier === 'easy' && me.phase === 'play') {
+    let nw = 0
+    for (const s of hanging(pos)) {
+      const r = me.warnRings[nw++]
+      if (!r) break
+      const p = squareXZ(s)
+      r.position.set(p.x, 0.018, p.z)
+      r.visible = true
+    }
+  }
   const sel = me.sel
   me.selTint!.visible = !!sel && sel.sq >= 0
   if (sel && sel.sq >= 0) {
     const p = squareXZ(sel.sq)
     me.selTint!.position.set(p.x, 0.012, p.z)
-    if (me.dotsOn && rd.goal !== 'place') {
-      for (const m of pseudo(pos, sel.sq)) {
+    if (me.dotsOn && (me.match || rd.goal !== 'place')) {
+      const moves = me.match ? legal(pos, sel.sq) : pseudo(pos, sel.sq)
+      for (const m of moves) {
         if (m.take !== undefined) { ring(m.to, true); continue }
         const d = me.dots[nd++]
         if (!d) break
@@ -263,13 +303,14 @@ function marks(me: State) {
       }
     }
   }
-  const wk = kingSq(pos.board, 'w')
-  const check = wk >= 0 && inCheck(pos, 'w')
+  const sideCheck = me.match ? pos.turn : 'w'
+  const wk = kingSq(pos.board, sideCheck)
+  const check = wk >= 0 && inCheck(pos, sideCheck)
   me.checkTint!.visible = check
   if (check) { const p = squareXZ(wk); me.checkTint!.position.set(p.x, 0.014, p.z) }
-  // Le mat : une couronne d'or sous le roi à prendre au piège
+  // Le mat : une couronne d'or sous le roi à prendre au piège (en leçon)
   const bk = kingSq(pos.board, 'b')
-  me.crown!.visible = rd.exo.lesson === 'mat' && bk >= 0
+  me.crown!.visible = !me.match && rd.exo.lesson === 'mat' && bk >= 0
   if (me.crown!.visible) { const p = squareXZ(bk); me.crown!.position.set(p.x, 0.02, p.z) }
 }
 
@@ -307,6 +348,23 @@ function sidePlace(i: number, n: number) {
 function startRound(me: State) {
   const st = me.stage!
   clearRound(me)
+  if (me.match) {
+    me.pos = startPos()
+    me.history = []
+    me.winner = null
+    me.moves = 0
+    me.dotsOn = me.ctx.tier !== 'exp'
+    me.lastSaid = null
+    let i = 0
+    me.pos.board.forEach((p, s) => { if (p) addMan(me, p, s, null, Math.min(0.45, i++ * 0.015)) })
+    frame(me, !me.cam)
+    marks(me)
+    paintDots(me)
+    me.phase = 'play'
+    me.pt = 0
+    st.settle()
+    return
+  }
   const rd = me.rd = build(me.queue[me.round].fact, me.ctx.tier)
   me.pos = clone(rd.pos)
   me.rmiss = 0
@@ -414,24 +472,48 @@ function refuse(me: State, man: Man, m: Move | null) {
   if (m) {
     // Pourquoi : la pièce qui menacerait encore le roi
     const after = play(me.pos, m)
-    const k = kingSq(after.board, 'w')
-    const by = k >= 0 ? attackers(after.board, k, 'b') : []
+    const side = me.match ? me.pos.turn : 'w'
+    const k = kingSq(after.board, side)
+    const by = k >= 0 ? attackers(after.board, k, other(side)) : []
     if (by.length) showLine(me, by[0], k)
   }
   marks(me)
 }
 
-interface Snap { pos: Pos; men: { m: Man; sq: number; gone: boolean }[] }
-const snapOf = (me: State): Snap => ({ pos: clone(me.pos), men: me.men.map(m => ({ m, sq: m.sq, gone: m.gone })) })
+interface Snap { pos: Pos; men: { m: Man; sq: number; gone: boolean; k: Kind }[] }
+const snapOf = (me: State): Snap => ({ pos: clone(me.pos), men: me.men.map(m => ({ m, sq: m.sq, gone: m.gone, k: m.p.k })) })
 
 function restore(me: State, s: Snap, then: () => void) {
   me.pos = s.pos
-  for (const { m, sq, gone } of s.men) {
+  for (const { m, sq, gone, k } of s.men) {
+    if (m.p.k !== k) {
+      // Annulation d'une promotion : retrouve sa pièce d'origine
+      const mesh = me.set!.make({ k, s: m.p.s })
+      mesh.position.copy(m.mesh.position)
+      me.stage!.scene.remove(m.mesh)
+      me.stage!.scene.add(mesh)
+      m.mesh = mesh
+      m.p = { k, s: m.p.s }
+    }
     m.gone = gone
     m.mesh.visible = !gone
     if (m.sq !== sq) { m.sq = sq; glide(me, m, false) }
   }
-  tween(me, 0.6, undefined, then)
+  tween(me, 0.4, undefined, then)
+}
+
+function undoMatch(me: State) {
+  if (!me.match || me.phase !== 'play' || !me.history.length) return
+  const snap = me.history.pop()!
+  me.sel = null
+  me.phase = 'busy'
+  sfx('whoosh', { vol: 0.3 })
+  marks(me)
+  restore(me, snap, () => {
+    me.phase = 'play'
+    marks(me)
+    paintDots(me)
+  })
 }
 
 /** Un coup permis qui ne fait pas mat : le roi noir s'en sort, puis tout revient. */
@@ -453,6 +535,43 @@ function notMate(me: State, m: Move) {
 }
 
 function afterMove(me: State, man: Man, m: Move) {
+  if (me.match) {
+    me.moves++
+    if (isMate(me.pos)) {
+      me.winner = other(me.pos.turn)
+      me.phase = 'done'
+      marks(me)
+      paintDots(me)
+      me.ctx.say('Échec et mat !')
+      sfx('confirm', { vol: 0.8 })
+      me.fx?.burst({ x: 0, y: 1.2, z: 0 }, { count: 90, color: [0xFF4F86, 0xFFB627, 0x41C26A, 0x3D9BF0, 0xFFFFFF], speed: 9, spread: 0.7, life: 1.5, size: 1.3, gravity: 10 })
+      const k = me.men.find(x => !x.gone && x.p.k === 'K' && x.p.s === me.pos.turn)
+      if (k) tween(me, 0.55, u => { k.mesh.rotation.z = ease(u) * Math.PI / 2; k.mesh.position.y = ease(u) * 0.3 })
+      const camp = me.winner === 'w' ? 'Les Blancs' : 'Les Noirs'
+      me.ctx.finish({ title: 'Échec et mat !', msg: `${camp} gagnent la partie en ${me.moves} coups !`, stars: 3, outroMs: 1900 })
+      return
+    }
+    if (isStale(me.pos) || isInsufficient(me.pos.board)) {
+      me.winner = 'draw'
+      me.phase = 'done'
+      marks(me)
+      paintDots(me)
+      sfx('confirm', { vol: 0.7 })
+      me.ctx.finish({ title: 'Match nul !', msg: 'Belle partie très serrée à toutes les deux !', stars: 3, outroMs: 1400 })
+      return
+    }
+    if (inCheck(me.pos, me.pos.turn)) {
+      me.ctx.say('Échec !')
+      const k = kingSq(me.pos.board, me.pos.turn)
+      const by = attackers(me.pos.board, k, other(me.pos.turn))
+      if (by.length) showLine(me, by[0], k)
+    }
+    me.phase = 'play'
+    me.dotsOn = me.ctx.tier !== 'exp'
+    marks(me)
+    paintDots(me)
+    return
+  }
   const rd = me.rd
   me.moves++
   const a = me.apples.get(m.to)
@@ -479,6 +598,16 @@ function tryMove(me: State, man: Man, to: number) {
     // Pas un mouvement de cette pièce : à la flamme, les pastilles viennent l'aider
     if (!me.dotsOn) { refuse(me, man, null); return }
     shakeMan(me, man)
+    return
+  }
+  if (me.match) {
+    if (!isLegal(me.pos, m)) { refuse(me, man, m); return }
+    me.history.push(snapOf(me))
+    if (me.history.length > 40) me.history.shift()
+    me.sel = null
+    marks(me)
+    paintDots(me)
+    apply(me, m, () => afterMove(me, man, m))
     return
   }
   if (rd.goal === 'legal' || rd.goal === 'moves') {
@@ -518,7 +647,7 @@ function tryPlace(me: State, man: Man, s: number) {
 }
 
 const selectable = (me: State, man: Man) =>
-  !man.gone && (me.rd.goal === 'place' ? man.sq < 0 : man.sq >= 0 && man.p.s === 'w')
+  !man.gone && (me.match ? man.sq >= 0 && man.p.s === me.pos.turn : me.rd.goal === 'place' ? man.sq < 0 : man.sq >= 0 && man.p.s === 'w')
 
 function select(me: State, man: Man) {
   if (me.sel !== man) {
@@ -583,6 +712,7 @@ function step(me: State, dt: number) {
     a.rotation.y = t * 1.2 + s
   })
   for (const r of me.rings) if (r.visible) r.scale.setScalar(1 + Math.sin(t * (r.userData.hot ? 7 : 3.2)) * (r.userData.hot ? 0.09 : 0.05))
+  for (const r of me.warnRings) if (r.visible) r.scale.setScalar(1 + Math.sin(t * 4) * 0.06)
   if (me.checkTint?.visible) (me.checkTint.material as import('three').MeshBasicMaterial).opacity = 0.5 + Math.sin(t * 6) * 0.22
   if (me.crown?.visible) me.crown.scale.setScalar(1 + Math.sin(t * 3.4) * 0.07)
   if (me.sel && !me.drag && me.phase === 'play') me.sel.mesh.position.y = 0.06 + Math.abs(Math.sin(t * 3.2)) * 0.07
@@ -642,7 +772,7 @@ function nextMove(me: State): { from: number; to: number } | null {
 }
 
 export const echecs: GameDef = {
-  id: 'echecs', name: 'Les Échecs', icon: '♟️', sq: 'sq-peach', cat: 'reflexion',
+  id: 'echecs', name: 'Les Échecs', icon: '♟️', sq: 'sq-peach', cat: 'reflexion', duo: true,
   subtitle: 'Apprends où vont les pièces et comment elles bougent',
   // La main : toucher une pièce, puis l'une des cases où elle va — jamais la bonne
   hand: () => {
@@ -652,7 +782,7 @@ export const echecs: GameDef = {
     const spot = (m: Man) => toScreen(st, { x: m.mesh.position.x, y: HEIGHT[m.p.k] * 0.5, z: m.mesh.position.z })
     const cell = (s: number) => { const p = squareXZ(s); return toScreen(st, { x: p.x, y: 0, z: p.z }) }
     const mine = me.men.filter(m => selectable(me, m))
-    if (me.rd.goal === 'place') {
+    if (!me.match && me.rd.goal === 'place') {
       const sel = me.sel
       if (!sel) return mine.length ? { tap: spot(mine[Math.floor(Math.random() * mine.length)]) } : null
       // La fleur : la silhouette dit déjà où elle va
@@ -661,16 +791,23 @@ export const echecs: GameDef = {
     }
     if (!me.sel) return mine.length === 1 ? { tap: spot(mine[0]) } : mine.length ? { choose: mine.slice(0, 4).map(spot) } : null
     if (!me.dotsOn) return null
-    const tos = pseudo(me.pos, me.sel.sq).map(m => m.to)
+    const tos = (me.match ? legal(me.pos, me.sel.sq) : pseudo(me.pos, me.sel.sq)).map(m => m.to)
     if (!tos.length) return null
     const some = tos.sort(() => Math.random() - 0.5).slice(0, 3)
     return { choose: some.map(cell) }
   },
   mount(c) {
+    const match = c.duo
     c.root.innerHTML = `
       <div class="arena ec-arena">
         <div class="ec-scene"></div>
-        <div class="mem-dots ec-dots"></div>
+        ${match
+          ? `<div class="ec-matchbar">
+              <span class="ec-turn w">Blancs</span>
+              <span class="tool-item"><button class="sn-tool ec-btn" id="ecUndo" disabled aria-label="Annuler">↩</button><i class="tool-cap">Annuler</i></span>
+              <span class="tool-item"><button class="sn-tool ec-btn" id="ecFlip" aria-label="Tourner">↻</button><i class="tool-cap">Tourner</i></span>
+            </div>`
+          : '<div class="mem-dots ec-dots"></div>'}
       </div>`
     preloadSfx(['select', 'drop', 'chop', 'pluck', 'confirm', 'error', 'whoosh'])
     const memo = recall('echecs')
@@ -681,12 +818,21 @@ export const echecs: GameDef = {
       misses: 0, rmiss: 0, moves: 0, dotsOn: true, lastSaid: null,
       stage: null, T: null, set: null, fx: null, pick: null, ray: null,
       men: [], ghosts: new Map(), apples: new Map(), apple: null, sel: null, drag: null, tweens: [],
-      dots: [], rings: [], selTint: null, checkTint: null, crown: null, line: null, lineT: 0, clock: 0,
-      cam: null, goal: null
+      dots: [], rings: [], warnRings: [], selTint: null, checkTint: null, crown: null, line: null, lineT: 0, clock: 0,
+      cam: null, goal: null, match, flipped: false, history: [], winner: null
     }
-    me.pos = clone(me.rd.pos)
+    me.pos = clone(match ? startPos() : me.rd.pos)
     me_ = me
     paintDots(me)
+    if (match) {
+      c.root.querySelector<HTMLElement>('#ecUndo')!.onclick = () => undoMatch(me)
+      c.root.querySelector<HTMLElement>('#ecFlip')!.onclick = () => {
+        if (!me.stage) return
+        me.flipped = !me.flipped
+        sfx('whoosh', { vol: 0.25, rate: 1.15 })
+        frame(me)
+      }
+    }
     const holder = c.root.querySelector<HTMLElement>('.ec-scene')!
     const hideLoader = loader(holder, 'echecs')
 
@@ -703,7 +849,7 @@ export const echecs: GameDef = {
       const sel = me.sel
       if (!sel) return
       const s = hit && hit.sq >= 0 ? hit.sq : p ? squareAt(p.x, p.z) : -1
-      if (me.rd.goal === 'place') tryPlace(me, sel, s)
+      if (!me.match && me.rd.goal === 'place') tryPlace(me, sel, s)
       else if (s >= 0 && s !== sel.sq) tryMove(me, sel, s)
     }
     const onMove = (e: PointerEvent) => {
@@ -721,7 +867,7 @@ export const echecs: GameDef = {
       if (!d.moved || me.phase !== 'play') { if (d.moved) shakeMan(me, d.man); return }
       // Lâchée : la case sous la pièce (pas sous le doigt, qui la tient par le corps)
       const s = squareAt(d.man.mesh.position.x, d.man.mesh.position.z)
-      if (me.rd.goal === 'place') tryPlace(me, d.man, s)
+      if (!me.match && me.rd.goal === 'place') tryPlace(me, d.man, s)
       else if (s < 0 || s === d.man.sq) glide(me, d.man, false)
       else tryMove(me, d.man, s)
     }
@@ -767,6 +913,7 @@ export const echecs: GameDef = {
       const dotG = new T.CircleGeometry(0.17, 20), ringG = new T.RingGeometry(0.33, 0.45, 28), sqG = new T.PlaneGeometry(0.98, 0.98)
       for (let i = 0; i < 28; i++) me.dots.push(flat(dotG, 0x2E9E57, 0.85))
       for (let i = 0; i < 14; i++) me.rings.push(flat(ringG, 0xF0503C, 0.92))
+      for (let i = 0; i < 14; i++) me.warnRings.push(flat(ringG, 0xFF9F1C, 0.65))
       me.selTint = flat(sqG, 0xFFD34D, 0.55)
       me.checkTint = flat(sqG, 0xE5322D, 0.6)
       me.crown = flat(ringG, 0xFFC21F, 0.95)

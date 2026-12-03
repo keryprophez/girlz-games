@@ -237,6 +237,26 @@ export function allLegal(pos: Pos): Move[] {
 export const isMate = (pos: Pos) => inCheck(pos, pos.turn) && allLegal(pos).length === 0
 export const isStale = (pos: Pos) => !inCheck(pos, pos.turn) && allLegal(pos).length === 0
 
+/** Plus assez de pièces pour faire mat (R vs R, R+F vs R, R+C vs R). */
+export function isInsufficient(board: Board): boolean {
+  const rest = board.filter((p): p is Piece => !!p && p.k !== 'K')
+  if (rest.length === 0) return true
+  if (rest.length === 1 && (rest[0].k === 'B' || rest[0].k === 'N')) return true
+  return false
+}
+
+/** Cases des pièces du camp actif attaquées et non défendues (aide anti-gaffe à la fleur, hors roi). */
+export function hanging(pos: Pos): number[] {
+  const out: number[] = []
+  const foe = other(pos.turn)
+  for (let s = 0; s < 64; s++) {
+    const p = pos.board[s]
+    if (!p || p.s !== pos.turn || p.k === 'K') continue
+    if (attacked(pos.board, s, foe) && !attacked(pos.board, s, pos.turn)) out.push(s)
+  }
+  return out
+}
+
 /** Le nombre de parties possibles en `depth` coups (pour les tests). */
 export function perft(pos: Pos, depth: number): number {
   if (depth === 0) return 1
