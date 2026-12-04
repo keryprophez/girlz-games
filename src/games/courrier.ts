@@ -1,4 +1,4 @@
-/* @version 2026-12-04 16:02 */
+/* @version 2026-12-04 17:55 */
 import type { GameContext, GameDef } from '../core/types'
 import { loader } from '../core/three3d'
 import { sfx, preloadSfx } from '../core/sfx'
@@ -310,7 +310,7 @@ function lecture(j: Jeu, l0: Lettre) {
     return {
       nom: 'lecture',
       fermer() { j.c.cancel(minuteur); jeter.disarm(); void ranger(false); finLire(); hote.innerHTML = '' },
-      main: () => ({ choose: [...hote.querySelectorAll<HTMLElement>('.co-obj-voix, #coGarde, #coRepond')].slice(0, 3) })
+      main: () => ({ choose: [...hote.querySelectorAll<HTMLElement>('.co-obj-voix, .co-obj-creation, #coGarde, #coRepond')].slice(0, 3) })
     }
   })
 }

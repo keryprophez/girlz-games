@@ -1,4 +1,4 @@
-/* @version 2026-12-04 16:02 */
+/* @version 2026-12-04 17:55 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -2572,7 +2572,13 @@ body.playing .po-card{max-width:880px;}
 .muet .co-feuille .voix-b{opacity:.5;}
 .muet .co-feuille .voix-play::before{content:"";position:absolute;left:-12%;top:46%;width:124%;height:10%;background:#45362A;transform:rotate(-40deg);border-radius:9px;z-index:1;}
 .co-lue .co-obj{cursor:default;}
-.co-lue .co-obj-voix,.co-lue .co-obj-texte{cursor:pointer;}
+.co-lue .co-obj-voix,.co-lue .co-obj-texte,.co-lue .co-obj-creation:has(img){cursor:pointer;}
+/* Une création ouverte en grand (4/12) : un voile au z-index 7 (la barre reste au-dessus), la photo
+   aussi grande que l'écran le permet à sa proportion (--ar), dans son cadre */
+.co-grand{position:absolute;inset:0;z-index:7;display:grid;place-items:center;padding:64px 24px 24px;background:rgba(45,31,20,.55);cursor:pointer;animation:coVoile .25s ease-out;}
+.co-grand .co-pola{width:auto;padding:14px 14px 50px;border-radius:3px;box-shadow:0 18px 50px rgba(0,0,0,.4);animation:coPop .38s var(--spring);}
+.co-grand .co-pola img{width:min(100vw - 76px,(100vh - 152px) * var(--ar));height:auto;}
+@keyframes coVoile{from{opacity:0}}
 /* Le clavier ouvert : la feuille rétrécit au-dessus, les outils se serrent */
 .co-ed.tape{padding-top:56px;gap:4px 14px;}
 .co-ed.tape .co-tray{padding:6px 12px;gap:5px;min-height:0;}

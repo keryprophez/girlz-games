@@ -1,4 +1,4 @@
-/* @version 2026-12-04 16:02 */
+/* @version 2026-12-04 17:55 */
 import { sfx } from '../core/sfx'
 import { FARM, FARM_MORE } from '../core/critters'
 import { critterPortraits } from '../core/portraits'
@@ -68,7 +68,9 @@ class Images {
   url(b: Blob) { let u = this.m.get(b); if (!u) { u = URL.createObjectURL(b); this.m.set(b, u) } return u }
   liberer() { for (const u of this.m.values()) URL.revokeObjectURL(u); this.m.clear() }
 }
-/** Le polaroïd d'une création ; une image qui n'est pas venue : le cadre seul. */
+/** Le polaroïd d'une création ; une image qui n'est pas venue : le cadre seul. Ses mesures sur
+    une feuille de 1500 (la taille 1) : 420 de large, 16,5 de marge, 57 en bas (`.co-pola`, `aplatir`). */
+const POLA = { w: 420, marge: 16.5, bas: 57 }
 const polaHTML = (url: string | null) => url ? `<span class="co-pola"><img src="${url}" alt="" draggable="false"></span>` : '<span class="co-pola vide"><i></i></span>'
 
 /** Les trois écritures : ronde, à la main, d'école (polices locales, `src/assets/fonts/fonts.css`). */
@@ -628,10 +630,26 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
 
 /* ---------- La feuille lue ---------- */
 
-/** La feuille en lecture : toucher une voix la joue, toucher un texte le fait lire (`dire`).
-    Rend ce qui la referme (les images de ses créations libérées). */
+/** La feuille en lecture : toucher une voix la joue, toucher un texte le fait lire (`dire`), toucher
+    une création l'ouvre en grand. Rend ce qui la referme (la vue en grand, les images libérées). */
 export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void } = {}): () => void {
   const images = new Images()
+  let grand: HTMLElement | null = null
+  const fermerGrand = () => { grand?.remove(); grand = null }
+  /** La photo aussi grande que l'écran le permet, dans son cadre, sur un voile (au-dessous de la
+      barre) ; un toucher n'importe où la referme. Une image vide ou illisible n'ouvre rien. */
+  const ouvrirGrand = (img: HTMLImageElement | null, r: number) => {
+    if (grand || !img?.naturalWidth) return
+    sfx('select', { vol: 0.4 })
+    grand = document.createElement('div')
+    grand.className = 'co-grand'
+    grand.innerHTML = polaHTML(img.src)
+    const im = grand.querySelector<HTMLElement>('img')!
+    im.style.setProperty('--ar', String(img.naturalWidth / img.naturalHeight))
+    grand.firstElementChild!.setAttribute('style', `transform:rotate(${r * 0.3}rad)`)
+    grand.onclick = fermerGrand
+    ;(hote.closest('.co-wrap') ?? document.body).append(grand)
+  }
   hote.innerHTML = `<div class="co-feuille co-lue" style="background:${l.papier}"><canvas width="${FW}" height="${FH}"></canvas><div class="co-objs"></div></div>`
   void peindre(hote.querySelector('canvas')!, l.peinture)
   const objs = hote.querySelector<HTMLElement>('.co-objs')!
@@ -640,9 +658,10 @@ export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void }
     habiller(el, ob, whoOf(l.de).color, null, images)
     if (ob.k === 'voix') el.onclick = () => ecouter(el, ob)
     if (ob.k === 'texte' && o.dire) el.onclick = () => { const t = sansEmojis(ob.t); if (!vide(t)) { taire(); o.dire!(t) } }
+    if (ob.k === 'creation') el.onclick = () => ouvrirGrand(el.querySelector('img'), ob.r)
     objs.append(el)
   }
-  return () => images.liberer()
+  return () => { fermerGrand(); images.liberer() }
 }
 
 /* ---------- La feuille mise à plat (le pliage, les souvenirs) ---------- */
@@ -672,7 +691,14 @@ export async function aplatir(l: Lettre, largeur = 1080): Promise<string> {
       g.fillStyle = whoOf(l.de).color; g.beginPath(); g.arc(-148, 0, 46, 0, 6.3); g.fill()
       ob.pics.forEach((p, i) => { const hh = p * 74; g.beginPath(); g.roundRect(-84 + i * 250 / ob.pics.length, -hh / 2, 6, hh, 3); g.fill() })
     } else if (ob.k === 'creation') {
-      g.fillStyle = '#fff'; g.fillRect(-210, -230, 420, 460)
+      // Le polaroïd : le cadre (ombre douce), la photo à sa proportion ; une image illisible : le cadre vide
+      let b: ImageBitmap | null = null
+      try { if (ob.image.size) b = await createImageBitmap(ob.image) } catch { /* illisible */ }
+      const iw = POLA.w - 2 * POLA.marge, ih = b ? iw * b.height / b.width : iw * 3 / 4, h = POLA.marge + ih + POLA.bas
+      g.shadowColor = 'rgba(69,54,42,.3)'; g.shadowBlur = 22 * k; g.shadowOffsetY = 6 * k
+      g.fillStyle = '#fff'; g.fillRect(-POLA.w / 2, -h / 2, POLA.w, h)
+      g.shadowColor = 'transparent'
+      if (b) { g.drawImage(b, -iw / 2, -h / 2 + POLA.marge, iw, ih); b.close() } else { g.fillStyle = '#E3DCD2'; g.fillRect(-iw / 2, -h / 2 + POLA.marge, iw, ih) }
     } else if (ob.k === 'gomme') {
       const [kind, v, col] = ob.src.split(':')
       if (kind === 'emoji') { g.font = '170px system-ui,sans-serif'; g.fillText(v, 0, 10) }
