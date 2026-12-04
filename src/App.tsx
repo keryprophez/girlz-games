@@ -1,3 +1,4 @@
+/* @version 2026-12-04 14:36 */
 import { useEffect, useState } from 'react'
 import { Home } from './components/Home'
 import { GameHost } from './components/GameHost'
@@ -10,6 +11,7 @@ import { ICON } from './core/icons'
 import { unlockVoice } from './core/voice'
 import { wakeAudio } from './core/audio'
 import { demander, demarrerFacteur } from './core/facteur'
+import { demarrerAlbum } from './core/creationsenligne'
 import { setPaused } from './core/session'
 import type { Who } from './core/mine'
 
@@ -76,6 +78,12 @@ export default function App() {
   useEffect(() => {
     const fen = window as unknown as { __BOT?: boolean; __COFFRE_EN_LIGNE?: boolean }
     return fen.__BOT && !fen.__COFFRE_EN_LIGNE ? undefined : demarrerFacteur()
+  }, [])
+  // Les photos des créations (4/12) : ce qui n'est pas encore parti s'envoie, puis, une fois, les
+  // petites photos d'avant. Pas sous les bots (sans Worker), sauf avec `__ALBUM_EN_LIGNE`.
+  useEffect(() => {
+    const fen = window as unknown as { __BOT?: boolean; __ALBUM_EN_LIGNE?: boolean }
+    return fen.__BOT && !fen.__ALBUM_EN_LIGNE ? undefined : demarrerAlbum()
   }, [])
   // La carte touchée : le Courrier chez la destinataire (le jeu en cours est quitté, comme par la maison)
   const ouvrirCourrier = (w: Who) => {
