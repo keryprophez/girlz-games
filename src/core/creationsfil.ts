@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:25 */
+/* @version 2026-12-04 15:33 */
 /* LE FIL des créations en ligne (4/12, choisi par le père : la troisième
    exception de la règle 3 élargie aux PHOTOS des créations) : la forme d'une
    photo de création telle qu'elle passe entre l'app et le Worker, ses clés
@@ -21,9 +21,14 @@ export const CREATIONS: readonly string[] = [
 export const QUI_CREATION: readonly string[] = ['jade', 'joyce']
 export const TAILLES: readonly string[] = ['petite', 'grande']
 
-/** Provisoires : fixées sur la mesure (Tâche 7 du plan). */
-export const MAX_PETITE_OCTETS = 256 * 1024
-export const MAX_GRANDE_OCTETS = 4 * 1024 * 1024
+/* Les limites : 4 fois la plus lourde mesurée, arrondie au Mio supérieur. Mesure
+   au format de la tablette (1280 × 800 à la densité 1,5 : 1920 × 1200 rendus),
+   les bots de chaque jeu, WebP 0,85 ; prise synchrone (rendu + deux copies) :
+     Ferme à construire   23 ms   petite 23 898 o   grande 292 936 o
+     Aquarium             18 ms   petite  7 276 o   grande  56 242 o
+     Monuments (le pont)  23 ms   petite  7 832 o   grande  49 124 o */
+export const MAX_PETITE_OCTETS = 1024 * 1024
+export const MAX_GRANDE_OCTETS = 2 * 1024 * 1024
 
 /** La création d'un jeu (`mine('<jeu>')`), et d'un monument sa sous-clé ; null si inconnue. */
 export function idCreation(jeu: string, sub?: string): string | null {
