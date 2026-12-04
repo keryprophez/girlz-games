@@ -108,10 +108,12 @@ seau d'eau remplit, puis la marée qui monte au coucher du soleil) et
 l'Aquarium (son poisson dessiné devient une peluche qui nage, vient quand
 on tapote la vitre — sans Claude : rien ne quitte la tablette), et le
 Courrier (Joyce et Jade s'écrivent : une feuille où l'on dessine, écrit à
-notre clavier, colle des animaux, des émojis, des photos et sa voix ; on la
+notre clavier, colle des animaux, des émojis, des photos, ses créations en
+polaroïd et sa voix ; on la
 plie, on la met sous enveloppe, on la cachette à la cire, on la timbre et on
 la glisse dans la boîte aux lettres de sa sœur, dont le drapeau se lève ;
-l'autre casse le cachet et la garde dans ses Souvenirs — les lettres sont
+l'autre casse le cachet, ouvre les créations en grand et la garde dans ses
+Souvenirs — les lettres sont
 gardées en ligne : la boîte suit les filles d'un appareil à l'autre).
 
 **Autour** — un accueil en trois univers (Jouer, Apprendre, Créer) au-dessus
@@ -192,8 +194,9 @@ cachée pour elle (`jetee = 1`).
   ```sql
   SELECT id, de, a, etat, datetime(postee/1000,'unixepoch') AS quand, texte FROM lettres ORDER BY postee DESC
   ```
-- **Un dessin ou une voix** : R2 → `girlz-games-courrier` → dossier
-  `lettres/<id>/` (l'`id` de la requête ci-dessus) (`peinture.png`, `voix-….webm`), « Download ».
+- **Un dessin, une voix ou une création collée** : R2 → `girlz-games-courrier` → dossier
+  `lettres/<id>/` (l'`id` de la requête ci-dessus) (`peinture.png`, `voix-….webm`,
+  `creation-….webp` : une copie de la photo, gardée telle qu'au jour de la lettre), « Download ».
 - **Les photos des créations** (pour les coller dans une lettre, d'un appareil
   à l'autre) : R2 → `girlz-games-courrier` → dossier
   `creations/<jade|joyce>/<création>/` (`petite.webp`, `grande.webp`) — la

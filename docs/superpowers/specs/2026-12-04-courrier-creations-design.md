@@ -1,6 +1,6 @@
 # Les créations en ligne et dans le Courrier — conception
 
-Statut : **validée par le père**, la règle 3 élargie aux photos des créations (§ 2) comprise. Rien n'est codé.
+Statut : **validée par le père**, la règle 3 élargie aux photos des créations (§ 2) comprise. **Codée** (plan `docs/superpowers/plans/2026-12-04-courrier-creations.md`, les deux lots) ; en ligne à l'envoi sur `main`, sur l'accord du père.
 Prolonge `2026-11-25-courrier-design.md` (le jeu) et
 `2026-11-26-courrier-en-ligne-design.md` (le coffre en ligne).
 

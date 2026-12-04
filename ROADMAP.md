@@ -189,14 +189,19 @@ le timbre), la boîte aux lettres de sa sœur, son drapeau. Conception et plan :
    `2026-11-26-courrier-en-ligne-design.md`). À voir sur la tablette et le
    PC : le délai réel, la clochette, la place de la carte dans les jeux à
    outils en haut à droite.
-6. 🔧 **Les photos des créations dans les lettres** (plan validé : « Oui,
+6. ✅ **Les photos des créations dans les lettres** (plan validé : « Oui,
    validé ») : la photo de chacune des sept créations part en ligne en grand
    dès qu'on la quitte (R2, sous `creations/` : la règle 3 élargie aux
    photos ; les créations restent sur l'appareil) ; une création vide n'a pas
-   de photo, la poubelle l'efface. ✅ Lot 1, les photos en ligne. 🔧 Lot 2,
-   le Courrier : l'onglet « Créations », le polaroïd, ouvert en grand chez sa
-   sœur. Conception et plan : `docs/superpowers/`. À voir sur la tablette :
-   rien ne se sent en quittant une création, ses photos arrivent dans R2.
+   de photo, la poubelle l'efface. Dans « Coller », l'onglet « Créations » :
+   les siennes, en ligne et sur l'appareil (aucune : les affiches des jeux,
+   pâlies) ; collée, la photo devient un polaroïd de la lettre (4 au plus) ;
+   chez sa sœur, un toucher l'ouvre en grand. Conception et plan :
+   `docs/superpowers/`. À voir sur la tablette : rien ne se sent en quittant
+   une création, ses photos arrivent dans R2 ; l'onglet, coller, ouvrir en
+   grand ; hors ligne, le cadre vide d'une photo pas venue ; dans les
+   Monuments, un drapeau qu'on vient de poser se reprend-il d'un toucher
+   rapide (le bot le ratait pendant son apparition, sur un vrai GPU).
 
 ## Le Potager, la progression (28/11) — plan validé : « je valide tes 3 reco »
 

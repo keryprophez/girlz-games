@@ -54,8 +54,9 @@ L'histoire de chaque jeu est dans l'en-tête de son fichier et dans `git log`.
    créations** (Ferme à construire, Mon cartable, Monuments, Poterie,
    Château de sable, Aquarium, Salon de coiffure ; prises par le jeu en les
    quittant) : le même R2, sous `creations/` (`worker/creations.ts`), pour
-   les coller dans une lettre sur n'importe quel appareil ; les créations
-   elles-mêmes restent sur l'appareil. Rien d'autre ne part, nulle part.
+   les coller dans une lettre sur n'importe quel appareil (collée, la photo
+   devient un fichier de la lettre) ; les créations elles-mêmes restent sur
+   l'appareil. Rien d'autre ne part, nulle part.
 4. **Français uniquement** : textes, commentaires de code, messages de commit.
    Et on se tutoie.
 
@@ -139,7 +140,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `pinceaux.ts` | les dix pinceaux de l'Atelier (sortis de `coloring.ts` le 26/11, au pixel près), partagés avec le Courrier — testé |
 | `saisie.ts` · `clavier.ts` | le texte et son curseur en caractères VUS (un émoji composé s'efface d'un coup) — testé ; notre clavier AZERTY et sa grille d'émojis (jamais celui d'Android) — testé |
 | `vocal.ts` | la voix GARDÉE du Courrier (MediaRecorder, 30 s ; coupée par la pause, elle est gardée ; le micro toujours rendu) — au contraire de `mic.ts`, qui ne garde rien — testé |
-| `courrier.ts` + `courrierdb.ts` · `boites3d.ts` | le Courrier : une lettre et ses états (brouillon, cachetée, postée, ouverte, gardée), la file de la boîte, le raccourci, les doigts sur un objet — testé ; le contrat du coffre et le coffre IndexedDB `ferme-courrier` (une fiche par lettre, une écriture refusée n'annonce rien ; celui des bots) — testé ; les deux boîtes aux lettres dans la ferme, et leur nuage barré sans réseau |
+| `courrier.ts` + `courrierdb.ts` · `boites3d.ts` | le Courrier : une lettre et ses états (brouillon, cachetée, postée, ouverte, gardée), ses objets (textes, autocollants, voix, et depuis le 4/12 les créations collées, 4 au plus : une copie de la photo), la file de la boîte, le raccourci, les doigts sur un objet — testé ; le contrat du coffre et le coffre IndexedDB `ferme-courrier` (une fiche par lettre, une écriture refusée n'annonce rien ; celui des bots) — testé ; les deux boîtes aux lettres dans la ferme, et leur nuage barré sans réseau |
 | `courrierfil.ts` · `courrierenligne.ts` | le Courrier en ligne (26/11) : la forme d'une lettre entre l'app et le Worker, lue des deux côtés (aucun import) — testé ; le coffre sur Cloudflare : le brouillon gardé aussi sur l'appareil, les fichiers d'abord puis la lettre, les fichiers à la demande (`completer`), une `version` qui avance, le nuage (`horsLigne`), la tablette versée en ligne une fois (`ferme:courrier:migre`) ; pas d'autre relecture régulière que celle du facteur — testé |
 | `facteur.ts` | le facteur (2/12, le père : jouer en même temps sur deux appareils) : toutes les 15 s, l'app ouverte demande les lettres postées pas encore ouvertes (`/api/courrier/arrivees`, sans contenu) ; une nouvelle → la carte de `components/Facteur.tsx` par-dessus n'importe quel jeu, et le drapeau du Courrier se lève. Rien au premier passage (repère), rien sur l'appareil qui a posté (`posteeIci`), rien app cachée, en pause ou sous le minuteur (la pause de l'écran de fin n'en est pas une, `enPause`). La carte touchée ouvre le Courrier chez la destinataire (`demander`) — testé |
 | `fps.ts` | la sonde `?fps` pour la tablette |

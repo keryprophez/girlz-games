@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-04 18:03 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2691,10 +2691,19 @@ await scenario('bille-trois-plateaux', async () => {
    (touché, tiré du plateau), un déplacé, un jeté puis rendu par « Annuler »,
    un tourné et agrandi à deux doigts, un texte avec un émoji (un texte
    d'espaces seuls ne reste pas), une voix, une voix coupée par la pause ;
-   elle sort par la maison, revient : la même feuille. */
+   elle sort par la maison, revient : la même feuille, où elle colle sa
+   création (l'onglet Créations, 4/12) ; chez Joyce, le polaroïd s'ouvre en
+   grand, un toucher le referme. */
 await scenario('courrier-lettre', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => new Promise(r => { const q = indexedDB.deleteDatabase('ferme-courrier'); q.onsuccess = q.onerror = q.onblocked = r }))
+  // Une création de Jade dans l'album de l'appareil (un vrai WebP de quelques pixels), la plus récente
+  await page.evaluate(async () => {
+    const cv = document.createElement('canvas'); cv.width = 8; cv.height = 5
+    const g = cv.getContext('2d'); g.fillStyle = '#4FB8E7'; g.fillRect(0, 0, 8, 5); g.fillStyle = '#5EC97B'; g.fillRect(0, 3, 8, 2)
+    const b = await new Promise(r => cv.toBlob(r, 'image/webp', 0.9))
+    await window.__album.prendre({ qui: 'jade', id: 'aquarium', prise: Date.now(), petite: b, grande: b })
+  })
   const entrer = async () => {
     await openGame('Le Courrier', '__co')
     await page.waitForFunction(() => window.__co.ready, null, { timeout: 120000, polling: 300 })
@@ -2780,6 +2789,14 @@ await scenario('courrier-lettre', async () => {
   await entrer()
   await page.waitForFunction(() => window.__co.feuille && window.__co.feuille.objets === 5 && window.__co.feuille.peint, null, { timeout: 10000 })
     .catch(async () => { throw new Error(`le brouillon n’est pas retrouvé (${JSON.stringify(await etat())})`) })
+  // Sa création : l'onglet Créations, la tuile touchée, un polaroïd sur la feuille
+  await page.locator('#coM-colle').click()
+  await page.locator('[data-tab="creation"]').click()
+  await page.locator('.co-tuile[data-cr="aquarium"]').click({ timeout: 10000 })
+    .catch(async () => { throw new Error(`pas de tuile pour l’aquarium de Jade (${await page.evaluate(() => [...document.querySelectorAll('.co-tuile')].map(t => t.dataset.cr ?? 'affiche'))})`) })
+  await page.waitForFunction(() => window.__co.feuille.objets === 6 && document.querySelector('.co-ed .co-obj-creation img'), null, { timeout: 10000 })
+    .catch(async () => { throw new Error(`la création ne se colle pas (${JSON.stringify(await etat())})`) })
+  await page.waitForTimeout(800)
   // Envoyer : plier deux fois, l'enveloppe, la cire tenue, le timbre, la boîte de Joyce
   const glisser = async (de, vers, steps = 12) => { await page.mouse.move(...de); await page.mouse.down(); await page.mouse.move(...vers, { steps }); await page.mouse.up() }
   const cer = async () => { const r = await page.locator('.co-cer').boundingBox(); return (x, y) => [r.x + r.width * x, r.y + r.height * y] }
@@ -2837,6 +2854,14 @@ await scenario('courrier-lettre', async () => {
   if ((await page.evaluate(() => window.__co.lettres[0].etat)) !== 'ouverte') throw new Error('la lettre n’est pas ouverte')
   await page.locator('.co-lec .co-obj-voix').first().click()
   await page.waitForSelector('.co-lec .voix-b.on', { timeout: 5000 }).catch(() => { throw new Error('la voix ne joue pas') })
+  // La création de sa sœur : touchée, elle s'ouvre en grand ; un toucher la referme
+  await page.waitForFunction(() => document.querySelector('.co-lec .co-obj-creation img')?.naturalWidth > 0, null, { timeout: 10000 })
+    .catch(() => { throw new Error('le polaroïd de la création n’a pas son image') })
+  await page.locator('.co-lec .co-obj-creation').click()
+  await page.waitForSelector('.co-grand img', { timeout: 5000 }).catch(() => { throw new Error('la création ne s’ouvre pas en grand') })
+  await page.locator('.co-grand').click()
+  await page.waitForFunction(() => !document.querySelector('.co-grand'), null, { timeout: 5000 })
+    .catch(() => { throw new Error('un toucher ne referme pas la vue en grand') })
   await page.locator('#coGarde').click()
   await page.waitForFunction(() => window.__co.ecran === null && window.__co.lettres[0].etat === 'gardee', null, { timeout: 8000 })
     .catch(async () => { throw new Error(`« Garder » ne range pas (${JSON.stringify(await page.evaluate(() => window.__co.lettres))})`) })
