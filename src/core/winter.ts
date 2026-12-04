@@ -288,15 +288,24 @@ async function cabin(T: T3): Promise<{ obj: import('three').Group; chimney: impo
   put('cabin-roof-snow-chimney', 0.5, 1, -0.5, 0)
   put('cabin-roof-snow', -0.5, 1, 0.5, P)
   put('cabin-roof-snow', -0.5, 1, -0.5, P)
-  // Fusion des 20 pièces par matériau (de ~40 appels de dessin à 1-2)
+  // Fusion des 20 pièces par matériau (les 2 demi-pignons en miroir restent intacts pour garder leurs normales)
   g.updateMatrixWorld(true)
   const byMat = new Map<import('three').Material, import('three').BufferGeometry[]>()
+  const merged = new T.Group()
   g.traverse(o => {
     const mesh = o as import('three').Mesh
     if (!mesh.isMesh || !mesh.geometry || Array.isArray(mesh.material)) return
+    if (mesh.matrixWorld.determinant() < 0) {
+      const keep = mesh.clone()
+      keep.matrixAutoUpdate = false
+      keep.matrix.copy(mesh.matrixWorld)
+      keep.castShadow = true
+      keep.receiveShadow = true
+      merged.add(keep)
+      return
+    }
     const cloned = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone()
     cloned.applyMatrix4(mesh.matrixWorld)
-    // Garder uniquement position / normal / uv pour garantir des attributs compatibles
     for (const k of Object.keys(cloned.attributes)) {
       if (k !== 'position' && k !== 'normal' && k !== 'uv') cloned.deleteAttribute(k)
     }
@@ -304,7 +313,6 @@ async function cabin(T: T3): Promise<{ obj: import('three').Group; chimney: impo
     if (!list) byMat.set(mesh.material, list = [])
     list.push(cloned)
   })
-  const merged = new T.Group()
   for (const [mat, geos] of byMat) {
     const geo = U.mergeGeometries(geos, false)
     geos.forEach(x => x.dispose())

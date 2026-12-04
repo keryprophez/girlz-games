@@ -12,7 +12,7 @@ import {
 } from '../core/mine'
 import {
   BOARD_R, DOMINO_COLORS, DOM_H, DOM_T, DOM_W, MAX_DOMINOS, SPACING,
-  createDominoWorld, packDominos, presetHeart, presetSpiral, presetWave, readDominos, sampleStroke,
+  createDominoWorld, packDominos, presetHeart, presetSpiral, presetWave, readDominos,
   type DominoSpec, type XZ
 } from '../core/dominos'
 
@@ -59,8 +59,8 @@ interface State {
   lastWoodAt: number
   settledT: number
   finishedFall: boolean
-  /** Tracé en cours au doigt. */
-  stroke: { pid: number; pts: XZ[]; startCount: number } | null
+  /** Tracé en cours au doigt : `anchor` avance exactement par pas de `SPACING`. */
+  stroke: { pid: number; anchor: XZ; placedFirst: boolean; startCount: number; moved: boolean } | null
   camAngle: number
   camTarget: import('three').Vector3
 }
@@ -150,7 +150,6 @@ function startFall(me: State) {
   me.finishedFall = false
   me.phase = 'fall'
   me.startPin.visible = false
-  me.chimeTops.visible = false
   sfx('drop', { vol: 0.6, rate: 0.95 })
   updateButtons(me)
 }
@@ -161,7 +160,6 @@ function resetStanding(me: State) {
   me.fallen = []
   me.fallenCount = 0
   me.phase = 'build'
-  me.chimeTops.visible = true
   me.camTarget.set(0, 0, 0)
   syncStanding(me)
   updateButtons(me)
@@ -284,9 +282,35 @@ export const dominos: GameDef = {
       rim.castShadow = true
       stage.scene.add(rim)
 
+      // Texture de vrai domino en bois laqué (liseré subtil + trait central + deux points clairs)
+      const domTex = (() => {
+        const cv = document.createElement('canvas')
+        cv.width = 128; cv.height = 256
+        const g = cv.getContext('2d')!
+        g.fillStyle = '#FFFFFF'
+        g.fillRect(0, 0, 128, 256)
+        g.strokeStyle = 'rgba(69,54,42,0.14)'
+        g.lineWidth = 6
+        g.strokeRect(8, 8, 112, 240)
+        g.fillStyle = 'rgba(69,54,42,0.22)'
+        g.fillRect(18, 125, 92, 6)
+        for (const [x, y] of [[64, 62], [64, 194]]) {
+          g.beginPath()
+          g.arc(x, y, 16, 0, Math.PI * 2)
+          g.fillStyle = 'rgba(255,255,255,0.62)'
+          g.fill()
+          g.lineWidth = 3
+          g.strokeStyle = 'rgba(69,54,42,0.18)'
+          g.stroke()
+        }
+        const t = new T.CanvasTexture(cv)
+        t.colorSpace = T.SRGBColorSpace
+        return stage.keep(t)
+      })()
+
       // UN SEUL InstancedMesh aux bords arrondis pour tous les dominos (pré-initialisé avant le 1er rendu !)
       const geo = new RB.RoundedBoxGeometry(DOM_T, DOM_H, DOM_W, 2, 0.026)
-      const mat = new T.MeshStandardMaterial({ color: 0xFFFFFF, roughness: 0.32, metalness: 0.06 })
+      const mat = new T.MeshStandardMaterial({ color: 0xFFFFFF, map: domTex, roughness: 0.34, metalness: 0.05 })
       const mesh = new T.InstancedMesh(geo, mat, MAX_DOMINOS)
       mesh.castShadow = true
       mesh.receiveShadow = true
@@ -406,18 +430,30 @@ export const dominos: GameDef = {
         return me.ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), out) ? { x: out.x, z: out.z } : null
       }
 
+      const placeOne = (x: number, z: number, ang: number): boolean => {
+        if (me.specs.length >= MAX_DOMINOS || Math.hypot(x, z) > BOARD_R) return false
+        if (me.specs.some(d => Math.hypot(d.x - x, d.z - z) < SPACING * 0.65)) return false
+        const prev = me.specs[me.specs.length - 1]
+        if (prev && Math.hypot(x - prev.x, z - prev.z) < SPACING * 1.45) {
+          prev.ang = +Math.atan2(z - prev.z, x - prev.x).toFixed(3)
+        }
+        const color = me.rainbow ? me.specs.length % (DOMINO_COLORS.length - 1) : me.color
+        me.specs.push({ x: +x.toFixed(3), z: +z.toFixed(3), ang: +ang.toFixed(3), color, ...(me.chime ? { chime: true } : {}) })
+        return true
+      }
+
       const canvas = stage.renderer.domElement
       const onDown = (e: PointerEvent) => {
         if (me.phase !== 'build' || me.stroke) return
         trash.disarm()
         const p = hitFloor(e)
-        if (!p) return
+        if (!p || Math.hypot(p.x, p.z) > BOARD_R) return
         // Taper pile sur le premier domino lance la cascade directement !
-        if (me.specs.length >= 2 && Math.hypot(me.specs[0].x - p.x, me.specs[0].z - p.z) < 0.65) {
+        if (me.specs.length >= 2 && Math.hypot(me.specs[0].x - p.x, me.specs[0].z - p.z) < 0.72) {
           startFall(me)
           return
         }
-        me.stroke = { pid: e.pointerId, pts: [p], startCount: me.specs.length }
+        me.stroke = { pid: e.pointerId, anchor: p, placedFirst: false, startCount: me.specs.length, moved: false }
         pushUndo(me, me.specs.slice())
       }
       const onMove = (e: PointerEvent) => {
@@ -425,21 +461,43 @@ export const dominos: GameDef = {
         if (!s || s.pid !== e.pointerId || me.phase !== 'build') return
         const p = hitFloor(e)
         if (!p) return
-        const last = s.pts[s.pts.length - 1]
-        if (Math.hypot(p.x - last.x, p.z - last.z) < 0.14) return
-        s.pts.push(p)
-        const added = sampleStroke([last, p], me.specs, { color: me.color, rainbow: me.rainbow, chime: me.chime, spacing: SPACING })
-        if (added.length) {
-          me.specs.push(...added)
+        let added = 0
+        for (let guard = 0; guard < 24 && me.specs.length < MAX_DOMINOS; guard++) {
+          const dx = p.x - s.anchor.x, dz = p.z - s.anchor.z
+          const dist = Math.hypot(dx, dz)
+          if (dist < SPACING) break
+          s.moved = true
+          const ux = dx / dist, uz = dz / dist
+          const ang = Math.atan2(uz, ux)
+          if (!s.placedFirst) {
+            if (placeOne(s.anchor.x, s.anchor.z, ang)) added++
+            s.placedFirst = true
+          }
+          const nx = s.anchor.x + ux * SPACING
+          const nz = s.anchor.z + uz * SPACING
+          if (placeOne(nx, nz, ang)) added++
+          s.anchor = { x: nx, z: nz }
+        }
+        if (added > 0) {
           syncStanding(me)
           updateButtons(me)
-          sfx('drop', { vol: 0.3, rate: 1.15 + Math.min(0.4, me.specs.length * 0.004) })
+          sfx('drop', { vol: 0.32, rate: 1.1 + Math.min(0.45, me.specs.length * 0.005) })
         }
       }
       const onUp = (e: PointerEvent) => {
         const s = me.stroke
         if (!s || s.pid !== e.pointerId) return
         me.stroke = null
+        // Simple tap sur un endroit libre : pose 1 domino orienté vers le précédent
+        if (!s.moved && me.specs.length < MAX_DOMINOS) {
+          const p = s.anchor
+          const prev = me.specs[me.specs.length - 1]
+          const ang = prev ? Math.atan2(p.z - prev.z, p.x - prev.x) : 0
+          if (placeOne(p.x, p.z, ang)) {
+            syncStanding(me)
+            sfx('drop', { vol: 0.35, rate: 1.15 })
+          }
+        }
         if (me.specs.length === s.startCount) me.undoStack.pop()
         else saveNow(me)
         updateButtons(me)
@@ -457,8 +515,10 @@ export const dominos: GameDef = {
 
       const stepPhys = fixedStep(1 / 120, 6)
       const upVec = new T.Vector3(0, 1, 0)
+      const topOff = new T.Vector3()
       const qTmp = new T.Quaternion()
       const focus = new T.Vector3()
+      const camGoal = new T.Vector3()
 
       stage.start((dt, now) => {
         if (!me.running) return
@@ -466,6 +526,7 @@ export const dominos: GameDef = {
           stepPhys(dt, () => { me.world?.step(1 / 120) })
           let active = 0
           let fxX = 0, fxZ = 0, fxN = 0
+          let chimes = 0
           for (let i = 0; i < me.bodies.length; i++) {
             const b = me.bodies[i]
             me.dummy.position.set(b.position.x, b.position.y, b.position.z)
@@ -473,13 +534,19 @@ export const dominos: GameDef = {
             me.dummy.scale.set(1, 1, 1)
             me.dummy.updateMatrix()
             me.mesh.setMatrixAt(i, me.dummy.matrix)
+            qTmp.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
+            if (me.specs[i].chime) {
+              topOff.set(0, DOM_H / 2 + 0.14, 0).applyQuaternion(qTmp)
+              me.dummy.position.set(b.position.x + topOff.x, b.position.y + topOff.y, b.position.z + topOff.z)
+              me.dummy.updateMatrix()
+              me.chimeTops.setMatrixAt(chimes++, me.dummy.matrix)
+            }
 
             const spd = b.velocity.length() + b.angularVelocity.length()
             if (spd > 0.35) active++
             if (!me.fallen[i]) {
-              qTmp.set(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w)
-              const tilt = upVec.clone().applyQuaternion(qTmp).y
-              if (tilt < 0.72) {
+              topOff.copy(upVec).applyQuaternion(qTmp)
+              if (topOff.y < 0.72) {
                 me.fallen[i] = true
                 me.fallenCount++
                 fxX += b.position.x; fxZ += b.position.z; fxN++
@@ -498,9 +565,10 @@ export const dominos: GameDef = {
             }
           }
           me.mesh.instanceMatrix.needsUpdate = true
+          if (chimes > 0) me.chimeTops.instanceMatrix.needsUpdate = true
           if (fxN > 0) {
             focus.set(fxX / fxN, 0, fxZ / fxN)
-            me.camTarget.lerp(focus, Math.min(1, dt * 3))
+            me.camTarget.lerp(focus, Math.min(1, dt * 2.5))
           }
           if (active === 0) me.settledT += dt
           else me.settledT = 0
@@ -515,12 +583,11 @@ export const dominos: GameDef = {
         if (me.startPin.visible && me.specs.length) {
           me.startPin.position.y = DOM_H + 0.36 + Math.sin(now * 0.005) * 0.12
         }
-        // Caméra douce qui suit la vague pendant la chute, ou montre tout le plateau en construction
-        const desired = me.phase === 'fall' ? me.camTarget : new T.Vector3(0, 0, 0)
-        const dist = me.phase === 'fall' ? 10.5 : 13.4
-        const h = me.phase === 'fall' ? 8.8 : 11.8
-        stage.camera.position.lerp(new T.Vector3(desired.x, h, desired.z + dist), Math.min(1, dt * 3.5))
-        stage.camera.lookAt(desired.x * 0.7, 0.2, desired.z * 0.7)
+        // Caméra ample et stable : tout le circuit reste visible (léger suivi doux pendant la chute, 0 allocation)
+        const follow = me.phase === 'fall' ? 0.24 : 0
+        camGoal.set(me.camTarget.x * follow, me.phase === 'fall' ? 11.2 : 12.2, me.camTarget.z * follow + (me.phase === 'fall' ? 12.2 : 11.4))
+        stage.camera.position.lerp(camGoal, Math.min(1, dt * 3))
+        stage.camera.lookAt(me.camTarget.x * follow * 0.8, 0.15, me.camTarget.z * follow * 0.8)
         me.fx.update(dt)
       })
 

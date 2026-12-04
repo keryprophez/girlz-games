@@ -34,8 +34,8 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
     try { localStorage.setItem(WORLD_KEY, id) } catch { /* stockage refusé */ }
   }
 
-  /* Ouvrir un jeu : FLIP pur GPU (`transform` uniquement, 0 reflow) — la vignette
-     grandit jusqu'à remplir l'écran puis s'efface une fois la scène dessous prête. */
+  /* Ouvrir un jeu : transition 100 % GPU (échelle uniforme — zéro déformation de
+     l'affiche — puis fondu doux quand le jeu ou le choix de niveau est peint). */
   const launching = useRef(false)
   const launch = (tile: HTMLElement, id: string, sq: string, badge: string) => {
     if (launching.current) return
@@ -44,17 +44,21 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
     sFlip()
     const from = (tile.querySelector('.sq, .gc-img') || tile).getBoundingClientRect()
     const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight)
-    const sx = Math.max(0.05, from.width / vw), sy = Math.max(0.05, from.height / vh)
+    // Échelle UNIFORME (préserve le ratio de l'affiche : plus jamais d'image écrasée)
+    const s = Math.max(0.12, Math.min(from.width / vw, from.height / vh))
+    const dx = (from.left + from.width / 2) - vw / 2
+    const dy = (from.top + from.height / 2) - vh / 2
     const z = document.createElement('div')
     z.className = 'gc-zoom sq ' + sq
     if (POSTERS.has(id)) z.style.background = `center/cover no-repeat url("${posterUrl(id)}")`
     else z.innerHTML = `<span class="gc-zoom-badge">${badge}</span>`
-    z.style.transform = `translate3d(${from.left}px,${from.top}px,0) scale(${sx},${sy})`
+    z.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${s})`
+    z.style.opacity = '0.85'
     document.body.appendChild(z)
     requestAnimationFrame(() => requestAnimationFrame(() => z.classList.add('go')))
-    window.setTimeout(() => { launching.current = false; onPlay(id) }, 290)
-    window.setTimeout(() => z.classList.add('out'), 420)
-    window.setTimeout(() => z.remove(), 740)
+    window.setTimeout(() => { launching.current = false; onPlay(id) }, 260)
+    window.setTimeout(() => z.classList.add('out'), 380)
+    window.setTimeout(() => z.remove(), 660)
   }
 
   return (
@@ -87,6 +91,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
           const best = store.best[g.id] || 0
           return (
             <button className={'gc' + (POSTERS.has(g.id) ? ' gc-poster' : '')} key={g.id} data-id={g.id}
+              onPointerEnter={() => preloadGame(g.id)}
               onPointerDown={() => preloadGame(g.id)}
               onClick={e => launch(e.currentTarget, g.id, g.sq, BADGE[g.id] || g.icon)}>
               {POSTERS.has(g.id)

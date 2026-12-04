@@ -72,10 +72,6 @@ export async function createSalon(o: SalonOpts) {
   const pins: LivePin[] = []
   const pinsGroup = new THREE.Group()
   const pinCaster = new THREE.Raycaster()
-  /** Miroir de coiffeuse : médaillon DOM où rendre la vue opposée (visage / dos). */
-  let mirrorEl: HTMLElement | null = null
-  const mirrorCam = new THREE.PerspectiveCamera(28, 1, 0.05, 20)
-  const mirrorBg = new THREE.Color('#FAF0E6')
   const rings: THREE.Mesh[] = [], bands: THREE.Object3D[] = []
   for (let k = 0; k < 2; k++) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 12, 48), new THREE.MeshBasicMaterial({ color: '#FFC83D', transparent: true, opacity: 0.85, depthTest: false }))
@@ -738,41 +734,14 @@ export async function createSalon(o: SalonOpts) {
   }
   function clearPins() { while (pins.length) removePinAt(pins.length - 1) }
 
-  /** Rendu principal + médaillon Miroir (vue opposée : visage pendant qu'on coiffe l'arrière, ou inversement). */
-  stage.render = () => {
-    const w = cv.clientWidth, h = cv.clientHeight
-    renderer.setScissorTest(false)
-    renderer.setViewport(0, 0, w, h)
-    renderer.render(scene, camera)
-    if (!mirrorEl || mirrorEl.hidden) return
-    const mr = mirrorEl.getBoundingClientRect(), cr = cv.getBoundingClientRect()
-    const mw = Math.floor(mr.width), mh = Math.floor(mr.height)
-    if (mw < 16 || mh < 16) return
-    const vx = Math.floor(mr.left - cr.left)
-    const vy = Math.floor(cr.bottom - mr.bottom)
-    // Caméra miroir placée de l'autre côté de la tête (montre le visage quand on coiffe le dos, et le dos quand on regarde le visage)
-    const mDist = R * 10.6
-    mirrorCam.aspect = mw / mh
-    mirrorCam.position.set(C.x, C.y - R * 0.2, C.z - mDist)
-    mirrorCam.lookAt(C.x, C.y - R * 0.65, C.z)
-    mirrorCam.updateProjectionMatrix()
-    const visRings = rings.map(r => r.visible), visRaie = raieHint.visible, visBrush = brush.visible
-    rings.forEach(r => { r.visible = false })
-    raieHint.visible = false
-    brush.visible = false
-    const prevBg = scene.background
-    scene.background = mirrorBg
-    renderer.setScissorTest(true)
-    renderer.setViewport(vx, vy, mw, mh)
-    renderer.setScissor(vx, vy, mw, mh)
-    renderer.clearDepth()
-    renderer.render(scene, mirrorCam)
-    renderer.setScissorTest(false)
-    renderer.setViewport(0, 0, w, h)
-    scene.background = prevBg
-    rings.forEach((r, k) => { r.visible = visRings[k] })
-    raieHint.visible = visRaie
-    brush.visible = visBrush
+  /** Ancre une barrette proprement sur le cuir chevelu (jamais flottante dans le vide quand les mèches bougent). */
+  function commitPinOnScalp(kind: Accessoire, scalpPt: V3): boolean {
+    const nVec = surfaceN(scalpPt)
+    const pos: V3 = [scalpPt[0] + nVec.x * 0.055, scalpPt[1] + nVec.y * 0.055, scalpPt[2] + nVec.z * 0.055]
+    addPinSpec({ k: kind, p: pos, n: [nVec.x, nVec.y, nVec.z] }, 1)
+    o.sound('noeud')
+    o.onPins?.()
+    return true
   }
 
   /** La coiffure, finie d'un coup. */
@@ -850,31 +819,45 @@ export async function createSalon(o: SalonOpts) {
       lacher()
       if (done) { finie(); setStep(recette.steps.length - 1, true) } else setStep(0)
     },
-    /** Pose une barrette 3D sous le point d'écran (x, y) si on touche les cheveux / la tête. */
+    /** Pose une barrette 3D sur la calotte sous le point d'écran (x, y) — projetée sur le crâne pour ne jamais flotter. */
     placePin(kind: Accessoire, x: number, y: number) {
       if (!hair || !cap || pins.length >= MAX_PINS) return false
       const [ro, rd] = simRay({ clientX: x, clientY: y })
       const tBody = bodyRay({ clientX: x, clientY: y }) / R
       const cp = capPoint({ clientX: x, clientY: y })
-      const tCap = cp ? Math.hypot(cp[0] - ro[0], cp[1] - ro[1], cp[2] - ro[2]) : Infinity
-      const hairHits = hair.pick(ro, rd, 0.24, 2.5)
-      let bestP: V3 | null = null, bestT = Infinity
-      if (cp && tCap <= tBody + 0.12) { bestP = cp; bestT = tCap }
-      if (hairHits.length && hairHits[0].t < bestT && hairHits[0].t <= tBody + 0.18) {
-        bestT = hairHits[0].t
-        bestP = at(ro, rd, bestT)
+      if (cp) {
+        const tCap = Math.hypot(cp[0] - ro[0], cp[1] - ro[1], cp[2] - ro[2])
+        if (tCap <= tBody + 0.14) return commitPinOnScalp(kind, cp)
       }
-      if (!bestP) return false
-      const nVec = surfaceN(bestP)
-      // Si la normale s'oppose à la caméra (rayon dans les mèches arrière), on oriente vers le rayon
-      const viewDir = new THREE.Vector3(-rd[0], -rd[1], -rd[2]).normalize()
-      if (nVec.dot(viewDir) < 0.25) nVec.lerp(viewDir, 0.7).normalize()
-      const pos: V3 = [bestP[0] + nVec.x * 0.055, bestP[1] + nVec.y * 0.055, bestP[2] + nVec.z * 0.055]
-      const n: V3 = [nVec.x, nVec.y, nVec.z]
-      addPinSpec({ k: kind, p: pos, n }, 1)
-      o.sound('noeud')
-      o.onPins?.()
-      return true
+      // Si l'enfant lâche sur une mèche près de la tête, on ancre la barrette sur la calotte juste dessous
+      const hairHits = hair.pick(ro, rd, 0.24, 2.5)
+      if (hairHits.length && hairHits[0].t <= tBody + 0.2) {
+        const hp = at(ro, rd, hairHits[0].t)
+        if (Math.hypot(hp[0], hp[1], hp[2]) <= 1.75) {
+          return commitPinOnScalp(kind, cap.surface(hp))
+        }
+      }
+      return false
+    },
+    /** Pose automatique au simple tap sur un bouton barrette : choisit un joli point libre côté visible de la tête. */
+    autoPlacePin(kind: Accessoire) {
+      if (!hair || !cap || pins.length >= MAX_PINS) return false
+      // Direction de la caméra dans le repère de la tête (ce que l'enfant regarde actuellement)
+      const camYaw = -spin.rot
+      const slots = [
+        [0.42, 0.56], [-0.42, 0.56], [0.72, 0.34], [-0.72, 0.34],
+        [0.2, 0.78], [-0.2, 0.78], [0.55, 0.12], [-0.55, 0.12]
+      ]
+      for (let attempt = 0; attempt < slots.length; attempt++) {
+        const [offA, el] = slots[(pins.length + attempt) % slots.length]
+        const a = camYaw + offA
+        const dir: V3 = [Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)]
+        const pt = cap.surface(dir)
+        // Évite de superposer deux barrettes exactement au même endroit
+        const tooClose = pins.some(p => Math.hypot(p.spec.p[0] - pt[0], p.spec.p[1] - pt[1], p.spec.p[2] - pt[2]) < 0.28)
+        if (!tooClose || attempt === slots.length - 1) return commitPinOnScalp(kind, pt)
+      }
+      return false
     },
     setPins(list: readonly PinSpec[]) {
       clearPins()
@@ -884,8 +867,6 @@ export async function createSalon(o: SalonOpts) {
     popPin() { if (!pins.length) return false; removePinAt(pins.length - 1); o.sound('prise'); o.onPins?.(); return true },
     clearPins() { clearPins(); o.onPins?.() },
     get pinCount() { return pins.length },
-    /** Active ou coupe le miroir de coiffeuse dans le médaillon DOM donné. */
-    setMirror(el: HTMLElement | null) { mirrorEl = el },
     setColor(hex: string) { view!.setColor(hex); braid!.setColor(hex); cap!.setColor(hex); paintScalp(hex) },
     /** La tête se tourne vers ce lacet (0 : le visage vers nous), doucement. */
     lookAt(yaw: number) { yawGoal = yaw },
@@ -998,7 +979,6 @@ export async function createSalon(o: SalonOpts) {
     },
     dispose() {
       clearPins()
-      stage.render = undefined
       cv.removeEventListener('pointerdown', down)
       cv.removeEventListener('pointermove', moving)
       cv.removeEventListener('pointerup', up)

@@ -151,12 +151,12 @@ body.ingame .hm-meadow{display:none;}
 .hm-grid.n13 .gc.gc-poster .nm,.hm-grid.n14 .gc.gc-poster .nm,.hm-grid.n15 .gc.gc-poster .nm,.hm-grid.n16 .gc.gc-poster .nm{font-size:clamp(12px,2vmin,16px);}
 .hm-grid.n5:has(.gc-poster),.hm-grid.n6:has(.gc-poster){grid-template-columns:repeat(3,minmax(0,clamp(180px,23.5vw,300px)));gap:clamp(10px,1.3vw,16px);}
 @media(max-width:640px){.hm-grid:has(.gc-poster){grid-template-columns:repeat(2,1fr) !important;}}
-/* La vignette touchée grandit jusqu'à remplir l'écran (FLIP 100 % GPU : zéro reflow) */
+/* La vignette touchée grandit jusqu'à remplir l'écran (échelle uniforme 100 % GPU : 0 déformation, 0 reflow) */
 .gc-zoom{position:fixed;inset:0;z-index:50;display:grid;place-items:center;pointer-events:none;
-  transform-origin:0 0;will-change:transform,opacity;
-  transition:transform .34s cubic-bezier(.22,1,.36,1),opacity .28s ease;}
-.gc-zoom.go{transform:translate3d(0,0,0) scale(1,1) !important;}
-.gc-zoom.out{opacity:0;}
+  transform-origin:50% 50%;will-change:transform,opacity;
+  transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .26s ease;}
+.gc-zoom.go{transform:translate3d(0,0,0) scale(1) !important;opacity:1 !important;}
+.gc-zoom.out{opacity:0 !important;}
 .gc-zoom-badge{display:grid;place-items:center;width:160px;height:160px;}
 .gc-zoom-badge svg{width:100%;height:100%;}
 .sq-pink{background:#FFE3E0;}.sq-mint{background:#DDF5E4;}.sq-sky{background:#DDEFFC;}
@@ -2485,16 +2485,11 @@ body.playing .po-card{max-width:880px;}
 .cf-vol{position:absolute;z-index:7;width:clamp(96px,10vw,140px);height:clamp(96px,10vw,140px);transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;}
 .cf-vol.cf-vol-pin{width:64px;height:64px;}
 .cf-vol.cf-vol-pin svg{width:54px;height:54px;filter:drop-shadow(0 4px 8px rgba(69,54,42,.3));}
-/* Bouton Miroir + cadre doré de la vue opposée */
+/* Bouton Miroir (retourne la tête sans double rendu GPU) */
 .cf-mirror-btn{position:absolute;right:98px;top:84px;z-index:6;}
 .cf-mirror-btn .sn-tool{width:56px;height:56px;background:rgba(255,253,246,.92);border:3px solid #fff;}
 .cf-mirror-btn .sn-tool.sel{border-color:var(--mango);background:#FFF4E0;}
-.cf-mirror-frame{position:absolute;right:18px;top:164px;z-index:5;width:clamp(112px,12.5vw,160px);height:clamp(138px,15.5vw,196px);
-  border-radius:18px;border:5px solid #E5B24A;box-shadow:0 8px 24px rgba(69,54,42,.26), inset 0 0 0 2px rgba(255,248,225,.8);
-  pointer-events:none;background:transparent;}
-.cf-mirror-frame::after{content:'';position:absolute;inset:6px;border-radius:11px;
-  background:linear-gradient(135deg,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 36%);pointer-events:none;}
-/* Bouton Salon libre + réglette des 4 barrettes à glisser */
+/* Bouton Salon libre + réglette des 4 barrettes (tap ou glissé) */
 .cf-libre-btn{display:grid;place-items:center;background:#FFFDF6;}
 .cf-libre-btn svg{width:82%;height:82%;pointer-events:none;}
 .cf-pins{position:absolute;left:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:24px;

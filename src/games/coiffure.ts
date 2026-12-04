@@ -40,8 +40,9 @@ interface State {
   phase: 'libre' | 'fait' | 'salon' | 'finie' | 'fin'
   /** En salon libre, on a déjà brossé ou posé une barrette : « Fini » est prêt. */
   freeTouched: boolean
-  /** Miroir de coiffeuse ouvert ou fermé. */
+  /** Miroir : retournement rapide vers le visage (sans double rendu GPU), et angle précédent à retrouver. */
   mirror: boolean
+  savedYaw: number | null
   /** Le sourire (0..1) et ce vers quoi il va ; les paupières. */
   rire: number
   but: number
@@ -95,8 +96,6 @@ function showPicks() {
   wrap.dataset.phase = s?.phase ?? 'libre'
   wrap.dataset.mirror = s?.mirror ? '1' : ''
   wrap.dataset.freeDone = s && s.phase === 'salon' && s.freeTouched ? '1' : ''
-  const mirrorFrame = ctx.root.querySelector<HTMLElement>('#cfMirrorFrame')
-  if (mirrorFrame) mirrorFrame.hidden = !s?.mirror || s.phase === 'fin'
   const pinUndo = ctx.root.querySelector<HTMLButtonElement>('#cfPinUndo')
   if (pinUndo) pinUndo.hidden = !s || s.salon.pinCount === 0
   const pinFull = !!s && s.salon.pinCount >= MAX_PINS
@@ -136,6 +135,8 @@ function commencer(id: Coiffure) {
   if (s.phase === 'fait' && s.salon.recette.id === id && s.salon.stepI > 0) return
   s.phase = 'fait'
   s.freeTouched = false
+  s.mirror = false
+  s.savedYaw = null
   s.but = 0
   s.salon.start(id)
   sfx('select', { vol: 0.4 })
@@ -147,6 +148,8 @@ function commencerLibre() {
   if (!s || s.phase === 'fin') return
   s.phase = 'salon'
   s.freeTouched = s.salon.pinCount > 0
+  s.mirror = false
+  s.savedYaw = null
   s.but = 0.25
   s.saved.c = null
   box.save(who, packSalon(s.saved))
@@ -159,13 +162,10 @@ function commencerLibre() {
   handNow()
 }
 
-/** Sa carte : la photo de sa coiffure finie ou libre (sans le médaillon miroir). */
+/** Sa carte : la photo de sa coiffure finie ou libre. */
 function photo(s: State) {
   if (s.salon.etape !== 'fini' && !(s.phase === 'salon' && s.freeTouched)) return
-  const prevMirror = s.mirror
-  if (prevMirror) s.salon.setMirror(null)
   const url = snapScene(s.stage, 400)
-  if (prevMirror) s.salon.setMirror(ctx.root.querySelector<HTMLElement>('#cfMirrorFrame'))
   if (url) box.setPhoto(who, url)
 }
 
@@ -173,8 +173,9 @@ function finir(s: State) {
   if (s.phase !== 'finie' && !(s.phase === 'salon' && s.freeTouched)) return
   const wasLibre = s.phase === 'salon'
   s.phase = 'fin'
+  s.mirror = false
+  s.savedYaw = null
   s.salon.freeze(true)
-  s.salon.setMirror(null)
   showPicks()
   sfx('confirm', { vol: 0.4 })
   box.flush()
@@ -222,7 +223,7 @@ async function build(c: GameContext, arena: HTMLElement, saved: Saved): Promise<
       onFreeBrush: () => { if (me && me.phase === 'salon' && !me.freeTouched) { me.freeTouched = true; showPicks() } }
     })
     if (!c.alive()) { salon.dispose(); stage.dispose(); return null }
-    return { stage, salon, saved, phase: 'libre', freeTouched: false, mirror: false, rire: 0, but: 0, cil: 1, dense: -1, fixe: 0 }
+    return { stage, salon, saved, phase: 'libre', freeTouched: false, mirror: false, savedYaw: null, rire: 0, but: 0, cil: 1, dense: -1, fixe: 0 }
   } catch (e) { stage.dispose(); throw e }
 }
 
@@ -264,7 +265,6 @@ export const coiffure: GameDef = {
         ${whoCards('cf')}
         ${meButton('cfMe', 'cf-me', 'Changer de fille')}
         <span class="tool-item cf-mirror-btn"><button class="sn-tool" id="cfMirror" aria-label="Miroir">${MIRROR_ICON}</button><i class="tool-cap">Miroir</i></span>
-        <div class="cf-mirror-frame" id="cfMirrorFrame" hidden aria-hidden="true"></div>
         <div class="cf-coifs">
           ${COIFFURES.map(x => `<span class="tool-item"><button class="cf-coif" data-coif="${x.id}" aria-label="${x.nom}"><img src="${BASE}${x.id}.webp" alt="" draggable="false"></button><i class="tool-cap">${x.nom}</i></span>`).join('')}
           <span class="tool-item"><button class="cf-coif cf-libre-btn" id="cfLibre" aria-label="Salon libre">${LIBRE_ICON}</button><i class="tool-cap">Libre</i></span>
@@ -325,7 +325,6 @@ export const coiffure: GameDef = {
       try { s.stage.dispose() } catch { /* déjà démonté */ }
     }
 
-    const mirrorFrame = c.root.querySelector<HTMLElement>('#cfMirrorFrame')!
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
       const card = t.closest<HTMLElement>('.cf-card')
@@ -341,8 +340,18 @@ export const coiffure: GameDef = {
         return
       }
       if (t.closest('#cfMirror')) {
-        s.mirror = !s.mirror
-        s.salon.setMirror(s.mirror ? mirrorFrame : null)
+        // Retourne la tête pour voir le visage (ou revenir aussitôt à l'angle où on coiffait) — zéro coût GPU
+        if (!s.mirror) {
+          s.savedYaw = s.salon.yaw
+          s.mirror = true
+          const showingBack = Math.cos(s.salon.yaw) < 0.25
+          s.salon.lookAt(showingBack ? 0.08 : Math.PI)
+          if (showingBack) s.but = Math.max(s.but, 0.55)
+        } else {
+          s.mirror = false
+          if (s.savedYaw !== null) s.salon.lookAt(s.savedYaw)
+          s.savedYaw = null
+        }
         sfx('select', { vol: 0.38 })
         showPicks()
         return
@@ -370,11 +379,12 @@ export const coiffure: GameDef = {
     }
     c.root.addEventListener('click', onClick)
 
-    /* L'élastique et les barrettes : ils suivent le doigt, du bouton jusqu'aux cheveux */
+    /* L'élastique et les barrettes : glisser jusqu'aux cheveux, OU simple tap sur une barrette pour la poser */
     const tray = c.root.querySelector<HTMLElement>('#cfNoeud')!, vol = c.root.querySelector<HTMLElement>('.cf-vol')!
     let fly = -1
     let flyPin: Accessoire | null = null
     let flySrc: HTMLElement | null = null
+    let flyX0 = 0, flyY0 = 0
     const flyTo = (e: PointerEvent) => {
       const r = arena.getBoundingClientRect()
       vol.style.left = `${e.clientX - r.left}px`; vol.style.top = `${e.clientY - r.top}px`
@@ -386,6 +396,7 @@ export const coiffure: GameDef = {
       fly = e.pointerId
       flyPin = pin
       flySrc = src
+      flyX0 = e.clientX; flyY0 = e.clientY
       try { src.setPointerCapture(fly) } catch { /* un doigt déjà levé */ }
       vol.innerHTML = pin ? PIN_ICON[pin] : tray.innerHTML
       vol.classList.toggle('cf-vol-pin', !!pin)
@@ -398,13 +409,15 @@ export const coiffure: GameDef = {
     const onUp = (e: PointerEvent) => {
       if (e.pointerId !== fly) return
       const pin = flyPin, src = flySrc
+      const moved = Math.hypot(e.clientX - flyX0, e.clientY - flyY0)
       fly = -1; flyPin = null; flySrc = null
       vol.hidden = true
       vol.classList.remove('cf-vol-pin')
       src?.classList.remove('pris')
       if (e.type !== 'pointerup' || !me) return
       if (pin) {
-        me.salon.placePin(pin, e.clientX, e.clientY)
+        if (moved <= 18) me.salon.autoPlacePin(pin)
+        else me.salon.placePin(pin, e.clientX, e.clientY)
       } else if (me.salon.drop(e.clientX, e.clientY)) {
         arena.dataset.k = 'pose'
       }

@@ -29,8 +29,34 @@ import {
 type Group = import('three').Group
 type Mesh = import('three').Mesh
 type V3 = import('three').Vector3
+type Mat = import('three').MeshStandardMaterial
+type Geo = import('three').BufferGeometry
 
 const GUESTS: CritterKind[] = ['rabbit', 'cat', 'sheep', 'chick', 'dog', 'pig', 'duck', 'cow']
+const PLATE_COLORS = [0xFF6B81, 0x4FB8E7, 0x5EC97B, 0xFFD43B, 0xB197FC, 0xFFA94D]
+
+interface FoodMats {
+  tarteCrust: Mat
+  pizzaCrust: Mat
+  tarteTop: Mat
+  pizzaTop: Mat
+  tarteRim: Mat
+  pizzaRim: Mat
+  berry: Mat
+  leaf: Mat
+  sauce: Mat
+  pep: Mat
+  basil: Mat
+  chocoBase: Mat
+  chocoTop: Mat
+  plateWhite: Mat
+  plateRims: Mat[]
+  ringGold: import('three').MeshBasicMaterial
+  berryGeo: Geo
+  leafGeo: Geo
+  pepGeo: Geo
+  basGeo: Geo
+}
 
 interface Slice3D {
   idx: number
@@ -44,6 +70,9 @@ interface Slice3D {
   curPos: V3
   targetPos: V3
   targetRotY: number
+  /** Échelle actuelle / cible (ajustée à la taille de l'assiette). */
+  curScale: number
+  targetScale: number
   /** Vol en arc parabolique (0..1, 1 = arrivé). */
   flyT: number
   flyFrom: V3
@@ -75,6 +104,7 @@ interface State {
   stage: Stage
   T: T3
   RB: typeof import('three/examples/jsm/geometries/RoundedBoxGeometry.js')
+  mats: FoodMats
   fx: Particles
   kit: CritterKit
   mem: Recall
@@ -92,7 +122,8 @@ interface State {
   knifeAnim: KnifeAnim
   slices: Slice3D[]
   guests: Guest3D[]
-  trash: { dispose(): void }[]
+  roundTrash: { dispose(): void }[]
+  foodTrash: { dispose(): void }[]
   ray: import('three').Raycaster
   /** Glissé d'une part en cours ou tracé de couteau. */
   drag:
@@ -153,9 +184,37 @@ function meadowTex(T: T3) {
   return t
 }
 
+/* ---------- Matériaux & géométries partagés (créés 1 fois au montage, zéro recompilation WebGL) ---------- */
+
+function makeFoodMats(T: T3, stage: Stage): FoodMats {
+  const keep = <X extends { dispose(): void }>(x: X) => stage.keep(x)
+  return {
+    tarteCrust: keep(new T.MeshStandardMaterial({ color: 0xD99A4E, roughness: 0.68 })),
+    pizzaCrust: keep(new T.MeshStandardMaterial({ color: 0xD89E54, roughness: 0.68 })),
+    tarteTop: keep(new T.MeshStandardMaterial({ color: 0xFFF4D6, roughness: 0.36 })),
+    pizzaTop: keep(new T.MeshStandardMaterial({ color: 0xF5C242, roughness: 0.42 })),
+    tarteRim: keep(new T.MeshStandardMaterial({ color: 0xC6833A, roughness: 0.7 })),
+    pizzaRim: keep(new T.MeshStandardMaterial({ color: 0xCC8B3E, roughness: 0.7 })),
+    berry: keep(new T.MeshStandardMaterial({ color: 0xD62642, roughness: 0.22, metalness: 0.04 })),
+    leaf: keep(new T.MeshStandardMaterial({ color: 0x3A9C44, roughness: 0.6 })),
+    sauce: keep(new T.MeshStandardMaterial({ color: 0xC83226, roughness: 0.55 })),
+    pep: keep(new T.MeshStandardMaterial({ color: 0xB82D22, roughness: 0.48 })),
+    basil: keep(new T.MeshStandardMaterial({ color: 0x2F8A3A, roughness: 0.55 })),
+    chocoBase: keep(new T.MeshStandardMaterial({ color: 0x5C331C, roughness: 0.28, metalness: 0.06 })),
+    chocoTop: keep(new T.MeshStandardMaterial({ color: 0x6E3E22, roughness: 0.24, metalness: 0.08 })),
+    plateWhite: keep(new T.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.25, metalness: 0.04 })),
+    plateRims: PLATE_COLORS.map(c => keep(new T.MeshStandardMaterial({ color: c, roughness: 0.35, metalness: 0.2 }))),
+    ringGold: keep(new T.MeshBasicMaterial({ color: 0xFFD43B, transparent: true, opacity: 0.85 })),
+    berryGeo: keep(new T.SphereGeometry(0.185, 12, 10)),
+    leafGeo: keep(new T.SphereGeometry(0.08, 8, 6)),
+    pepGeo: keep(new T.CylinderGeometry(0.18, 0.18, 0.04, 12)),
+    basGeo: keep(new T.SphereGeometry(0.12, 8, 6))
+  }
+}
+
 /* ---------- Construction des objets 3D ---------- */
 
-function buildPlate3D(T: T3, radius: number, accent: number): { g: Group; ring: Mesh; trash: { dispose(): void }[] } {
+function buildPlate3D(T: T3, mats: FoodMats, radius: number, colorIdx: number): { g: Group; ring: Mesh; trash: { dispose(): void }[] } {
   const g = new T.Group()
   const trash: { dispose(): void }[] = []
   const prof = [
@@ -167,26 +226,23 @@ function buildPlate3D(T: T3, radius: number, accent: number): { g: Group; ring: 
     new T.Vector2(radius * 0.68, 0.045),
     new T.Vector2(0, 0.045)
   ]
-  const geo = new T.LatheGeometry(prof, 32)
-  const mat = new T.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.25, metalness: 0.04 })
-  const dish = new T.Mesh(geo, mat)
+  const geo = new T.LatheGeometry(prof, 28)
+  const dish = new T.Mesh(geo, mats.plateWhite)
   dish.castShadow = true
   dish.receiveShadow = true
   g.add(dish)
-  const rimGeo = new T.TorusGeometry(radius * 0.94, 0.028, 8, 36)
+  const rimGeo = new T.TorusGeometry(radius * 0.94, 0.028, 8, 32)
   rimGeo.rotateX(Math.PI / 2)
-  const rimMat = new T.MeshStandardMaterial({ color: accent, roughness: 0.35, metalness: 0.2 })
-  const rim = new T.Mesh(rimGeo, rimMat)
+  const rim = new T.Mesh(rimGeo, mats.plateRims[colorIdx % mats.plateRims.length])
   rim.position.y = 0.12
   g.add(rim)
   // Anneau lumineux doré quand l'assiette appelle une part
-  const ringGeo = new T.TorusGeometry(radius + 0.15, 0.055, 8, 40)
+  const ringGeo = new T.TorusGeometry(radius + 0.14, 0.052, 8, 36)
   ringGeo.rotateX(Math.PI / 2)
-  const ringMat = new T.MeshBasicMaterial({ color: 0xFFD43B, transparent: true, opacity: 0.85 })
-  const ring = new T.Mesh(ringGeo, ringMat)
+  const ring = new T.Mesh(ringGeo, mats.ringGold)
   ring.position.y = 0.04
   g.add(ring)
-  trash.push(geo, mat, rimGeo, rimMat, ringGeo, ringMat)
+  trash.push(geo, rimGeo, ringGeo)
   return { g, ring, trash }
 }
 
@@ -245,54 +301,40 @@ function wedgeGeo(T: T3, r: number, h: number, angle: number, bevel = 0.025) {
   return g
 }
 
-function buildRoundSlice(T: T3, food: 'tarte' | 'pizza', angle: number, whole: boolean): { g: Group; trash: { dispose(): void }[] } {
+function buildRoundSlice(T: T3, mats: FoodMats, food: 'tarte' | 'pizza', angle: number, whole: boolean): { g: Group; trash: { dispose(): void }[] } {
   const g = new T.Group()
   const trash: { dispose(): void }[] = []
   const R = 1.62
   const isTarte = food === 'tarte'
   const baseH = isTarte ? 0.24 : 0.14
   const crustGeo = wedgeGeo(T, R, baseH, angle, 0.03)
-  const crustMat = new T.MeshStandardMaterial({
-    color: isTarte ? 0xD99A4E : 0xD89E54,
-    roughness: 0.68
-  })
-  const base = new T.Mesh(crustGeo, crustMat)
+  const base = new T.Mesh(crustGeo, isTarte ? mats.tarteCrust : mats.pizzaCrust)
   base.castShadow = true
   base.receiveShadow = true
   g.add(base)
-  trash.push(crustGeo, crustMat)
+  trash.push(crustGeo)
 
-  // Garniture sur le dessus (crème vanille ou sauce tomate + fromage doré)
+  // Garniture sur le dessus (crème vanille ou fromage doré)
   const topGeo = wedgeGeo(T, R - 0.14, 0.06, angle, 0.015)
-  const topMat = new T.MeshStandardMaterial({
-    color: isTarte ? 0xFFF4D6 : 0xF5C242,
-    roughness: isTarte ? 0.36 : 0.42
-  })
-  const top = new T.Mesh(topGeo, topMat)
+  const top = new T.Mesh(topGeo, isTarte ? mats.tarteTop : mats.pizzaTop)
   top.position.y = baseH + 0.02
   top.receiveShadow = true
   g.add(top)
-  trash.push(topGeo, topMat)
+  trash.push(topGeo)
 
   // Trottoir / bordure dorée le long de l'arc extérieur
-  const rimSegs = Math.max(8, Math.round((angle / (Math.PI * 2)) * 36))
+  const rimSegs = Math.max(8, Math.round((angle / (Math.PI * 2)) * 32))
   const rimGeo = new T.TorusGeometry(R - 0.06, isTarte ? 0.11 : 0.125, 8, rimSegs, angle)
   rimGeo.rotateX(Math.PI / 2)
   rimGeo.rotateY(angle / 2)
-  const rimMat = new T.MeshStandardMaterial({ color: isTarte ? 0xC6833A : 0xCC8B3E, roughness: 0.7 })
-  const rim = new T.Mesh(rimGeo, rimMat)
+  const rim = new T.Mesh(rimGeo, isTarte ? mats.tarteRim : mats.pizzaRim)
   rim.position.y = baseH + 0.02
   rim.castShadow = true
   g.add(rim)
-  trash.push(rimGeo, rimMat)
+  trash.push(rimGeo)
 
   if (isTarte) {
     // Vraies fraises 3D dodues rouges lustrées avec collerette de feuilles vertes au sommet
-    const berryGeo = new T.SphereGeometry(0.185, 14, 12)
-    const berryMat = new T.MeshStandardMaterial({ color: 0xD62642, roughness: 0.22, metalness: 0.04 })
-    const leafGeo = new T.SphereGeometry(0.08, 8, 6)
-    const leafMat = new T.MeshStandardMaterial({ color: 0x3A9C44, roughness: 0.6 })
-    trash.push(berryGeo, berryMat, leafGeo, leafMat)
     const count = whole ? 8 : angle > 1.8 ? 3 : angle > 1.1 ? 2 : 1
     for (let k = 0; k < count; k++) {
       const a = whole
@@ -300,14 +342,14 @@ function buildRoundSlice(T: T3, food: 'tarte' | 'pizza', angle: number, whole: b
         : count === 1 ? 0 : (-0.28 + (0.56 * k) / (count - 1)) * angle
       const rad = whole ? (k % 2 ? 1.04 : 0.62) : (count === 1 ? 0.92 : 0.72 + (k % 2) * 0.42)
       const st = new T.Group()
-      const b = new T.Mesh(berryGeo, berryMat)
+      const b = new T.Mesh(mats.berryGeo, mats.berry)
       b.scale.set(1.05, 0.85, 0.95)
       b.position.y = 0.11
       b.castShadow = true
       st.add(b)
       for (let f = 0; f < 4; f++) {
         const fa = (f / 4) * Math.PI * 2
-        const lf = new T.Mesh(leafGeo, leafMat)
+        const lf = new T.Mesh(mats.leafGeo, mats.leaf)
         lf.scale.set(1.2, 0.28, 0.65)
         lf.position.set(Math.cos(fa) * 0.09, 0.23, Math.sin(fa) * 0.09)
         lf.rotation.y = -fa
@@ -320,24 +362,19 @@ function buildRoundSlice(T: T3, food: 'tarte' | 'pizza', angle: number, whole: b
   } else {
     // Sauce tomate visible sous le fromage + rondelles de chorizo et feuilles de basilic
     const sauceGeo = wedgeGeo(T, R - 0.11, 0.02, angle, 0.008)
-    const sauceMat = new T.MeshStandardMaterial({ color: 0xC83226, roughness: 0.55 })
-    const sauce = new T.Mesh(sauceGeo, sauceMat)
+    const sauce = new T.Mesh(sauceGeo, mats.sauce)
     sauce.position.y = baseH + 0.012
     g.add(sauce)
-    const pepGeo = new T.CylinderGeometry(0.18, 0.18, 0.04, 14)
-    const pepMat = new T.MeshStandardMaterial({ color: 0xB82D22, roughness: 0.48 })
-    const basGeo = new T.SphereGeometry(0.12, 8, 6)
-    const basMat = new T.MeshStandardMaterial({ color: 0x2F8A3A, roughness: 0.55 })
-    trash.push(sauceGeo, sauceMat, pepGeo, pepMat, basGeo, basMat)
+    trash.push(sauceGeo)
     const count = whole ? 10 : angle > 1.8 ? 3 : angle > 1.1 ? 2 : 1
     for (let k = 0; k < count; k++) {
       const a = whole ? (k / count) * Math.PI * 2 : count === 1 ? 0 : (-0.26 + (0.52 * k) / (count - 1)) * angle
       const rad = whole ? (k % 2 ? 1.04 : 0.58) : (count === 1 ? 0.9 : 0.68 + (k % 2) * 0.44)
-      const pep = new T.Mesh(pepGeo, pepMat)
+      const pep = new T.Mesh(mats.pepGeo, mats.pep)
       pep.position.set(Math.cos(a) * rad, baseH + 0.1, -Math.sin(a) * rad)
       pep.castShadow = true
       g.add(pep)
-      const bas = new T.Mesh(basGeo, basMat)
+      const bas = new T.Mesh(mats.basGeo, mats.basil)
       bas.scale.set(1.2, 0.24, 0.7)
       bas.position.set(Math.cos(a + 0.16) * (rad * 0.72), baseH + 0.12, -Math.sin(a + 0.16) * (rad * 0.72))
       bas.rotation.y = k * 1.1
@@ -350,25 +387,24 @@ function buildRoundSlice(T: T3, food: 'tarte' | 'pizza', angle: number, whole: b
 function buildChocoTile(
   T: T3,
   RB: typeof import('three/examples/jsm/geometries/RoundedBoxGeometry.js'),
+  mats: FoodMats,
   w: number,
   d: number
 ): { g: Group; trash: { dispose(): void }[] } {
   const g = new T.Group()
   const trash: { dispose(): void }[] = []
   const baseGeo = new RB.RoundedBoxGeometry(w, 0.22, d, 2, 0.04)
-  const chocoMat = new T.MeshStandardMaterial({ color: 0x5C331C, roughness: 0.28, metalness: 0.06 })
-  const topMat = new T.MeshStandardMaterial({ color: 0x6E3E22, roughness: 0.24, metalness: 0.08 })
-  const base = new T.Mesh(baseGeo, chocoMat)
+  const base = new T.Mesh(baseGeo, mats.chocoBase)
   base.position.y = 0.11
   base.castShadow = true
   base.receiveShadow = true
   g.add(base)
   const capGeo = new RB.RoundedBoxGeometry(w * 0.74, 0.09, d * 0.74, 2, 0.025)
-  const cap = new T.Mesh(capGeo, topMat)
+  const cap = new T.Mesh(capGeo, mats.chocoTop)
   cap.position.y = 0.23
   cap.castShadow = true
   g.add(cap)
-  trash.push(baseGeo, chocoMat, topMat, capGeo)
+  trash.push(baseGeo, capGeo)
   return { g, trash }
 }
 
@@ -386,21 +422,26 @@ const VOICE_ICON = '<svg viewBox="0 0 48 48" width="24" height="24" aria-hidden=
 
 /* ---------- Mise en place d'une manche ---------- */
 
-function clearRound(me: State) {
+function clearFood(me: State) {
   while (me.foodGroup.children.length) me.foodGroup.remove(me.foodGroup.children[0])
-  while (me.guestsGroup.children.length) me.guestsGroup.remove(me.guestsGroup.children[0])
-  for (const d of me.trash) d.dispose()
-  me.trash = []
+  for (const d of me.foodTrash) d.dispose()
+  me.foodTrash = []
   me.slices = []
+}
+
+function clearRound(me: State) {
+  clearFood(me)
+  while (me.guestsGroup.children.length) me.guestsGroup.remove(me.guestsGroup.children[0])
+  for (const d of me.roundTrash) d.dispose()
+  me.roundTrash = []
   me.guests = []
   me.drag = null
   me.trailEl.setAttribute('points', '')
 }
 
 function buildFoodSlices(me: State, count: number, spread = false) {
-  const { T, RB, q } = me
-  while (me.foodGroup.children.length) me.foodGroup.remove(me.foodGroup.children[0])
-  me.slices = []
+  const { T, RB, mats, q } = me
+  clearFood(me)
 
   const cx = me.platterPos.x, cz = me.platterPos.z
   const baseY = 0.14
@@ -416,8 +457,8 @@ function buildFoodSlices(me: State, count: number, spread = false) {
     for (let r = 0; r < rows; r++) {
       for (let c = 0; c < cols; c++) {
         if (idx >= count) break
-        const { g, trash } = buildChocoTile(T, RB, tileW, tileD)
-        me.trash.push(...trash)
+        const { g, trash } = buildChocoTile(T, RB, mats, tileW, tileD)
+        me.foodTrash.push(...trash)
         const ox = (c - (cols - 1) / 2) * (tileW + gap)
         const oz = (r - (rows - 1) / 2) * (tileD + gap)
         const home = new T.Vector3(cx + ox, baseY, cz + oz)
@@ -426,6 +467,7 @@ function buildFoodSlices(me: State, count: number, spread = false) {
         me.slices.push({
           idx, obj: g, homePos: home.clone(), homeRotY: 0, plate: -1,
           curPos: home.clone(), targetPos: home.clone(), targetRotY: 0,
+          curScale: 1, targetScale: 1,
           flyT: 1, flyFrom: home.clone(), flyArc: 0, popT: spread ? 1 : 0
         })
         idx++
@@ -438,8 +480,8 @@ function buildFoodSlices(me: State, count: number, spread = false) {
   const step = (Math.PI * 2) / n
   const explode = n > 1 ? 0.12 : 0
   for (let i = 0; i < n; i++) {
-    const { g, trash } = buildRoundSlice(T, q.food, step, n === 1)
-    me.trash.push(...trash)
+    const { g, trash } = buildRoundSlice(T, mats, q.food, step, n === 1)
+    me.foodTrash.push(...trash)
     const ang = -Math.PI / 2 + step * (i + 0.5)
     const dx = Math.cos(ang) * explode, dz = -Math.sin(ang) * explode
     const home = new T.Vector3(cx + dx, baseY, cz + dz)
@@ -449,6 +491,7 @@ function buildFoodSlices(me: State, count: number, spread = false) {
     me.slices.push({
       idx: i, obj: g, homePos: home.clone(), homeRotY: ang, plate: -1,
       curPos: home.clone(), targetPos: home.clone(), targetRotY: ang,
+      curScale: 1, targetScale: 1,
       flyT: 1, flyFrom: home.clone(), flyArc: 0, popT: spread ? 1 : 0
     })
   }
@@ -503,45 +546,44 @@ function updateHud(me: State) {
 }
 
 function positionPlatterAndGuests(me: State) {
-  const { T, q } = me
+  const { T, mats, q } = me
   const isPartage = q.kind === 'partage'
-  me.platterPos.set(isPartage ? 0 : -1.45, 0, isPartage ? 0.72 : 0.45)
+  me.platterPos.set(isPartage ? 0 : -1.95, 0, isPartage ? 1.24 : 0.62)
   me.platter.position.set(me.platterPos.x, 0.02, me.platterPos.z)
 
   const count = isPartage ? q.den : 1
-  const palette = [0xFF6B81, 0x4FB8E7, 0x5EC97B, 0xFFD43B, 0xB197FC, 0xFFA94D]
   const offset = (me.round * 3) % GUESTS.length
 
   for (let i = 0; i < count; i++) {
     const kind = GUESTS[(offset + i) % GUESTS.length]
     let gx: number, gz: number, px: number, pz: number, plateR: number, cSize: number
     if (isPartage) {
-      const span = count <= 2 ? 0.66 : count <= 4 ? 0.78 : 0.88
+      // Animaux installés proprement DERRIÈRE le bord arrière de la table (z <= -2.28, bord table = -1.75)
+      const rx = count >= 6 ? 4.35 : count >= 4 ? 3.85 : 2.95
       const t = count === 1 ? 0.5 : i / (count - 1)
-      const a = Math.PI * (0.5 + span * (t - 0.5)) // autour du fond (−z)
-      const rx = count >= 6 ? 4.8 : 4.25, rz = count >= 6 ? 3.0 : 2.85
-      gx = -Math.cos(a) * rx
-      gz = -Math.sin(a) * rz + 0.15
-      px = gx * 0.74
-      pz = gz * 0.64 + 0.15
-      plateR = count >= 6 ? 0.6 : 0.86
-      cSize = count >= 6 ? 1.2 : 1.46
+      const arc = Math.sin(t * Math.PI)
+      gx = (t * 2 - 1) * rx
+      gz = -2.28 - arc * (count >= 6 ? 0.42 : 0.28)
+      px = gx * 0.88
+      pz = -0.96 - arc * 0.18
+      plateR = count >= 6 ? 0.6 : 0.78
+      cSize = count >= 6 ? 1.18 : 1.42
     } else {
-      gx = 2.05
-      gz = -2.05
-      px = 2.15
-      pz = 0.48
-      plateR = 1.42
-      cSize = 1.72
+      gx = 1.95
+      gz = -2.35
+      px = 1.95
+      pz = 0.62
+      plateR = 1.72
+      cSize = 1.62
     }
     const crit = me.kit.make(kind, cSize)
-    const baseY = -0.35
+    const baseY = -0.2
     crit.obj.position.set(gx, baseY, gz)
-    crit.obj.lookAt(me.platterPos.x * 0.4, baseY, me.platterPos.z)
+    crit.obj.lookAt(me.platterPos.x * 0.35, baseY, me.platterPos.z)
     me.guestsGroup.add(crit.obj)
 
-    const { g: plateMesh, ring, trash } = buildPlate3D(T, plateR, palette[i % palette.length])
-    me.trash.push(...trash)
+    const { g: plateMesh, ring, trash } = buildPlate3D(T, mats, plateR, i)
+    me.roundTrash.push(...trash)
     plateMesh.position.set(px, 0.01, pz)
     me.guestsGroup.add(plateMesh)
 
@@ -580,7 +622,15 @@ function startRound(me: State) {
 
 /* ---------- Actions : découper, servir, valider ---------- */
 
-function applyCut(me: State, targetCuts: number, slashAngle = 0) {
+/** Prochaine étape naturelle quand l'enfant tranche au doigt : 1 → 2 → 4 → 6 (sans jamais dépasser `den`). */
+function nextSlashCuts(cur: number, den: number): number {
+  if (cur < 2) return Math.min(2, den)
+  if (cur * 2 <= den) return cur * 2
+  if (cur + 2 <= den) return cur + 2
+  return den
+}
+
+function applyCut(me: State, targetCuts: number, slashAngle = 0, fromSlash = false) {
   if (me.phase !== 'cut') return
   me.cuts = targetCuts
   me.knifeAnim = { t: 0, ang: slashAngle, active: true }
@@ -599,9 +649,12 @@ function applyCut(me: State, targetCuts: number, slashAngle = 0) {
     tone(784, 0.2, 'triangle', 0.1, 0.1)
     me.guests.forEach(g => { g.happyT = 0.65 })
     handNow()
+  } else if (fromSlash && targetCuts < me.q.den) {
+    // Coupe intermédiaire au doigt (ex. moitié avant quarts) : on encourage sans pénalité !
+    tone(440 + targetCuts * 45, 0.12, 'triangle', 0.08)
   } else {
-    // Pas autant de parts que d'amis : les amis secouent gentiment la tête, on peut recouper tout de suite
-    me.misses++
+    // Bouton au mauvais nombre de parts : les amis secouent gentiment la tête, on peut recouper tout de suite
+    if (!fromSlash) me.misses++
     me.guests.forEach(g => { g.shakeT = 0.55 })
     tone(330, 0.14, 'sine', 0.08)
   }
@@ -617,14 +670,19 @@ function sendSliceToPlate(me: State, sl: Slice3D, plateIdx: number) {
   if (plateIdx < 0) {
     sl.targetPos.copy(sl.homePos)
     sl.targetRotY = sl.homeRotY
+    sl.targetScale = 1
     sfx('pluck', { vol: 0.45, rate: 0.9 })
     updateHud(me)
     return
   }
   const guest = me.guests[plateIdx]
   if (q.kind === 'partage') {
-    // Centrer la part joliment dans l'assiette de cet ami
-    const back = q.food === 'chocolat' ? 0 : 0.62
+    // Part réduite à la taille de l'assiette et centrée dedans (ne déborde plus chez les voisins)
+    const sc = q.food === 'chocolat'
+      ? (me.guests.length >= 6 ? 0.66 : 0.78)
+      : (me.guests.length >= 6 ? 0.46 : 0.56)
+    sl.targetScale = sc
+    const back = q.food === 'chocolat' ? 0 : 1.62 * 0.52 * sc
     const ang = sl.homeRotY
     sl.targetPos.set(
       guest.platePos.x - Math.cos(ang) * back,
@@ -633,21 +691,32 @@ function sendSliceToPlate(me: State, sl: Slice3D, plateIdx: number) {
     )
     sl.targetRotY = ang
   } else {
-    // Mode fraction : les parts se rangent ensemble dans la grande assiette dorée !
+    // Mode fraction : les parts se rangent ensemble dans la grande assiette dorée (même rayon → fraction lisible !)
     const inPlate = me.slices.filter(s => s.plate === plateIdx)
     const slot = inPlate.indexOf(sl)
     if (q.food === 'chocolat') {
-      const cols = Math.min(4, Math.max(2, Math.ceil(Math.sqrt(q.cuts))))
+      const sc = 0.82
+      sl.targetScale = sc
+      const cols = q.cuts <= 3 ? q.cuts : q.cuts === 4 ? 2 : q.cuts === 6 ? 3 : 4
+      const rows = q.cuts <= 3 ? 1 : 2
+      const cellW = (2.8 / cols) * sc
+      const cellD = ((rows === 1 ? 1.55 : 1.95) / rows) * sc
       const r = Math.floor(slot / cols), c = slot % cols
-      sl.targetPos.set(guest.platePos.x + (c - (cols - 1) / 2) * 0.62, guest.platePos.y + 0.03, guest.platePos.z + (r - 0.5) * 0.68)
+      sl.targetPos.set(
+        guest.platePos.x + (c - (cols - 1) / 2) * cellW,
+        guest.platePos.y + 0.03,
+        guest.platePos.z + (r - (rows - 1) / 2) * cellD
+      )
       sl.targetRotY = 0
     } else {
+      const sc = 0.9
+      sl.targetScale = sc
       const step = (Math.PI * 2) / q.cuts
       const ang = -Math.PI / 2 + step * (slot + 0.5)
       sl.targetPos.set(
-        guest.platePos.x + Math.cos(ang) * 0.08,
+        guest.platePos.x + Math.cos(ang) * 0.06,
         guest.platePos.y + 0.03,
-        guest.platePos.z - Math.sin(ang) * 0.08
+        guest.platePos.z - Math.sin(ang) * 0.06
       )
       sl.targetRotY = ang
     }
@@ -754,8 +823,8 @@ function pickSliceAt(me: State, clientX: number, clientY: number): Slice3D | nul
   for (const s of me.slices) {
     const center = s.obj.position.clone()
     if (me.q.food !== 'chocolat') {
-      center.x += Math.cos(s.obj.rotation.y) * 0.78
-      center.z -= Math.sin(s.obj.rotation.y) * 0.78
+      center.x += Math.cos(s.obj.rotation.y) * 0.78 * s.curScale
+      center.z -= Math.sin(s.obj.rotation.y) * 0.78 * s.curScale
     }
     const d = Math.hypot(center.x - p.x, center.z - p.z)
     if (d < bestD) { bestD = d; best = s }
@@ -767,6 +836,7 @@ function pickSliceAt(me: State, clientX: number, clientY: number): Slice3D | nul
 
 function step(me: State, dt: number) {
   me.time += dt
+  if (me.phase === 'celebrate') me.celebrateT += dt
 
   // Animaux : clignement des yeux, respiration, sauts de joie ou petit non de la tête
   for (const g of me.guests) {
@@ -804,10 +874,15 @@ function step(me: State, dt: number) {
     if (me.knifeAnim.t >= 1) { me.knifeAnim.active = false; me.knife.visible = false }
   }
 
-  // Parts 3D : vol en parabole, écartement après découpe, suivi du doigt
+  // Parts 3D : vol en parabole, écartement après découpe, échelle adaptée à l'assiette
   const dragged = me.drag?.kind === 'slice' ? me.drag.slice : null
+  const eat = me.phase === 'celebrate' ? Math.max(0.28, 1 - Math.max(0, me.celebrateT - 0.25) * 0.62) : 1
   for (const s of me.slices) {
-    if (s === dragged) continue
+    if (s === dragged) {
+      s.curScale += (0.85 - s.curScale) * Math.min(1, dt * 14)
+      s.obj.scale.setScalar(s.curScale)
+      continue
+    }
     if (s.flyT < 1) {
       s.flyT = Math.min(1, s.flyT + dt / 0.36)
       const e = s.flyT * s.flyT * (3 - 2 * s.flyT)
@@ -824,14 +899,9 @@ function step(me: State, dt: number) {
     s.obj.position.set(s.curPos.x, s.curPos.y + popLift, s.curPos.z)
     const dy = Math.atan2(Math.sin(s.targetRotY - s.obj.rotation.y), Math.cos(s.targetRotY - s.obj.rotation.y))
     s.obj.rotation.y += dy * Math.min(1, dt * 14)
-    // Petite oscillation pendant la fête (les animaux croquent !)
-    if (me.phase === 'celebrate' && s.plate >= 0) {
-      me.celebrateT += dt * 0.1
-      const sc = Math.max(0.25, 1 - Math.max(0, me.celebrateT - 0.2) * 0.9)
-      s.obj.scale.setScalar(sc)
-    } else {
-      s.obj.scale.setScalar(1)
-    }
+    s.curScale += (s.targetScale - s.curScale) * Math.min(1, dt * 14)
+    // Pendant la fête, les parts servies se font croquer doucement
+    s.obj.scale.setScalar(me.phase === 'celebrate' && s.plate >= 0 ? s.curScale * eat : s.curScale)
   }
 
   me.fx.update(dt)
@@ -896,7 +966,7 @@ export const gouter: GameDef = {
     ;(async () => {
       const [stage, RB] = await Promise.all([
         createStage(sceneEl, {
-          sky: '#9ED6F5', fov: 34, cam: [0, 7.2, 8.9], target: [0, 0.12, -0.25],
+          sky: '#9ED6F5', fov: 34, cam: [0, 7.6, 9.6], target: [0, 0.05, 0.05],
           hemi: ['#FFF7E8', '#5E8E46', 1.0],
           sun: { pos: [6, 13, 8], color: '#FFF0D0', intensity: 2.35, area: 9, far: 36 },
           fill: 0.45, exposure: 1.04, iblIntensity: 0.55
@@ -935,37 +1005,41 @@ export const gouter: GameDef = {
       stage.scene.add(flowers)
       stage.keep({ dispose: () => flowers.dispose() })
 
-      // Table de pique-nique en bois + nappe vichy rouge & crème
+      // Table de pique-nique en bois + nappe vichy rouge & crème (bord arrière à z = -1.75 → animaux derrière, zéro clipping)
       const woodMat = new T.MeshStandardMaterial({ map: stage.keep(woodTex(T, '#A66F3F', 2)), roughness: 0.72 })
-      const tableBase = new T.Mesh(new RB.RoundedBoxGeometry(10.6, 0.34, 6.2, 2, 0.08), woodMat)
-      tableBase.position.set(0, -0.22, -0.15)
+      const tableBase = new T.Mesh(new RB.RoundedBoxGeometry(10.6, 0.34, 4.6, 2, 0.08), woodMat)
+      tableBase.position.set(0, -0.22, 0.55)
       tableBase.receiveShadow = true
       tableBase.castShadow = true
       stage.scene.add(tableBase)
 
       const clothTex = stage.keep(ginghamTex(T))
       const clothMat = new T.MeshStandardMaterial({ map: clothTex, roughness: 0.82 })
-      const clothTop = new T.Mesh(new RB.RoundedBoxGeometry(9.9, 0.1, 5.6, 2, 0.04), clothMat)
-      clothTop.position.set(0, -0.02, -0.15)
+      const clothTop = new T.Mesh(new RB.RoundedBoxGeometry(10.0, 0.1, 4.18, 2, 0.04), clothMat)
+      clothTop.position.set(0, -0.02, 0.55)
       clothTop.receiveShadow = true
       stage.scene.add(clothTop)
-      // Pan avant de la nappe qui retombe doucement
-      const skirt = new T.Mesh(new T.BoxGeometry(9.88, 0.56, 0.08), clothMat)
-      skirt.position.set(0, -0.32, 2.62)
+      // Pans avant et arrière de la nappe qui retombent doucement
+      const skirtGeo = new T.BoxGeometry(9.96, 0.56, 0.08)
+      const skirt = new T.Mesh(skirtGeo, clothMat)
+      skirt.position.set(0, -0.32, 2.64)
       skirt.receiveShadow = true
-      stage.scene.add(skirt)
+      const skirtBack = new T.Mesh(skirtGeo, clothMat)
+      skirtBack.position.set(0, -0.32, -1.54)
+      skirtBack.receiveShadow = true
+      stage.scene.add(skirt, skirtBack)
 
       // Plat à gâteau central en céramique blanche et or
       const platter = new T.Group()
       const plDish = new T.Mesh(
-        new T.CylinderGeometry(1.96, 1.82, 0.14, 48),
+        new T.CylinderGeometry(1.84, 1.72, 0.14, 48),
         new T.MeshStandardMaterial({ color: 0xFFFDF8, roughness: 0.24 })
       )
       plDish.position.y = 0.07
       plDish.castShadow = true
       plDish.receiveShadow = true
       const plRim = new T.Mesh(
-        new T.TorusGeometry(1.94, 0.045, 8, 48),
+        new T.TorusGeometry(1.82, 0.042, 8, 48),
         new T.MeshStandardMaterial({ color: 0xE5B54A, metalness: 0.55, roughness: 0.28 })
       )
       plRim.rotation.x = Math.PI / 2
@@ -977,16 +1051,17 @@ export const gouter: GameDef = {
       const guestsGroup = new T.Group()
       const knife = buildKnife3D(T)
       stage.scene.add(foodGroup, guestsGroup, knife)
+      const mats = makeFoodMats(T, stage)
 
       const mem = recall('gouter')
       const items = mem.series(poolFor(c.tier), ROUNDS)
       const me: State = {
-        ctx: c, root: c.root, stage, T, RB,
+        ctx: c, root: c.root, stage, T, RB, mats,
         fx: particles(stage, 360), kit: critterKit(T), mem, items,
         round: 0, misses: 0, q: items[0].fact, phase: 'cut', cuts: 1,
-        platterPos: new T.Vector3(0, 0, 0.72), platter, foodGroup, guestsGroup,
+        platterPos: new T.Vector3(0, 0, 1.12), platter, foodGroup, guestsGroup,
         knife, knifeAnim: { t: 0, ang: 0, active: false },
-        slices: [], guests: [], trash: [], ray: new T.Raycaster(),
+        slices: [], guests: [], roundTrash: [], foodTrash: [], ray: new T.Raycaster(),
         drag: null, trailEl, time: 0, running: true, celebrateT: 0
       }
       me_ = me
@@ -1043,8 +1118,8 @@ export const gouter: GameDef = {
           const p = floorHit(me, e.clientX, e.clientY, 0.78)
           if (p) {
             if (me.q.food !== 'chocolat') {
-              p.x -= Math.cos(d.slice.obj.rotation.y) * 0.72
-              p.z += Math.sin(d.slice.obj.rotation.y) * 0.72
+              p.x -= Math.cos(d.slice.obj.rotation.y) * 0.72 * d.slice.curScale
+              p.z += Math.sin(d.slice.obj.rotation.y) * 0.72 * d.slice.curScale
             }
             d.slice.curPos.copy(p)
             d.slice.obj.position.copy(p)
@@ -1061,10 +1136,9 @@ export const gouter: GameDef = {
           if (d.pts.length < 2) return
           const first = d.pts[0], last = d.pts[d.pts.length - 1]
           if (Math.hypot(last.x - first.x, last.y - first.y) < 55) return
-          // Passe au palier de découpe suivant parmi les choix de la manche
-          const choices = cutChoices(me.q.den)
-          const next = choices.find(n => n > me.cuts) ?? choices[0]
-          applyCut(me, next, Math.atan2(last.y - first.y, last.x - first.x))
+          // Tranche au doigt : progression fluide (1 → 2 → 4 → 6) vers le nombre d'amis, sans pénalité intermédiaire
+          const next = nextSlashCuts(me.cuts, me.q.den)
+          applyCut(me, next, Math.atan2(last.y - first.y, last.x - first.x), true)
           return
         }
         // Part : tap rapide OU dépôt glissé
@@ -1123,6 +1197,7 @@ export const gouter: GameDef = {
             if (me.phase === 'cut') applyCut(me, me.q.den, 0)
             if (me.q.kind === 'partage') {
               me.guests.forEach((_, idx) => {
+                if (me.slices.some(s => s.plate === idx)) return
                 const free = me.slices.find(s => s.plate < 0)
                 if (free) sendSliceToPlate(me, free, idx)
               })
