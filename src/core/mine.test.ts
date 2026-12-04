@@ -1,8 +1,10 @@
+/* @version 2026-12-04 14:38 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // `mine.ts` joue un son quand la poubelle s'arme : pas de son ici
 vi.mock('./sfx', () => ({ sfx: () => undefined }))
-const { mine, calm, twoTaps, WHO } = await import('./mine')
+const { mine, calm, twoTaps, WHO, apresPrise } = await import('./mine')
+type AlbumEnLigne = import('./creationsenligne').AlbumEnLigne
 
 /** Un stockage en mémoire, comme `localStorage`. */
 function memory() {
@@ -143,5 +145,54 @@ describe('calm : le second toucher d’un double toucher', () => {
     expect(q.quiet()).toBe(true)
     now += 200
     expect(q.quiet()).toBe(false)
+  })
+})
+
+describe('la prise double : après la prise', () => {
+  /** Un faux album en ligne qui note ses appels (et qui peut tout refuser). */
+  function faux(o: { rejette?: boolean } = {}) {
+    const appels: unknown[][] = []
+    const note = (nom: string) => async (...args: unknown[]) => {
+      appels.push([nom, ...args])
+      if (o.rejette) throw new Error('stockage refusé')
+    }
+    const a = {
+      prendre: note('prendre'), effacer: note('effacer'), viderBoite: note('viderBoite'), migrer: note('migrer'),
+      liste: async () => [], image: async () => null, horsLigne: () => false
+    } as unknown as AlbumEnLigne
+    return { a, appels }
+  }
+  const petite = new Blob(['p']), grande = new Blob(['g'])
+
+  it('une création : la fiche part (qui, laquelle, son moment, les deux photos)', async () => {
+    const { a, appels } = faux()
+    await apresPrise(a, { qui: 'joyce', id: 'monuments-moai', prise: 42, vide: false, petite, grande })
+    expect(appels).toEqual([['prendre', { qui: 'joyce', id: 'monuments-moai', prise: 42, petite, grande }]])
+  })
+
+  it('une création vide : sa photo est effacée, ici et en ligne', async () => {
+    const { a, appels } = faux()
+    await apresPrise(a, { qui: 'jade', id: 'aquarium', prise: 43, vide: true, petite, grande: null })
+    expect(appels).toEqual([['effacer', 'jade', 'aquarium', 43]])
+  })
+
+  it('une création que la liste ne connaît pas (un monument ajouté plus tard) : rien', async () => {
+    const { a, appels } = faux()
+    await apresPrise(a, { qui: 'jade', id: null, prise: 44, vide: false, petite, grande })
+    expect(appels).toEqual([])
+  })
+
+  it('un album qui refuse tout : rien ne casse', async () => {
+    const { a } = faux({ rejette: true })
+    await expect(apresPrise(a, { qui: 'jade', id: 'cartable', prise: 45, vide: false, petite, grande })).resolves.toBeUndefined()
+  })
+
+  it("appelée après la fin du jeu (la scène démontée pendant l'encodage) : la fiche arrive quand même", async () => {
+    const { a, appels } = faux()
+    const box = mine('poterie', { storage: () => memory().s })
+    box.flush()
+    // Rien de la partie n'est requis : seulement ce que la prise a copié
+    await apresPrise(a, { qui: 'jade', id: 'poterie', prise: 46, vide: false, petite, grande })
+    expect(appels.map(x => x[0])).toEqual(['prendre'])
   })
 })

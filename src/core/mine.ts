@@ -1,6 +1,9 @@
+/* @version 2026-12-04 14:38 */
 import type { GameContext } from './types'
 import type { Stage } from './three3d'
 import { sfx } from './sfx'
+import { album, type AlbumEnLigne } from './creationsenligne'
+import { idCreation } from './creationsfil'
 
 /* « Une création par fille » (27/10) — ce que la Ferme à construire, Mon
    cartable et les Monuments recopiaient chacun :
@@ -10,7 +13,12 @@ import { sfx } from './sfx'
      sont `ferme:<jeu>:<qui>`, `ferme:<jeu>:photo:<qui>[:<sous-clé>]` et
      `ferme:<jeu>:qui` — celles d'avant ce module, AU CARACTÈRE PRÈS : les
      créations déjà faites sur la tablette ne doivent jamais se perdre ;
-   - la photo de la scène telle qu'on la quitte (`snapScene`) ;
+   - la photo de la scène telle qu'on la quitte (`snapScene`) ; depuis le
+     4/12, la PRISE DOUBLE (`box.snap`) : d'un seul rendu, la petite des
+     cartes (comme toujours) et une grande en pleine résolution, gardée sur
+     l'appareil puis envoyée en ligne pour le Courrier (core/creationsenligne.ts,
+     la règle 3 élargie aux photos des créations) ; une création vide n'a pas
+     de grande, et la poubelle l'efface (`box.effacer`), ici et en ligne ;
    - les deux cartes de l'ouverture (`whoCards`, `paintCards`), le bouton
      « Changer » (`meButton`, `paintMe`) ;
    - la poubelle à deux touchers (`twoTaps` : le premier l'arme, comme dans
@@ -52,6 +60,12 @@ export interface Box {
   photo(w: Who, sub?: string): string | null
   setPhoto(w: Who, url: string, sub?: string): void
   dropPhoto(w: Who, sub?: string): void
+  /** La photo de sa création en partant : la petite des cartes (posée même si `vide`, comme
+      toujours) et la grande, en pleine résolution, qui part en ligne ; `vide` : pas de grande,
+      l'ancienne est effacée. `petite` : sa largeur (400 ; 360 pour les Monuments, en 4:3). */
+  snap(stage: Stage, w: Who, o: { vide: boolean; sub?: string; crop43?: boolean; petite?: number }): void
+  /** La poubelle : la grande photo effacée, ici et en ligne. */
+  effacer(w: Who, sub?: string): void
   /** La dernière choisie (sa carte est bordée). */
   last(): Who | null
   setLast(w: Who): void
@@ -97,6 +111,24 @@ export function mine(game: string, o: { delay?: number; storage?: () => StorageL
     photo: (w, sub) => get(photoKey(w, sub)),
     setPhoto: (w, url, sub) => set(photoKey(w, sub), url),
     dropPhoto: (w, sub) => del(photoKey(w, sub)),
+    snap(stage, w, o) {
+      const prise = Date.now()
+      const p = prisePhotos(stage, o.petite ?? (o.crop43 ? 360 : 400), o.crop43 ?? false)
+      if (!p) return
+      set(photoKey(w, o.sub), p.url)
+      void (async () => {
+        try {
+          const [petite, grande] = await Promise.all([enBlob(p.petite), o.vide ? null : enBlob(p.grande)])
+          dernierePrise.petite = petite?.size ?? 0
+          dernierePrise.grande = grande?.size ?? 0
+          if (petite) await apresPrise(album(), { qui: w, id: idCreation(game, o.sub), prise, vide: o.vide, petite, grande })
+        } catch { /* une prise ratée ne casse jamais la sortie du jeu */ }
+      })()
+    },
+    effacer(w, sub) {
+      const id = idCreation(game, sub)
+      try { if (id) album().effacer(w, id, Date.now()).catch(() => {}) } catch { /* rien */ }
+    },
     last() { const v = get(lastKey); return v === 'jade' || v === 'joyce' ? v : null },
     setLast: w => set(lastKey, w)
   }
@@ -123,6 +155,62 @@ export function snapScene(stage: Stage, w: number, crop43 = false): string | nul
     }
     return c2.toDataURL('image/webp', 0.8)
   } catch { return null }
+}
+
+/** La dernière prise double (durée de sa partie synchrone, octets des deux photos) : pour la
+    mesure ; sur `window.__prise` quand l'adresse contient `mesure`. */
+export const dernierePrise = { ms: 0, petite: 0, grande: 0 }
+
+/** Une copie 2D du canvas WebGL : `w` px de large (null : sans réduction), le milieu en 4:3 si `crop43`. */
+function copie(cv: HTMLCanvasElement, w: number | null, crop43: boolean): HTMLCanvasElement {
+  const c2 = document.createElement('canvas')
+  const sw = crop43 ? Math.min(cv.width, cv.height * 4 / 3) : cv.width
+  const sh = crop43 ? sw * 3 / 4 : cv.height
+  c2.width = Math.max(1, w ?? Math.round(sw))
+  c2.height = Math.max(1, Math.round(c2.width * sh / Math.max(1, sw)))
+  c2.getContext('2d')!.drawImage(cv, (cv.width - sw) / 2, (cv.height - sh) / 2, sw, sh, 0, 0, c2.width, c2.height)
+  return c2
+}
+
+/** D'un seul rendu, au `pixelRatio` le plus haut de l'appareil (1,5 au plus, comme `createStage`,
+    même si la qualité adaptative l'a baissé : il est remis après) : la petite (sa dataURL, pour la
+    carte) et la grande. Null : pas de photo (la carte garde l'ancienne). */
+function prisePhotos(stage: Stage, w: number, crop43: boolean): { url: string; petite: HTMLCanvasElement; grande: HTMLCanvasElement } | null {
+  const t0 = performance.now()
+  try {
+    const r = stage.renderer
+    const pr = r.getPixelRatio(), haut = Math.min(1.5, globalThis.devicePixelRatio || 1)
+    const monte = pr < haut - 0.01
+    let petite: HTMLCanvasElement, grande: HTMLCanvasElement
+    try {
+      if (monte) r.setPixelRatio(haut)
+      r.render(stage.scene, stage.camera)
+      // Lu dans la foulée du rendu : après, le tampon d'un canvas WebGL est vidé
+      petite = copie(r.domElement, w, crop43)
+      grande = copie(r.domElement, null, crop43)
+    } finally {
+      // Remis, et l'image d'avant redessinée (la scène reste à l'écran pendant une sortie)
+      if (monte) { r.setPixelRatio(pr); r.render(stage.scene, stage.camera) }
+    }
+    const url = petite.toDataURL('image/webp', 0.8)
+    dernierePrise.ms = Math.round(performance.now() - t0)
+    if (globalThis.location?.search.includes('mesure')) (globalThis as unknown as { __prise?: typeof dernierePrise }).__prise = dernierePrise
+    return { url, petite, grande }
+  } catch { return null }
+}
+
+const enBlob = (c: HTMLCanvasElement) => new Promise<Blob | null>(res => {
+  try { c.toBlob(b => res(b), 'image/webp', 0.85) } catch { res(null) }
+})
+
+/** Après la prise (hors du temps du rendu) : une création connue part en ligne, une vide y est
+    effacée ; une création que la liste ne connaît pas, rien. Ne lève jamais. */
+export async function apresPrise(a: AlbumEnLigne, f: { qui: Who; id: string | null; prise: number; vide: boolean; petite: Blob; grande: Blob | null }): Promise<void> {
+  try {
+    if (!f.id) return
+    if (f.vide) await a.effacer(f.qui, f.id, f.prise)
+    else await a.prendre({ qui: f.qui, id: f.id, prise: f.prise, petite: f.petite, grande: f.grande })
+  } catch { /* stockage refusé, base fermée : la petite des cartes est déjà gardée */ }
 }
 
 /* ---------- Les cartes, « Changer » ---------- */
