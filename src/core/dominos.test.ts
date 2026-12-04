@@ -1,6 +1,6 @@
-/* @version 2026-12-04 21:42 */
+/* @version 2026-12-04 21:53 */
 import { describe, expect, it } from 'vitest'
-import { BORD, ECART, MAX_DOMINOS, PAS, Traceur, bout, libre, vide, type Cascade } from './dominos'
+import { BORD, ECART, MAX_ANIMAUX, MAX_DOMINOS, MOTIFS, PAS, RELEVER_S, RELEVER_UN_S, Historique, Traceur, bout, clochette, delaisRelever, ecrire, estVide, gommer, libre, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, vide, type Cascade } from './dominos'
 
 /* La Cascade de Dominos, debout : ce que le doigt pose sur la table. */
 const ecartAngle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
@@ -162,5 +162,205 @@ describe('le tracé', () => {
     t.fin(false, 0)
     expect(c.d.length).toBe(8)
     expect(c.d.map(d => d.c)).toEqual([0, 1, 2, 3, 4, 5, 6, 0])
+  })
+})
+
+/** Une ligne rééchantillonnée tous les `pas` mètres le long de son chemin. */
+function reechantillonne(l: { x: number; z: number }[], pas: number) {
+  const out = [l[0]]
+  let ax = l[0].x, az = l[0].z
+  for (const q of l.slice(1)) {
+    for (;;) {
+      const e = Math.hypot(q.x - ax, q.z - az)
+      if (e < pas) break
+      ax += (q.x - ax) / e * pas; az += (q.z - az) / e * pas
+      out.push({ x: ax, z: az })
+    }
+  }
+  return out
+}
+/** Le rayon du cercle qui passe par trois points (l'infini s'ils sont alignés). */
+function rayon(a: { x: number; z: number }, b: { x: number; z: number }, c: { x: number; z: number }) {
+  const aire = Math.abs((b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z)) / 2
+  return aire < 1e-9 ? Infinity : dist(a, b) * dist(b, c) * dist(a, c) / (4 * aire)
+}
+const sansVoisinTropPres = (c: Cascade) => {
+  for (let i = 0; i < c.d.length; i++) for (let j = i + 1; j < c.d.length; j++) if (dist(c.d[i], c.d[j]) < ECART) return false
+  return true
+}
+/** n dominos en ligne le long de x, à partir de x0. */
+function enLigne(n: number, x0 = 0): Cascade {
+  const c = vide(), t = new Traceur(c, x0, 0, 0)
+  if (n === 1) { t.fin(true, 0); return c }
+  glisse(t, x0, 0, x0 + PAS * (n - 1) + 0.05, 0)
+  t.fin(false, 0)
+  return c
+}
+
+describe('les motifs', () => {
+  it('chaque motif tient sur la table et respecte l\'écart', () => {
+    for (const m of MOTIFS) {
+      const c = vide()
+      poserMotif(c, m, 0, 0, 0, 'arc')
+      expect(c.d.length, m).toBeGreaterThanOrEqual(20)
+      for (const d of c.d) expect(Math.hypot(d.x, d.z), m).toBeLessThanOrEqual(BORD)
+      expect(sansVoisinTropPres(c), m).toBe(true)
+    }
+  })
+
+  it('chaque motif garde ses virages au rayon 0,6 m ou plus, même réduit à 0,75', () => {
+    for (const m of MOTIFS) for (const l of tracerMotif(m)) {
+      const r = reechantillonne(l, PAS)
+      for (let i = 1; i < r.length - 1; i++) expect(rayon(r[i - 1], r[i], r[i + 1]), m).toBeGreaterThanOrEqual(0.6 / 0.75)
+    }
+  })
+
+  it('un motif posé au bord tient sur la table', () => {
+    for (const m of MOTIFS) {
+      const c = vide()
+      poserMotif(c, m, 4.5, 0, 0, 0)
+      expect(c.d.length, m).toBeGreaterThanOrEqual(15)
+      for (const d of c.d) expect(Math.hypot(d.x, d.z), m).toBeLessThanOrEqual(BORD)
+    }
+  })
+
+  it('un motif saute les dominos déjà là', () => {
+    const c = vide(), t = new Traceur(c, -4, 0.1, 0)
+    glisse(t, -4, 0.1, 4, 0.1)
+    t.fin(false, 0)
+    const n = c.d.length
+    expect(poserMotif(c, 'vague', 0, 0, 0, 0)).toBeGreaterThan(0)
+    expect(c.d.length).toBeGreaterThan(n)
+    expect(sansVoisinTropPres(c)).toBe(true)
+  })
+})
+
+describe('la gomme, les bêtes, les clochettes', () => {
+  it('la gomme retire ce qui est sous le doigt, dominos et bêtes', () => {
+    const c = enLigne(10, -2)
+    expect(poserBete(c, 'cow', 1, 1.2, 0)).toBe(true)
+    c.a[0].z = 0
+    const garde = c.d.filter(d => dist(d, { x: 1, z: 0 }) >= 0.45)
+    const retires = c.d.length - garde.length + 1
+    expect(gommer(c, 1, 0)).toBe(retires)
+    expect(c.a.length).toBe(0)
+    expect(c.d).toEqual(garde)
+  })
+
+  it('six bêtes au plus', () => {
+    const c = vide()
+    for (let k = 0; k < MAX_ANIMAUX; k++) expect(poserBete(c, 'pig', -4 + k * 1.5, 2, 0)).toBe(true)
+    expect(poserBete(c, 'pig', 0, -2, 0)).toBe(false)
+  })
+
+  it('une bête ne se pose ni sur un domino ni hors de la table', () => {
+    const c = enLigne(3)
+    expect(poserBete(c, 'hen', 0.45, 0.1, 0)).toBe(false)
+    expect(poserBete(c, 'hen', 6, 0, 0)).toBe(false)
+  })
+
+  it('une clochette se pose et s\'enlève d\'un toucher', () => {
+    const c = enLigne(5)
+    expect(clochette(c, 0.9, 0.1)).toBe(true)
+    expect(c.d[2].g).toBe(true)
+    expect(clochette(c, 0.9, 0.1)).toBe(true)
+    expect(c.d[2].g).toBe(false)
+    const avant = JSON.stringify(c)
+    expect(clochette(c, 3, 3)).toBe(false)
+    expect(JSON.stringify(c)).toBe(avant)
+  })
+})
+
+describe('annuler, le premier, la sauvegarde', () => {
+  it('annuler remet l\'état d\'avant le geste', () => {
+    const c = enLigne(3), h = new Historique()
+    const avant = JSON.parse(JSON.stringify(c))
+    h.avant(c)
+    const t = new Traceur(c, -3, 2, 0)
+    glisse(t, -3, 2, 0, 2)
+    t.fin(false, 0)
+    expect(c.d.length).toBeGreaterThan(3)
+    expect(h.annuler(c)).toBe(true)
+    expect(c).toEqual(avant)
+    expect(h.annuler(c)).toBe(false)
+  })
+
+  it('l\'historique garde 30 gestes', () => {
+    const c = vide(), h = new Historique()
+    for (let k = 0; k < 31; k++) { h.avant(c); new Traceur(c, -4 + (k % 10) * 0.9, -2.5 + Math.floor(k / 10) * 1.2, 0).fin(true, 0) }
+    expect(c.d.length).toBe(31)
+    for (let k = 0; k < 30; k++) expect(h.annuler(c)).toBe(true)
+    expect(h.annuler(c)).toBe(false)
+    expect(c.d.length).toBe(1)
+  })
+
+  it('le premier domino : le plus ancien qui reste', () => {
+    expect(premier(vide())).toBe(-1)
+    const c = enLigne(5)
+    const second = { ...c.d[1] }
+    gommer(c, c.d[0].x - 0.2, 0, 0.3)
+    expect(premier(c)).toBe(0)
+    expect(c.d[0]).toEqual(second)
+  })
+
+  it('la sauvegarde relue à l\'identique (au centimètre et au millième)', () => {
+    const c = vide()
+    poserMotif(c, 'spirale', 0.3, -0.2, 0.7, 'arc')
+    c.d[4].g = true
+    poserBete(c, 'goat', 4.6, 0.3, 1.234567)
+    const r = lire(JSON.parse(JSON.stringify(ecrire(c))))
+    expect(r.d.length).toBe(c.d.length)
+    r.d.forEach((d, i) => {
+      expect(Math.abs(d.x - c.d[i].x)).toBeLessThanOrEqual(0.005)
+      expect(Math.abs(d.z - c.d[i].z)).toBeLessThanOrEqual(0.005)
+      expect(Math.abs(d.a - c.d[i].a)).toBeLessThanOrEqual(0.0005)
+      expect(d.c).toBe(c.d[i].c)
+      expect(d.g).toBe(c.d[i].g)
+    })
+    expect(r.a).toEqual([{ k: 'goat', x: 4.6, z: 0.3, r: 1.235 }])
+  })
+
+  it('une sauvegarde abîmée se relit vide, jamais d\'exception', () => {
+    for (const o of [null, undefined, 'x', 3, { v: 2, d: [[0, 0, 0, 0, 0]] }, { v: 1, d: 'x', a: 7 }]) expect(lire(o)).toEqual(vide())
+    expect(lire({ v: 1, d: [[NaN, 0, 0, 0, 0], [1, 1, 0, 2, 1]] }).d).toEqual([{ x: 1, z: 1, a: 0, c: 2, g: true }])
+    expect(lire({ v: 1, d: [[0, 0, 0, 99, 0], [0, 0, 0, 1.5, 0], [9, 9, 0, 0, 0]] }).d).toEqual([])
+    expect(lire({ v: 1, a: [['licorne', 0, 0, 0], ['cat', 1, 1, 0]] }).a).toEqual([{ k: 'cat', x: 1, z: 1, r: 0 }])
+  })
+
+  it('une sauvegarde trop longue est tronquée au plafond', () => {
+    const o = { v: 1, d: Array.from({ length: 5000 }, (_, i) => [(i % 50) * 0.1, Math.floor(i / 50) * 0.05, 0, 0, 0]), a: Array.from({ length: 20 }, () => ['dog', 0, 0, 0]) }
+    const r = lire(o)
+    expect(r.d.length).toBe(MAX_DOMINOS)
+    expect(r.a.length).toBe(MAX_ANIMAUX)
+  })
+
+  it('estVide : ni domino ni bête', () => {
+    expect(estVide(vide())).toBe(true)
+    expect(estVide(enLigne(1))).toBe(false)
+    const c = vide()
+    poserBete(c, 'cat', 0, 0, 0)
+    expect(estVide(c)).toBe(false)
+  })
+})
+
+describe('relever, les clochettes qui chantent', () => {
+  it('relever : l\'ordre inverse de la chute, en 2,5 s', () => {
+    const d = delaisRelever([0, 0.1, 0.2, null])
+    expect(d[2]).toBe(0)
+    expect(d[0]).toBeCloseTo(RELEVER_S - RELEVER_UN_S, 6)
+    expect(d[1]).toBeGreaterThan(0)
+    expect(d[1]).toBeLessThan(d[0])
+    expect(d[3]).toBe(0)
+    expect(delaisRelever([0])).toEqual([0])
+    expect(delaisRelever([null, null])).toEqual([0, 0])
+  })
+
+  it('les clochettes chantent une gamme pentatonique qui monte puis redescend', () => {
+    const n = Array.from({ length: 16 }, (_, k) => noteClochette(k))
+    for (const x of n) expect([0, 2, 4, 7, 9]).toContain(x % 12)
+    const sommet = n.indexOf(Math.max(...n))
+    expect(sommet).toBeGreaterThan(3)
+    for (let k = 1; k <= sommet; k++) expect(n[k]).toBeGreaterThan(n[k - 1])
+    for (let k = sommet + 1; k < n.length; k++) expect(n[k]).toBeLessThan(n[k - 1])
   })
 })
