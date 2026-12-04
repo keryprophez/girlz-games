@@ -99,7 +99,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `arcade.ts` | session d'un jeu d'adresse : score, vies, combo, rampe, HUD, outro |
 | `impact.ts` · `juice.ts` · `fx.ts` | le feel des chocs, l'iris, les confettis |
 | `audio.ts` · `sfx.ts` · `music.ts` | sons synthétiques, échantillons Kenney + vraies voix des animaux (`cry`), musique générative (`playNote` pour une partition écrite) |
-| `voice.ts` · `voicefx.ts` · `mic.ts` | la voix (contenu seulement), la voix rigolote, le micro ouvert à la demande et coupé pour de bon |
+| `voice.ts` · `voicefx.ts` · `mic.ts` | la voix (contenu seulement ; muette sous les bots), la voix rigolote, le micro ouvert à la demande et coupé pour de bon |
 | `hand.ts` | la main qui montre le geste de chaque jeu |
 | `badges.ts` · `icons.ts` · `posters.ts` | vignettes dessinées, icônes SVG, liste des affiches (écrite par `posters.mjs`) |
 | `imagier.ts` | **l'imagier** (29/10) : chaque photo, son mot, son thème, son niveau d'orthographe (Chasse aux lettres) et de dessin (Devine mon dessin) ; le Memory en tire ses thèmes — testé (chaque photo existe et est créditée) |
@@ -234,6 +234,10 @@ titre est un carton de 1,5 s. Un voile d'arène reste à `z-index` 7 au plus
 (la barre est à 8). L'écran de fin : Rejouer, **Niveau** et Menu ; une
 cérémonie par note (3 étoiles = fête, 1 = « Encore ! » sans confetti, Créer
 sans étoiles) ; la petite fille d'Habille-toi saute de joie ou fait coucou.
+Une exception dans un jeu (timer, geste, promesse) ouvre l'écran **« Oups »**
+(Réessayer, Menu) : le jeu est démonté, la musique et la voix se taisent, la
+cause part dans la console préfixée du nom du jeu (`[potager] erreur : …`),
+jamais à l'écran. Le « ResizeObserver loop… » de Chromium n'en est pas une.
 
 **Chaque bouton de mode ou d'outil porte son petit nom dessous** (30/09) :
 `<span class="tool-item">bouton<i class="tool-cap">Nom</i></span>` — la
@@ -329,7 +333,9 @@ quand on en paie un nouveau.
    par jeu jusqu'à son écran de fin (`BOTS=poste,potager` pour quelques-uns,
    `PORT=…` à côté d'un autre serveur). Un nouveau jeu arrive avec son bot, son
    accroche `window.__xx` (posée seulement si `window.__BOT`) et sa ligne dans
-   `OWN`.
+   `OWN`. Le smoke, les bots et les affiches tournent **muets** : Chromium
+   lancé avec `--mute-audio`, et pas de voix lue (`voice.ts` se tait sous
+   `__BOT`, le smoke neutralise la synthèse).
 5. Supprimer les scripts `.verify-*.mjs` avant de committer (ils sont dans
    `.gitignore` et ignorés par ESLint, par sécurité).
 6. Sur la vraie tablette, `?fps` dans l'adresse allume la sonde (reste

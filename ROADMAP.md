@@ -239,6 +239,36 @@ dessin prend vie (puis régler les consignes sur de vrais dessins).
 - Demander au navigateur un **stockage persistant** pour les créations
   (`navigator.storage.persist()`) — proposé le 27/10, pas retenu.
 
+### Le lot d'un autre agent (Gemini), retiré de l'app — à décider par le père
+
+Son code entier est dans `UPDATE NEON 03.12.md` (racine). Quatre morceaux
+sûrs en sont déjà repris (dessins du Courrier vérifiés et servis en flux,
+bots muets, relief `bumpyNormal` plus rapide, causes de l'écran « Oups »
+dans la console). Le reste n'entre dans l'app que sur décision du père :
+
+- **Coller les photos de ses créations** dans une lettre du Courrier (sa
+  ferme, sa coiffure, ses dessins de l'Atelier…). Elles partiraient dans R2 :
+  c'est élargir la troisième exception de la règle 3.
+- **Coin parent**, derrière la question de grand : la grille du Potager de
+  chaque fille (par cœur, su, à revoir) — utile. Son compteur des jeux
+  ouverts — déconseillé : une collecte que personne n'a demandée.
+- **Échecs, une vraie partie à deux** (une des pistes notées plus haut) :
+  c'est une sœur contre l'autre, alors qu'ici « à deux » veut dire en équipe.
+- **Salon : le salon libre, le miroir, quatre barrettes 3D** — après la
+  validation des couettes et de la tresse, et le `?fps` du buste.
+- **Le Goûter** (fractions, Apprendre) : à refaire si les fractions sont
+  voulues — la main y montrait la réponse, le partage se gagnait seul. Pose
+  aussi la question du « seul jeu de calcul ».
+- **Cascade de Dominos** (Créer) : base saine, une dizaine de corrections
+  (double toucher, émojis, « Annuler », physique après la chute).
+- **Passes de fluidité** (Différences, Perles Miroir, Tour de Glace, décor
+  instancié) : seulement pour un jeu qui rame vraiment au `?fps`.
+- Déconseillés : les modes « à deux » du Puzzle et de Cache-Cache (les jeux à
+  deux de plus ont été refusés, et à Cache-Cache les deux sœurs se disputent
+  la caméra), le chargement des jeux à la demande (le démarrage n'est pas un
+  critère), le limiteur du Courrier, `navigator.storage.persist()`
+  (ci-dessus, pas retenu).
+
 ---
 
 ## Les décisions qui tiennent

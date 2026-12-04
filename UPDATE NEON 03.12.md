@@ -2,6 +2,17 @@
 
 Archive complète de toutes les modifications réalisées le 03/12/2026 (commits `9536010` à `5c28fc8`), retirées de la branche principale pour revenir à l'état propre `42f00c7` en attendant la relecture par Claude.
 
+## Relu le 04/12 : ce qui en est repris
+
+Repris à la main (pas de cherry-pick : chaque commit mêlait plusieurs chantiers), sans rien d'autre autour :
+
+- **Worker du Courrier** : un dessin doit être un vrai PNG (signature de 8 octets, sinon 415) ; un fichier lu part en flux depuis R2. Sans les photos de créations ni le limiteur.
+- **Bots muets** : `--mute-audio` pour le smoke, les bots et les affiches ; pas de voix lue sous `__BOT` (`core/voice.ts`), synthèse neutralisée dans le smoke.
+- **`bumpyNormal`** (`core/three3d.ts`) : le flou 5 × 5 en deux passes, même texture (4 ms → 0,7 ms par texture, mesuré sur PC).
+- **Écran « Oups »** (`GameHost.tsx`) : la cause dans la console avec le nom du jeu, le bruit « ResizeObserver loop » ignoré. Sans la ligne technique à l'écran.
+
+Le reste attend la décision du père : la liste est dans `ROADMAP.md`, « Le lot d'un autre agent ».
+
 ## Commits archivés (`42f00c7..5c28fc8`)
 
 - 5c28fc8 (2026-12-04) : Corrige Dominos, Goûter 3D, Salon de coiffure, Tour de Glace et ouverture
