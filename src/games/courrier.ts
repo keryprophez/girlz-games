@@ -1,4 +1,4 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 16:02 */
 import type { GameContext, GameDef } from '../core/types'
 import { loader } from '../core/three3d'
 import { sfx, preloadSfx } from '../core/sfx'
@@ -274,7 +274,7 @@ function lecture(j: Jeu, l0: Lettre) {
       ${l.etat === 'ouverte' ? `<span class="tool-item"><button class="sn-tool co-gros" id="coGarde" aria-label="Garder">${ICONE.garder}</button><i class="tool-cap">Garder</i></span>` : ''}
       ${trashButton('coJette', 'co-jette', 'Jeter')}</div></div>`
     const q = <E extends HTMLElement = HTMLElement>(s: string) => hote.querySelector<E>(s)
-    lire(q('.co-lec-f')!, l, { dire: t => j.c.say(t) })
+    const finLire = lire(q('.co-lec-f')!, l, { dire: t => j.c.say(t) })
     const texte = aLire(l)
     const ecoute = q('#coEcoute')!, lec = q('.co-lec')!
     const peindreEcoute = () => {
@@ -309,7 +309,7 @@ function lecture(j: Jeu, l0: Lettre) {
     q('#coJette')!.onclick = () => jeter.tap()
     return {
       nom: 'lecture',
-      fermer() { j.c.cancel(minuteur); jeter.disarm(); void ranger(false); hote.innerHTML = '' },
+      fermer() { j.c.cancel(minuteur); jeter.disarm(); void ranger(false); finLire(); hote.innerHTML = '' },
       main: () => ({ choose: [...hote.querySelectorAll<HTMLElement>('.co-obj-voix, #coGarde, #coRepond')].slice(0, 3) })
     }
   })

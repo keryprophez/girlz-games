@@ -1,4 +1,4 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 16:02 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -2541,6 +2541,20 @@ body.playing .po-card{max-width:880px;}
 .co-fantome img{width:120px;height:120px;}
 .co-fantome .co-g-photo{border-radius:18px;border:6px solid #fff;}
 .co-fantome .co-g-forme{width:100px;height:100px;}
+/* Les créations (4/12) : l'onglet, les tuiles en polaroïd, l'affiche pâlie quand il n'y en a pas */
+.co-mini .co-g-photo{object-fit:cover;border-radius:8px;}
+.co-pola-mini{display:block;width:30px;height:27px;padding:3px 3px 7px;background:#fff;border-radius:2px;box-shadow:0 1px 3px rgba(69,54,42,.35);}
+.co-pola-mini::after{content:"";display:block;width:100%;height:100%;background:#E3DCD2;}
+.co-collant.co-tuile{width:104px;height:84px;padding:5px 5px 15px;border-radius:4px;display:block;}
+.co-collant.co-tuile img{display:block;width:100%;height:100%;object-fit:cover;border-radius:1px;}
+.co-tuile:not(:has(img))::after{content:"";display:block;width:100%;height:100%;background:#E3DCD2;}
+.co-tuile.pale{background:#F7F3EE;box-shadow:0 1px 3px rgba(69,54,42,.12);}
+.co-tuile.pale img{filter:grayscale(1);opacity:.4;}
+.co-fantome .co-pola{width:170px;padding:7px 7px 24px;}
+/* Le polaroïd d'une création sur la feuille : cadre blanc, marge du bas plus large ; 420 px de feuille à la taille 1 */
+.co-pola{display:block;width:28cqw;padding:1.1cqw 1.1cqw 3.8cqw;background:#fff;border-radius:.3cqw;box-shadow:0 .4cqw 1.5cqw rgba(69,54,42,.3);}
+.co-pola img{display:block;width:100%;height:auto;pointer-events:none;}
+.co-pola.vide i{display:block;width:100%;aspect-ratio:4/3;background:#E3DCD2;}
 
 /* Les textes et les voix sur la feuille du Courrier */
 .co-obj-texte{white-space:pre;line-height:1.25;text-align:center;padding:.12em .3em;border-radius:.25em;width:max-content;}

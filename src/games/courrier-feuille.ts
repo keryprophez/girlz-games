@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:39 */
+/* @version 2026-12-04 16:02 */
 import { sfx } from '../core/sfx'
 import { FARM, FARM_MORE } from '../core/critters'
 import { critterPortraits } from '../core/portraits'
@@ -9,7 +9,8 @@ import { useFerme } from '../core/store'
 import { isSoundOn } from '../core/audio'
 import { isPaused } from '../core/session'
 import { BRUSHES, BRUSH_ICON, BRUSH_NAME, ERASER_ICON, PALETTE, SIZES, heartD, starD, svgI, dab, segment, endStroke, newStroke, type Brush, type Stroke, type Trait } from '../core/pinceaux'
-import { FW, FH, MAX_OBJETS, MAX_VOIX, borner, pincer, vierge, type Gomme, type Lettre, type Objet, type Texte, type Vocal, type XY } from '../core/courrier'
+import { FW, FH, MAX_CREATIONS, MAX_OBJETS, MAX_VOIX, borner, pincer, vierge, type Creation, type Gomme, type Lettre, type Objet, type Texte, type Vocal, type XY } from '../core/courrier'
+import { album } from '../core/creationsenligne'
 import { Saisie, sansEmojis, vide, vus } from '../core/saisie'
 import { enregistrer, jouer, taire, barresHTML, MAX_S, type Prise, type Son } from '../core/vocal'
 import type { HandMove } from '../core/hand'
@@ -25,7 +26,11 @@ import type { Contexte, Ecran } from './courrier'
      texte là, toucher une lettre d'un texte y met le curseur ; trois tailles,
      douze couleurs, trois écritures. Un texte laissé vide disparaît.
    - Coller : les animaux de la ferme, des émojis, des gommettes, les photos de
-     l'imagier. Toucher pose ; tirer depuis le plateau pose sous le doigt.
+     l'imagier, et (4/12) les photos de SES créations, en polaroïd (l'album de
+     core/creationsenligne.ts : en ligne et ici ; 4 au plus) — coller copie la
+     grande photo dans la lettre. Aucune création encore : les affiches des
+     jeux, pâlies, disent « non ». Toucher pose ; tirer depuis le plateau pose
+     sous le doigt.
    - Parler : toucher le micro, parler (30 s au plus), toucher encore : la voix
      se colle sur la feuille. Coupée en route (pause, autre mode, sortie), elle
      est gardée. Micro refusé : le bouton se barre, le reste marche.
@@ -40,6 +45,9 @@ const ANIMAUX = [...FARM, ...FARM_MORE]
 const FORMES = ['coeur', 'etoile'].flatMap(f => ['#E8414F', '#FFA94D', '#FFD43B', '#5EC97B', '#4FB8E7', '#9C6ADE'].map(c => `forme:${f}:${c}`))
 const THEMES: [Theme, string][] = [['ferme', 'Ferme'], ['monde', 'Animaux'], ['oiseaux', 'Oiseaux'], ['mer', 'Mer'], ['betes', 'Petites bêtes'], ['nature', 'Nature'], ['espace', 'Espace'], ['fruits', 'Fruits'], ['desserts', 'Gourmandises']]
 const UNDO = 12
+/** Les jeux de création, dans l'ordre de Créer (leurs affiches : la bande sans création). */
+const JEUX_CREATION = ['farmbuild', 'cartable', 'monuments', 'poterie', 'chateau', 'aquarium', 'coiffure']
+const affiche = (id: string) => import.meta.env.BASE_URL + 'assets/affiches/' + id + '.webp'
 
 /** Les animaux de la ferme en images (rendus une fois, gardés sur le disque). */
 export const portraits: Record<string, string> = {}
@@ -52,6 +60,16 @@ export function gommeHTML(src: string): string {
   if (k === 'forme') return `<svg class="co-g-forme" viewBox="0 0 48 48"><path d="${v === 'coeur' ? heartD(24, 26, 24) : starD(24, 25, 22)}" fill="${c}" stroke="#fff" stroke-width="3.5" stroke-linejoin="round" paint-order="stroke"/></svg>`
   return `<img class="co-g-${k}" src="${imgSrc(src)}" alt="" draggable="false" loading="lazy">`
 }
+
+/** Les images des créations posées sur une feuille, en objectURL : une par image, libérées
+    quand la feuille s'en va. */
+class Images {
+  private m = new Map<Blob, string>()
+  url(b: Blob) { let u = this.m.get(b); if (!u) { u = URL.createObjectURL(b); this.m.set(b, u) } return u }
+  liberer() { for (const u of this.m.values()) URL.revokeObjectURL(u); this.m.clear() }
+}
+/** Le polaroïd d'une création ; une image qui n'est pas venue : le cadre seul. */
+const polaHTML = (url: string | null) => url ? `<span class="co-pola"><img src="${url}" alt="" draggable="false"></span>` : '<span class="co-pola vide"><i></i></span>'
 
 /** Les trois écritures : ronde, à la main, d'école (polices locales, `src/assets/fonts/fonts.css`). */
 export const POLICES = ['Fredoka', 'Gochi Hand', 'Playwrite FR Moderne']
@@ -71,8 +89,9 @@ export function poser(el: HTMLElement, o: Objet) {
   el.style.top = o.y / FH * 100 + '%'
   el.style.transform = `translate(-50%,-50%) rotate(${o.r}rad) scale(${o.s})`
 }
-/** Habille un objet. `curseur` : le texte qu'on écrit ; `couleur` : celle des voix (la fille qui écrit). */
-export function habiller(el: HTMLElement, o: Objet, couleur: string, curseur: number | null = null) {
+/** Habille un objet. `curseur` : le texte qu'on écrit ; `couleur` : celle des voix (la fille qui écrit) ;
+    `images` : celles des créations de cette feuille. */
+export function habiller(el: HTMLElement, o: Objet, couleur: string, curseur: number | null, images: Images) {
   el.className = 'co-obj co-obj-' + o.k
   if (o.k === 'gomme') el.innerHTML = gommeHTML(o.src)
   else if (o.k === 'texte') {
@@ -80,7 +99,7 @@ export function habiller(el: HTMLElement, o: Objet, couleur: string, curseur: nu
     el.style.fontFamily = pile(o.police)
     el.style.fontSize = o.taille / FW * 100 + 'cqw'
     el.innerHTML = lettresHTML(o.t, curseur)
-  } else if (o.k === 'creation') el.innerHTML = '<span class="co-pola"></span>'
+  } else if (o.k === 'creation') el.innerHTML = polaHTML(o.image.size ? images.url(o.image) : null)
   else el.innerHTML = barresHTML(o, couleur)
   poser(el, o)
 }
@@ -156,6 +175,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
   const offSon = useFerme.subscribe(muet)
   muet()
   const els = new Map<Objet, HTMLElement>()
+  const images = new Images()
   const annuler: (() => void)[] = []
   const pousser = (f: () => void) => { annuler.push(f); if (annuler.length > UNDO) annuler.shift() }
 
@@ -234,7 +254,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
   function monter(ob: Objet, pop = false) {
     const el = document.createElement('div')
     els.set(ob, el)
-    habiller(el, ob, couleurVoix, sel === ob ? saisie?.curseur ?? null : null)
+    habiller(el, ob, couleurVoix, sel === ob ? saisie?.curseur ?? null : null, images)
     objs.append(el)
     if (pop) { el.classList.add('pop'); c.after(420, () => el.classList.remove('pop')) }
     el.addEventListener('pointerdown', e => { if (mode !== 'dessin') prendre(e, ob, el) })
@@ -246,6 +266,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     monter(ob, true)
     pousser(() => retirer(ob, false))
     plusTard()
+    paleur()
     return true
   }
   function retirer(ob: Objet, annulable = true) {
@@ -257,6 +278,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     if (ob === sel) { sel = null; saisie = null }
     if (annulable) pousser(() => { l.objets.splice(i, 0, ob); monter(ob) })
     plusTard()
+    paleur()
   }
   const tenu = { ob: null as Objet | null, el: null as HTMLElement | null, pts: new Map<number, XY>(), bouge: 0, avant: null as Objet | null, lettre: -1 }
   function prendre(e: PointerEvent, ob: Objet, el: HTMLElement) {
@@ -312,7 +334,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
   function repeindre(ob: Texte) {
     const el = els.get(ob)
     if (!el) return
-    habiller(el, ob, couleurVoix, sel === ob && saisie ? saisie.curseur : null)
+    habiller(el, ob, couleurVoix, sel === ob && saisie ? saisie.curseur : null, images)
     el.classList.toggle('edit', sel === ob)
   }
   /** Le texte qu'on écrit (null : aucun) ; l'ancien, laissé vide, disparaît. */
@@ -390,8 +412,43 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
   window.addEventListener('pointerup', haut)
   window.addEventListener('pointercancel', haut)
 
+  /* --- Ses créations (4/12) : la bande lit l'album, la tuile colle la grande photo --- */
+  let creations: { id: string; prise: number; url: string | null }[] | null = null, lectures = 0
+  const nCreations = () => l.objets.filter(ob => ob.k === 'creation').length
+  const iconeCreations = () => {
+    const d = creations?.filter(cr => cr.url).sort((a, b) => b.prise - a.prise)[0]
+    return d ? `<img class="co-g-photo" src="${d.url}" alt="">` : '<span class="co-pola-mini"></span>'
+  }
+  // Aucune création encore : les affiches des jeux où en faire une, pâlies (elles disent « non »)
+  const bandeCreations = () => !creations ? ''
+    : !creations.length ? JEUX_CREATION.map(id => `<button class="co-collant co-tuile pale" aria-label="Créations"><img src="${affiche(id)}" alt="" draggable="false" loading="lazy"></button>`).join('')
+      : creations.map(cr => `<button class="co-collant co-tuile${nCreations() >= MAX_CREATIONS ? ' pale' : ''}" data-cr="${cr.id}" aria-label="Création">${cr.url ? `<img src="${cr.url}" alt="" draggable="false">` : ''}</button>`).join('')
+  /** Quatre créations sur la feuille : les tuiles pâlissent (sans redessiner la bande, qui garde son défilement). */
+  function paleur() {
+    const plein = nCreations() >= MAX_CREATIONS
+    tray.querySelectorAll('.co-tuile[data-cr]').forEach(t => t.classList.toggle('pale', plein))
+  }
+  async function chargerCreations() {
+    const n = ++lectures
+    const ls = await album().liste(l.de).catch(() => [])
+    if (!vivant || n !== lectures) return
+    creations = ls.map(cr => ({ id: cr.id, prise: cr.prise, url: cr.petite ? images.url(cr.petite) : null }))
+    if (mode !== 'colle') return
+    if (onglet === 'creation') plateau()
+    else { const t = tray.querySelector('[data-tab="creation"]'); if (t) t.innerHTML = iconeCreations() }
+  }
+  /** Une création collée : sa grande photo (sinon sa petite) devient un fichier de la lettre. */
+  async function collerCreation(id: string, p: XY, non: () => void) {
+    if (nCreations() >= MAX_CREATIONS) { non(); return }
+    const image = await album().image(l.de, id).catch(() => null)
+    if (!vivant) return
+    if (!image || nCreations() >= MAX_CREATIONS) { non(); return }
+    const ob: Creation = borner({ k: 'creation', image, x: p.x, y: p.y, s: 1, r: (Math.random() - 0.5) * 0.16 })
+    if (ajouter(ob)) { sfx('pluck', { vol: 0.5 }); o.geste('coller') } else non()
+  }
+
   /* --- Les plateaux --- */
-  let onglet: 'animal' | 'emoji' | 'forme' | 'photo' = 'animal', theme: Theme = 'ferme'
+  let onglet: 'animal' | 'emoji' | 'forme' | 'photo' | 'creation' = 'animal', theme: Theme = 'ferme'
   const pal = (cur: string) => `<div class="co-pal">${PALETTE.map(p => `<button data-c="${p}" class="${p === cur ? 'sel' : ''}" style="background:${p}" aria-label="Couleur"></button>`).join('')}</div>`
   function plateau() {
     tray.className = 'co-tray t-' + mode
@@ -416,13 +473,15 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
         <span class="tool-item"><button class="sn-tool co-mini ${st.eraser ? 'sel' : ''}" data-b="gomme" aria-label="Gomme">${ERASER_ICON}</button><i class="tool-cap">Gomme</i></span></div>
         <div class="co-rang">${pal(st.color)}<div class="co-tailles">${SIZES.map((_, i) => `<button data-s="${i}" class="${st.size === i ? 'sel' : ''}" aria-label="Taille"><b style="width:${10 + i * 9}px;height:${10 + i * 9}px"></b></button>`).join('')}</div></div>`
     } else {
-      const T = { animal: portraits.chick ? `<img src="${portraits.chick}" alt="">` : '', emoji: '<span class="co-g-emo">😀</span>', forme: gommeHTML('forme:coeur:#E8414F'), photo: `<img class="co-g-photo" src="${photoUrl('cat')}" alt="">` }
-      const N = { animal: 'Animaux', emoji: 'Émojis', forme: 'Gommettes', photo: 'Photos' }
+      if (!lectures) void chargerCreations()
+      const T = { animal: portraits.chick ? `<img src="${portraits.chick}" alt="">` : '', emoji: '<span class="co-g-emo">😀</span>', forme: gommeHTML('forme:coeur:#E8414F'), photo: `<img class="co-g-photo" src="${photoUrl('cat')}" alt="">`, creation: iconeCreations() }
+      const N = { animal: 'Animaux', emoji: 'Émojis', forme: 'Gommettes', photo: 'Photos', creation: 'Créations' }
       const items = onglet === 'animal' ? ANIMAUX.map(a => 'animal:' + a) : onglet === 'emoji' ? EMOJIS_COLLE.map(e => 'emoji:' + e)
-        : onglet === 'forme' ? FORMES : IMAGIER.filter(p => p.theme === theme).map(p => 'photo:' + p.id)
+        : onglet === 'forme' ? FORMES : onglet === 'photo' ? IMAGIER.filter(p => p.theme === theme).map(p => 'photo:' + p.id) : []
+      const bande = onglet === 'creation' ? bandeCreations() : items.map(s => `<button class="co-collant" data-src="${s}" aria-label="Autocollant">${gommeHTML(s)}</button>`).join('')
       tray.innerHTML = `<div class="co-rang">${(Object.keys(T) as (keyof typeof T)[]).map(k => `<span class="tool-item"><button class="sn-tool co-mini ${onglet === k ? 'sel' : ''}" data-tab="${k}" aria-label="${N[k]}">${T[k]}</button><i class="tool-cap">${N[k]}</i></span>`).join('')}
         ${onglet === 'photo' ? `<div class="co-themes">${THEMES.map(([t, n]) => `<button class="${t === theme ? 'sel' : ''}" data-th="${t}">${n}</button>`).join('')}</div>` : ''}</div>
-        <div class="co-bande">${items.map(s => `<button class="co-collant" data-src="${s}" aria-label="Autocollant">${gommeHTML(s)}</button>`).join('')}</div>`
+        <div class="co-bande">${bande}</div>`
     }
   }
   tray.addEventListener('click', e => {
@@ -440,23 +499,26 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
       if (d.f) st.police = d.f
       if (sel) { sel.couleur = st.tc; sel.taille = st.taille; sel.police = st.police; repeindre(sel); plusTard() }
     }
-    if (d.tab) onglet = d.tab as typeof onglet
+    if (d.tab) { onglet = d.tab as typeof onglet; if (onglet === 'creation') void chargerCreations() } // relue : une création faite ailleurs entre-temps
     if (d.th) theme = d.th as Theme
     plateau()
   })
-  // Un autocollant : touché, il se pose au milieu ; tiré vers la feuille, il suit le doigt
+  // Un autocollant (une création) : touché, il se pose au milieu ; tiré vers la feuille, il suit le doigt
   tray.addEventListener('pointerdown', e => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('.co-collant')
     if (!b) return
-    const x0 = e.clientX, y0 = e.clientY, src = b.dataset.src!, id = e.pointerId
+    const x0 = e.clientX, y0 = e.clientY, src = b.dataset.src, cr = b.dataset.cr, id = e.pointerId
     let fantome: HTMLElement | null = null
+    const non = () => { sfx('error', { vol: 0.3 }); b.classList.add('non'); c.after(450, () => b.classList.remove('non')) }
     const coller = (p: XY) => {
+      if (cr) { void collerCreation(cr, p, non); return }
+      if (!src) { non(); return } // une affiche : aucune création encore
       const ob: Gomme = borner({ k: 'gomme', src, x: p.x, y: p.y, s: 1, r: (Math.random() - 0.5) * 0.24 })
-      if (ajouter(ob)) { sfx('pluck', { vol: 0.5 }); o.geste('coller') } else { sfx('error', { vol: 0.3 }); b.classList.add('non'); c.after(450, () => b.classList.remove('non')) }
+      if (ajouter(ob)) { sfx('pluck', { vol: 0.5 }); o.geste('coller') } else non()
     }
     const mv = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return
-      if (!fantome && y0 - ev.clientY > 14) { fantome = document.createElement('div'); fantome.className = 'co-fantome'; fantome.innerHTML = gommeHTML(src); document.body.append(fantome) }
+      if (ev.pointerId !== id || (!src && !cr)) return
+      if (!fantome && y0 - ev.clientY > 14) { fantome = document.createElement('div'); fantome.className = 'co-fantome'; fantome.innerHTML = src ? gommeHTML(src) : polaHTML(b.querySelector('img')?.src ?? null); document.body.append(fantome) }
       if (fantome) { fantome.style.left = ev.clientX + 'px'; fantome.style.top = ev.clientY + 'px' }
     }
     const fin = (ev: PointerEvent) => {
@@ -480,7 +542,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     plateau()
   }
   ;(Object.keys(MODE_NAME) as Mode[]).forEach(m => { q('#coM-' + m).onclick = () => { sfx('click', { vol: 0.5 }); changer(m) } })
-  q('#coUndo').onclick = () => { const f = annuler.pop(); if (f) { sfx('switch', { vol: 0.5 }); f(); plusTard() } else sfx('error', { vol: 0.3 }) }
+  q('#coUndo').onclick = () => { const f = annuler.pop(); if (f) { sfx('switch', { vol: 0.5 }); f(); plusTard(); paleur() } else sfx('error', { vol: 0.3 }) }
   const papiers = q('.co-papiers')
   q('#coPaper').onclick = () => { papiers.hidden = !papiers.hidden; sfx('click', { vol: 0.4 }) }
   papiers.onclick = e => {
@@ -508,6 +570,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     pousser(() => { b(); a() })
     sfx('whoosh', { vol: 0.6, rate: 0.7 })
     plusTard()
+    paleur()
   })
   q('#coWipe').onclick = () => effacer.tap()
   let parti = false // deux doigts, un double toucher : un seul envoi
@@ -546,6 +609,7 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
     window.removeEventListener('pointerup', haut)
     window.removeEventListener('pointercancel', haut)
     hote.innerHTML = ''
+    images.liberer()
   }
   return {
     nom: 'feuille',
@@ -564,18 +628,21 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
 
 /* ---------- La feuille lue ---------- */
 
-/** La feuille en lecture : toucher une voix la joue, toucher un texte le fait lire (`dire`). */
-export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void } = {}) {
+/** La feuille en lecture : toucher une voix la joue, toucher un texte le fait lire (`dire`).
+    Rend ce qui la referme (les images de ses créations libérées). */
+export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void } = {}): () => void {
+  const images = new Images()
   hote.innerHTML = `<div class="co-feuille co-lue" style="background:${l.papier}"><canvas width="${FW}" height="${FH}"></canvas><div class="co-objs"></div></div>`
   void peindre(hote.querySelector('canvas')!, l.peinture)
   const objs = hote.querySelector<HTMLElement>('.co-objs')!
   for (const ob of l.objets) {
     const el = document.createElement('div')
-    habiller(el, ob, whoOf(l.de).color)
+    habiller(el, ob, whoOf(l.de).color, null, images)
     if (ob.k === 'voix') el.onclick = () => ecouter(el, ob)
     if (ob.k === 'texte' && o.dire) el.onclick = () => { const t = sansEmojis(ob.t); if (!vide(t)) { taire(); o.dire!(t) } }
     objs.append(el)
   }
+  return () => images.liberer()
 }
 
 /* ---------- La feuille mise à plat (le pliage, les souvenirs) ---------- */
