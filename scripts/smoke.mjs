@@ -1,4 +1,4 @@
-/* @version 2026-11-25 18:45 */
+/* @version 2026-12-04 09:39 */
 /* Smoke test : ouvre chaque jeu de la ferme et vérifie qu'il se monte sans
    erreur JavaScript ET qu'il finit de charger (un jeu 3D bloqué sur son
    écran d'attente est un échec). Tablette en paysage, service worker bloqué
@@ -37,12 +37,15 @@ const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH }
     : existsSync(local) ? { executablePath: local }
     : { channel: 'chrome' }),
-  args: ['--no-sandbox']
+  args: ['--no-sandbox', '--mute-audio']
 })
 const ctx = await browser.newContext({
   viewport: { width: 1280, height: 800 }, // Galaxy Tab A9+ en paysage (CSS px)
   serviceWorkers: 'block'
 })
+// Muet : les sons coupés par `--mute-audio`, la synthèse vocale neutralisée
+// ici (le smoke ne pose pas `__BOT` : il ouvre l'app telle quelle)
+await ctx.addInitScript(() => { try { window.speechSynthesis.speak = () => {} } catch { /* pas de synthèse */ } })
 const page = await ctx.newPage()
 const pageErrors = []
 page.on('pageerror', e => pageErrors.push(e.message))

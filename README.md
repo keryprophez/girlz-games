@@ -159,8 +159,8 @@ npm run build        # tsc strict + build de production dans dist/
 npm run preview      # sert le build
 npm run lint         # ESLint
 npm test             # vitest (logique pure)
-npm run test:smoke   # ouvre chaque jeu dans Chromium : 0 erreur JS, chargement terminé
-npm run test:play    # un bot par jeu joue sa partie jusqu'à l'écran de fin
+npm run test:smoke   # ouvre chaque jeu dans Chromium (muet) : 0 erreur JS, chargement terminé
+npm run test:play    # un bot par jeu joue sa partie jusqu'à l'écran de fin (muet)
 npm run worker:dev   # le vrai Worker (portail, /api/devine) sur le build, port 8787
 ```
 

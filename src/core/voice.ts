@@ -1,4 +1,4 @@
-/* @version 2026-11-26 12:38 */
+/* @version 2026-12-04 09:39 */
 import { isSoundOn } from './audio'
 import { duckMusic } from './music'
 
@@ -24,8 +24,13 @@ let frVoice: SpeechSynthesisVoice | null = null
 let pending = 0
 let unlocked = false
 
+/** La synthèse du navigateur ; aucune sous les bots (`window.__BOT`) : un bot
+    ne dit rien tout haut. */
 const synth = (): SpeechSynthesis | null => {
-  try { return 'speechSynthesis' in window ? window.speechSynthesis : null } catch { return null }
+  try {
+    if ((window as unknown as { __BOT?: boolean }).__BOT) return null
+    return 'speechSynthesis' in window ? window.speechSynthesis : null
+  } catch { return null }
 }
 
 function pickFrVoice() {

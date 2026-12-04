@@ -1,4 +1,4 @@
-/* @version 2026-11-26 12:38 */
+/* @version 2026-12-04 09:39 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -455,7 +455,8 @@ for (let i = 0; ; i++) {
 const local = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   ...(existsSync(local) ? { executablePath: local } : { channel: 'chrome' }),
-  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']
+  // Muet : les sons coupés ; la voix lue se tait sous `__BOT` (core/voice.ts)
+  args: ['--mute-audio', '--use-gl=swiftshader', '--enable-unsafe-swiftshader']
 })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, serviceWorkers: 'block' })
 await ctx.addInitScript(() => { window.__BOT = true })
