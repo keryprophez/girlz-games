@@ -1,3 +1,4 @@
+/* @version 2026-12-04 14:29 */
 // Le WORKER de la Ferme (9/10 : l'app quitte GitHub Pages pour Cloudflare,
 // compte tld83, https://girlz-games.tld83.workers.dev). Tout passe d'abord
 // par ici (`run_worker_first`), sauf les médias de `/assets/` : rien de l'app
@@ -13,6 +14,7 @@ import { devine, type Ask, type DevineEnv } from './devine'
 import { vivant, type AskVivant } from './vivant'
 import { withSecurityHeaders } from './headers'
 import { courrier, type CourrierEnv } from './courrier'
+import { creations } from './creations'
 
 export type Env = AccessEnv & DevineEnv & CourrierEnv & { ASSETS: Fetcher }
 
@@ -101,6 +103,7 @@ async function route(request: Request, url: URL, env: Env, ask?: Ask, askV?: Ask
   if (pathname === '/api/devine') return devine(request, env, ask)
   if (pathname === '/api/vivant') return vivant(request, env, askV)
   if (pathname.startsWith('/api/courrier/')) return courrier(request, url, env)
+  if (pathname.startsWith('/api/creations/')) return creations(request, url, env)
   // Jamais la page de l'app pour un chemin d'API inconnu
   if (pathname.startsWith('/api/')) return new Response(null, { status: 404 })
   return env.ASSETS.fetch(request)
