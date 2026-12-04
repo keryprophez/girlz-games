@@ -194,6 +194,12 @@ cachée pour elle (`jetee = 1`).
   ```
 - **Un dessin ou une voix** : R2 → `girlz-games-courrier` → dossier
   `lettres/<id>/` (l'`id` de la requête ci-dessus) (`peinture.png`, `voix-….webm`), « Download ».
+- **Les photos des créations** (pour les coller dans une lettre, d'un appareil
+  à l'autre) : R2 → `girlz-games-courrier` → dossier
+  `creations/<jade|joyce>/<création>/` (`petite.webp`, `grande.webp`) — la
+  dernière photo de chaque création, prise quand on la quitte (les Monuments :
+  `monuments-<monument>`). La poubelle du jeu l'efface, et laisse une petite
+  marque `jetee` (son moment). Les créations elles-mêmes restent sur l'appareil.
 
 ## 🗺 Documents
 

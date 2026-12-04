@@ -50,7 +50,12 @@ L'histoire de chaque jeu est dans l'en-tête de son fichier et dans `git log`.
    le compte Cloudflare `tld83` du père (D1 et R2 `girlz-games-courrier`),
    accessibles seulement à travers notre Worker (`worker/courrier.ts`),
    derrière le code d'accès de la famille ; il les lit dans le tableau de
-   bord (`README.md`). Rien d'autre ne part, nulle part.
+   bord (`README.md`). **Élargie par le père (4/12) aux PHOTOS des sept
+   créations** (Ferme à construire, Mon cartable, Monuments, Poterie,
+   Château de sable, Aquarium, Salon de coiffure ; prises par le jeu en les
+   quittant) : le même R2, sous `creations/` (`worker/creations.ts`), pour
+   les coller dans une lettre sur n'importe quel appareil ; les créations
+   elles-mêmes restent sur l'appareil. Rien d'autre ne part, nulle part.
 4. **Français uniquement** : textes, commentaires de code, messages de commit.
    Et on se tutoie.
 
@@ -78,8 +83,9 @@ worker/         le Worker Cloudflare qui sert l'app (wrangler.jsonc) : index.ts
                 (routes) · access.ts + access-page.ts (le code d'accès, cookie
                 signé) · devine.ts (l'appel à Claude, partagé) · vivant.ts ·
                 courrier.ts + migrations/ (les lettres du Courrier, D1 et R2) ·
-                headers.ts · worker.test.ts · courrier.test.ts (sur une vraie
-                D1 et un vrai R2 locaux : banc.jsonc, PIEGES.md)
+                creations.ts (les photos des créations, R2) · headers.ts ·
+                worker.test.ts · courrier.test.ts · creations.test.ts (sur
+                une vraie D1 et un vrai R2 locaux : banc.jsonc, PIEGES.md)
 public/assets/  modèles Kenney, photos des imagiers, sons, affiches, CREDITS.md
 scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
                 · touched.mjs (quels bots lancer) · posters.mjs (les affiches)
@@ -106,7 +112,8 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `sprites.ts` · `portraits.ts` · `pictures.ts` · `lineart.ts` · `diskcache.ts` | photos des imagiers ; personnages 3D rendus en images ; images du Puzzle ; pages à colorier ; cache sur le disque |
 | `critters.ts` · `doll3d.ts` + `character.ts` | les animaux de la ferme en formes rondes (`FARM`, `FARM_MORE`) ; la petite fille d'Habille-toi et son look |
 | `farm3d.ts` | la ferme en diorama (Cache-Cache, la Ferme à construire, les Différences, le Tracteur, Soleil) : cachettes, places, pièces, carte ×4, l'épouvantail |
-| `mine.ts` | **une création par fille** (Ferme à construire, Mon cartable, Monuments, Poterie, Château de sable, Aquarium, Salon de coiffure) : les cartes Jade / Joyce, la photo, le coffre `ferme:<jeu>:<qui>`, « Changer », la poubelle à deux touchers (`twoTaps`), `calm` contre le double toucher — testé |
+| `mine.ts` | **une création par fille** (Ferme à construire, Mon cartable, Monuments, Poterie, Château de sable, Aquarium, Salon de coiffure) : les cartes Jade / Joyce, la photo (la prise double, `box.snap` : d'un seul rendu, la petite des cartes et la grande en pleine résolution, qui part en ligne ; une création vide n'en a pas, `box.effacer` à la poubelle), le coffre `ferme:<jeu>:<qui>`, « Changer », la poubelle à deux touchers (`twoTaps`), `calm` contre le double toucher — testé |
+| `creationsfil.ts` · `creationsdb.ts` · `creationsenligne.ts` | les photos des créations en ligne (4/12, la règle 3 élargie) : leur forme entre l'app et le Worker, sans import (`CREATIONS` : une par jeu, une par monument) — testé ; l'album de l'appareil (IndexedDB `ferme-creations` : la boîte d'envoi et le cache, la plus récente reste) — testé ; l'album en ligne (`album()` : envoyer la petite puis la grande, renvoyer ce qui attend, la liste réunie en ligne et ici, la poubelle qui l'emporte sur une prise d'avant, les petites photos d'avant envoyées une fois, `ferme:creations:migre`) — testé |
 | `touchcam.ts` | les doigts sur une scène 3D : `Fingers` (chaque doigt par son `pointerId`, le doigt qui reste après deux ne fait rien), `Spinner` (tourner avec élan) — testé |
 | `labyrinth.ts` | le générateur de labyrinthes, leur chemin et leurs distances (Labyrinthe, Labyrinthe à bille) |
 | `soleil.ts` · `differences.ts` · `bille.ts` | la course de 1, 2, 3… Soleil ! ; le tirage d'une manche des Différences ; le plateau et la physique de la bille (pas fixe) — testés |
@@ -388,4 +395,6 @@ quand on en paie un nouveau.
   `npx wrangler d1 migrations apply girlz-games-courrier --local` (même
   `--persist-to` que `wrangler dev` s'il en a un). Le smoke et les bots
   tournent sous `vite preview`, sans portail ni Worker : le Courrier y est
-  hors ligne (nuage), ses bots gardent le coffre de l'appareil.
+  hors ligne (nuage), ses bots gardent le coffre de l'appareil ; l'album
+  des créations aussi (`window.__album`, posé dès le chargement ;
+  `__ALBUM_EN_LIGNE` le remet en ligne).

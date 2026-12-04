@@ -189,6 +189,14 @@ le timbre), la boîte aux lettres de sa sœur, son drapeau. Conception et plan :
    `2026-11-26-courrier-en-ligne-design.md`). À voir sur la tablette et le
    PC : le délai réel, la clochette, la place de la carte dans les jeux à
    outils en haut à droite.
+6. 🔧 **Les photos des créations dans les lettres** (plan validé : « Oui,
+   validé ») : la photo de chacune des sept créations part en ligne en grand
+   dès qu'on la quitte (R2, sous `creations/` : la règle 3 élargie aux
+   photos ; les créations restent sur l'appareil) ; une création vide n'a pas
+   de photo, la poubelle l'efface. ✅ Lot 1, les photos en ligne. 🔧 Lot 2,
+   le Courrier : l'onglet « Créations », le polaroïd, ouvert en grand chez sa
+   sœur. Conception et plan : `docs/superpowers/`. À voir sur la tablette :
+   rien ne se sent en quittant une création, ses photos arrivent dans R2.
 
 ## Le Potager, la progression (28/11) — plan validé : « je valide tes 3 reco »
 
@@ -244,11 +252,10 @@ dessin prend vie (puis régler les consignes sur de vrais dessins).
 Son code entier est dans `UPDATE NEON 03.12.md` (racine). Quatre morceaux
 sûrs en sont déjà repris (dessins du Courrier vérifiés et servis en flux,
 bots muets, relief `bumpyNormal` plus rapide, causes de l'écran « Oups »
-dans la console). Le reste n'entre dans l'app que sur décision du père :
+dans la console), et son idée des créations collées dans une lettre est
+devenue le point 6 du Courrier. Le reste n'entre dans l'app que sur
+décision du père :
 
-- **Coller les photos de ses créations** dans une lettre du Courrier (sa
-  ferme, sa coiffure, ses dessins de l'Atelier…). Elles partiraient dans R2 :
-  c'est élargir la troisième exception de la règle 3.
 - **Coin parent**, derrière la question de grand : la grille du Potager de
   chaque fille (par cœur, su, à revoir) — utile. Son compteur des jeux
   ouverts — déconseillé : une collecte que personne n'a demandée.
