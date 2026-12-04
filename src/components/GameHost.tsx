@@ -1,3 +1,4 @@
+/* @version 2026-12-04 09:40 */
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { familyDoll, useFerme } from '../core/store'
 import { gameById } from '../games'
@@ -205,15 +206,28 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
     cleanupRef.current = null
   }
   useEffect(() => {
-    // La musique et la voix se taisent aussi : rien ne joue sous « Oups »
-    const onErr = () => { safeCleanup(); stopMusic(); shutUp(); setCrashed(true) }
+    // La musique et la voix se taisent aussi : rien ne joue sous « Oups ».
+    // La cause part dans la console, avec le nom du jeu (rien d'écrit à l'écran :
+    // les filles ne lisent pas une erreur)
+    const crash = (quoi: string, cause: unknown) => {
+      console.error(`[${gameId}] ${quoi} :`, cause)
+      safeCleanup(); stopMusic(); shutUp(); setCrashed(true)
+    }
+    const onErr = (e: ErrorEvent) => {
+      // « ResizeObserver loop… » : Chromium le signale comme une erreur quand un
+      // redimensionnement en déclenche un autre ; rien n'a cassé (three3d.ts et
+      // plusieurs jeux observent leur arène)
+      if (typeof e.message === 'string' && e.message.startsWith('ResizeObserver loop')) return
+      crash('erreur', e.error ?? e.message)
+    }
+    const onRej = (e: PromiseRejectionEvent) => crash('promesse rejetée', e.reason)
     window.addEventListener('error', onErr)
-    window.addEventListener('unhandledrejection', onErr)
+    window.addEventListener('unhandledrejection', onRej)
     return () => {
       window.removeEventListener('error', onErr)
-      window.removeEventListener('unhandledrejection', onErr)
+      window.removeEventListener('unhandledrejection', onRej)
     }
-  }, [])
+  }, [gameId])
 
   // Pause : onglet en arrière-plan, minuteur parental, bouton pause.
   // La musique se tait, la boucle 3D se fige (three3d), les timers de partie
@@ -327,7 +341,7 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
           const hand = game.hand ? coachHand(ctx, handId, game.hand, creative ? 15000 : 7000) : null
           cleanupRef.current = () => { hand?.(); off() }
         } catch (err) {
-          console.error(err)
+          console.error(`[${gameId}] échec du montage :`, err)
           setCrashed(true)
         }
       })
