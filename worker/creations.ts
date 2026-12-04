@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:29 */
+/* @version 2026-12-04 14:36 */
 // LES PHOTOS DES CRÉATIONS EN LIGNE (4/12, choisi par le père : la troisième
 // exception de la règle 3 élargie aux photos des créations). Chaque photo
 // d'une création (Ferme à construire, Mon cartable, Monuments, Poterie,
@@ -12,7 +12,11 @@
 // - LA PLUS RÉCENTE GAGNE : le moment de la prise (`x-prise`) voyage avec le
 //   fichier ; une photo plus ancienne que celle gardée est refusée (409) — un
 //   appareil resté hors ligne ne remplace pas la photo faite ailleurs depuis.
-// - Jeter (la poubelle du jeu) efface les deux photos, sauf une prise après lui.
+// - Jeter (la poubelle du jeu) efface les deux photos, sauf une prise après lui,
+//   et laisse sa marque (`jetee`, son moment) : une photo prise AVANT la
+//   poubelle (encore en route, ou d'un appareil resté hors ligne) ne revient pas.
+// - La liste n'annonce que les fichiers de la dernière prise : une grande restée
+//   d'une prise d'avant (la nouvelle n'est pas encore arrivée) n'est pas proposée.
 import { cleCreation, CREATIONS, estWebp, MAX_GRANDE_OCTETS, MAX_PETITE_OCTETS, QUI_CREATION, TAILLES, type CreationFil, type QuiCreation, type Taille } from '../src/core/creationsfil'
 import type { CourrierEnv } from './courrier'
 
@@ -26,9 +30,10 @@ function priseDe(request: Request): number | null {
   return Number.isInteger(v) && v > 0 ? v : null
 }
 const priseGardee = (o: R2Object | null) => Number(o?.customMetadata?.prise ?? 0)
+const cleJetee = (qui: QuiCreation, id: string) => `creations/${qui}/${id}/jetee`
 
 async function lister(r2: R2Bucket, qui: QuiCreation): Promise<Response> {
-  const par = new Map<string, CreationFil>()
+  const par = new Map<string, { petite: number; grande: number }>()
   let curseur: string | undefined
   // Une trentaine de fichiers au plus par fille : une page suffit, la boucle par prudence
   for (let page = 0; page < 10; page++) {
@@ -37,15 +42,18 @@ async function lister(r2: R2Bucket, qui: QuiCreation): Promise<Response> {
       const [, , id, nom] = o.key.split('/')
       const taille = nom?.replace(/\.webp$/, '')
       if (!CREATIONS.includes(id) || (taille !== 'petite' && taille !== 'grande')) continue
-      const c = par.get(id) ?? { id, prise: 0, petite: false, grande: false }
-      c[taille] = true
-      c.prise = Math.max(c.prise, priseGardee(o))
+      const c = par.get(id) ?? { petite: 0, grande: 0 }
+      c[taille] = priseGardee(o)
       par.set(id, c)
     }
     if (!l.truncated) break
     curseur = l.cursor
   }
-  const creations = CREATIONS.flatMap(id => { const c = par.get(id); return c && c.prise > 0 ? [c] : [] })
+  const creations: CreationFil[] = CREATIONS.flatMap(id => {
+    const c = par.get(id)
+    const prise = Math.max(c?.petite ?? 0, c?.grande ?? 0)
+    return c && prise > 0 ? [{ id, prise, petite: c.petite === prise, grande: c.grande === prise }] : []
+  })
   return json({ creations })
 }
 
@@ -61,7 +69,7 @@ async function poser(request: Request, r2: R2Bucket, qui: QuiCreation, id: strin
   if (corps.byteLength > max) return vide(413)
   if (!estWebp(corps)) return vide(415)
   const cle = cleCreation(qui, id, taille)
-  if (priseGardee(await r2.head(cle)) > prise) return json({ refus: 'ancienne' }, 409)
+  if (priseGardee(await r2.head(cle)) > prise || priseGardee(await r2.head(cleJetee(qui, id))) >= prise) return json({ refus: 'ancienne' }, 409)
   await r2.put(cle, corps, { httpMetadata: { contentType: 'image/webp' }, customMetadata: { prise: String(prise) } })
   return json({ ok: true })
 }
@@ -74,6 +82,8 @@ async function jeter(request: Request, r2: R2Bucket, qui: QuiCreation, id: strin
     const o = await r2.head(cle)
     if (o && priseGardee(o) <= prise) await r2.delete(cle)
   }
+  const marque = cleJetee(qui, id)
+  if (priseGardee(await r2.head(marque)) < prise) await r2.put(marque, '', { customMetadata: { prise: String(prise) } })
   return json({ ok: true })
 }
 

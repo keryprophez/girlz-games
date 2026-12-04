@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:30 */
+/* @version 2026-12-04 14:36 */
 import { describe, expect, it } from 'vitest'
 import { albumMemoire, type Fiche } from './creationsdb'
 
@@ -40,6 +40,18 @@ describe("l'album de l'appareil", () => {
     expect(await a.jeter('jade', 'aquarium', 10)).toBe(true)
     expect(await a.jeter('jade', 'poterie', 10)).toBe(true)
     expect((await a.fiches('jade')).map(f => f.id)).toEqual(['poterie'])
+  })
+
+  it('marquer : seulement la fiche de cette prise, jamais une fiche jetée', async () => {
+    const a = albumMemoire()
+    await a.garder(fiche({ prise: 10 }))
+    expect(await a.marquer('jade', 'aquarium', 9)).toBe(true)
+    expect((await a.fiches('jade'))[0].enLigne).toBe(false)
+    expect(await a.marquer('jade', 'aquarium', 10)).toBe(true)
+    expect((await a.fiches('jade'))[0].enLigne).toBe(true)
+    await a.jeter('jade', 'aquarium', 10)
+    await a.marquer('jade', 'aquarium', 10)
+    expect(await a.fiches('jade')).toEqual([])
   })
 
   it('une écriture refusée répond faux', async () => {

@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:30 */
+/* @version 2026-12-04 14:36 */
 import type { Who } from './mine'
 
 /* L'ALBUM DE L'APPAREIL (4/12) : la dernière photo de chaque création de
@@ -34,6 +34,8 @@ export interface Album {
   /** Faux : refusée (plus ancienne que celle gardée) ou pas écrite. */
   garder(f: Fiche): Promise<boolean>
   jeter(qui: Who, id: string, prise: number): Promise<boolean>
+  /** La fiche de CETTE prise est en ligne ; rien si elle a été remplacée ou jetée entre-temps. */
+  marquer(qui: Who, id: string, prise: number): Promise<boolean>
 }
 
 const cle = (qui: Who, id: string) => `${qui}/${id}`
@@ -55,6 +57,12 @@ export function albumMemoire(o: { echec?: () => boolean } = {}): Album {
       if (!ok()) return false
       const avant = fiches.get(cle(qui, id))
       if (avant && avant.prise <= prise) fiches.delete(cle(qui, id))
+      return true
+    },
+    async marquer(qui, id, prise) {
+      if (!ok()) return false
+      const avant = fiches.get(cle(qui, id))
+      if (avant?.prise === prise) avant.enLigne = true
       return true
     }
   }
@@ -106,6 +114,10 @@ export function albumIDB(): Album {
     }),
     jeter: (qui, id, prise) => changer(cle(qui, id), (s, avant) => {
       if (avant && avant.prise <= prise) s.delete(cle(qui, id))
+      return true
+    }),
+    marquer: (qui, id, prise) => changer(cle(qui, id), (s, avant) => {
+      if (avant?.prise === prise) s.put({ ...avant, enLigne: true }, cle(qui, id))
       return true
     })
   }

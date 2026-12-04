@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:29 */
+/* @version 2026-12-04 14:36 */
 // Les routes des photos des créations, sur un VRAI compartiment R2 local et en
 // mémoire (getPlatformProxy de wrangler, `worker/banc.jsonc`), comme le Courrier.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -85,6 +85,20 @@ describe('les photos des créations', () => {
     expect((await poser('jade', 'monuments-eiffel', 'grande', 9, webp(4))).status).toBe(409)
     expect(new Uint8Array(await (await req('GET', '/api/creations/jade/monuments-eiffel/grande')).arrayBuffer())).toEqual(webp(3))
     expect((await poser('jade', 'monuments-eiffel', 'grande', 10, webp(5))).status).toBe(200)
+  })
+  it("un fichier resté d'une prise d'avant n'est pas annoncé", async () => {
+    await poser('jade', 'construire', 'grande', 10)
+    await poser('jade', 'construire', 'petite', 12)
+    expect(await liste('jade')).toContainEqual({ id: 'construire', prise: 12, petite: true, grande: false })
+  })
+  it('après la poubelle, une prise plus ancienne ne revient pas ; une plus récente, si', async () => {
+    await poser('joyce', 'poterie', 'grande', 10)
+    expect((await jeter('joyce', 'poterie', 15)).status).toBe(200)
+    expect((await poser('joyce', 'poterie', 'grande', 12)).status).toBe(409)
+    expect((await poser('joyce', 'poterie', 'petite', 15)).status).toBe(409)
+    expect((await liste('joyce')).map(c => c.id)).not.toContain('poterie')
+    expect((await poser('joyce', 'poterie', 'petite', 16)).status).toBe(200)
+    expect((await liste('joyce')).map(c => c.id)).toContain('poterie')
   })
   it('jeter efface les deux photos, sauf une prise après lui', async () => {
     await poser('joyce', 'cartable', 'petite', 10)
