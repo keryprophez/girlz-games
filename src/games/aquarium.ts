@@ -1,3 +1,4 @@
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, toScreen, type Particles } from '../core/scene3d'
@@ -8,7 +9,7 @@ import { createSheet, plushStrokes, renderStrokes, type DrawStroke, type Sheet }
 import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { mine, snapScene, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
 import { BADGE } from '../core/badges'
 
 /* 🐠 L'AQUARIUM (27/10, choisi par le père avec la Poterie et le Château de
@@ -325,13 +326,14 @@ function stepOutro(s: State, dt: number) {
   s.stage.camera.lookAt(CAM.t[0], CAM.t[1] + 0.05 * e, CAM.t[2])
   if (t > 5.5 && s.phase === 'outro') endGame(s)
 }
+/** Rien de posé : aucun poisson (ceux qui s'en vont ne comptent plus), aucun décor. */
+const vide = (s: State) => !s.fish.some(f => !f.leaving) && !s.decos.length
 function endGame(s: State) {
   if (s.phase === 'done') return
   s.phase = 'done'
-  // Sa carte : la photo de l'aquarium allumé dans le soir
+  // Sa carte : la photo de l'aquarium allumé dans le soir (et la grande, pour le Courrier)
   box.flush()
-  const url = snapScene(s.stage, 400)
-  if (url) box.setPhoto(who, url)
+  box.snap(s.stage, who, { vide: vide(s) })
   ctx.finish({ title: 'Quel bel aquarium !', msg: s.fish.length ? 'Tes poissons nagent' : 'Le décor est prêt', stars: 3 })
 }
 
@@ -439,6 +441,7 @@ export const aquarium: GameDef = {
       while (s.decos.length) removeDeco(s, 0)
       sfx('whoosh', { vol: 0.6, rate: 0.7 })
       s.dirty = 0.1
+      box.effacer(who)
     })
     preloadSfx(['pluck', 'tick', 'glass', 'confirm', 'select', 'cloth', 'open', 'close', 'whoosh', 'drop'])
     const showPal = () => {
@@ -502,7 +505,7 @@ export const aquarium: GameDef = {
     const leave = (s: State) => {
       save(s.saved)
       box.flush()
-      if (s.phase === 'make') { s.stage.render = undefined; const url = snapScene(s.stage, 400); if (url) box.setPhoto(who, url) }
+      if (s.phase === 'make') { s.stage.render = undefined; box.snap(s.stage, who, { vide: vide(s) }) }
       me = null
       for (const f of s.fish) f.plush.dispose()
       try { s.stage.dispose() } catch { /* déjà démonté */ }

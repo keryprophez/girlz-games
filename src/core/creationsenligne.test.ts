@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:36 */
+/* @version 2026-12-04 15:05 */
 import { describe, expect, it } from 'vitest'
 import { albumMemoire, type Album, type Fiche } from './creationsdb'
 import { albumEnLigne, MARQUE_ALBUM } from './creationsenligne'
@@ -134,6 +134,18 @@ describe("l'album en ligne : l'envoi", () => {
     await albumEnLigne(autre, { fetch: serveur.fetch, delai: 30 }).prendre(fiche({ prise: 12 }))
     expect(serveur.fichiers.has('jade/aquarium/petite')).toBe(false)
     expect(await etat(autre)).toEqual(['aquarium@12:en ligne'])
+  })
+})
+
+describe("l'album en ligne : une prise d'avant la poubelle qui arrive après elle", () => {
+  it("(l'encodage était en cours) n'est gardée ni ici ni en ligne", async () => {
+    const { serveur, local, a } = banc()
+    await a.effacer('jade', 'aquarium', 15)
+    await a.prendre(fiche({ prise: 12 }))
+    expect(await local.fiches('jade')).toEqual([])
+    expect(serveur.appels.some(x => x.startsWith('PUT'))).toBe(false)
+    await a.prendre(fiche({ prise: 16 }))
+    expect(await etat(local)).toEqual(['aquarium@16:en ligne'])
   })
 })
 

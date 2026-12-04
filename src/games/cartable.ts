@@ -1,3 +1,4 @@
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, woodTex, type Stage, type T3 } from '../core/three3d'
 import { particles, type Particles } from '../core/scene3d'
@@ -9,7 +10,7 @@ import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { BADGE } from '../core/badges'
-import { mine, snapScene, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 
 /* 🎒 MON CARTABLE (19/10, demandé par Joyce : « le tuning de cartable ») —
@@ -120,10 +121,12 @@ function save(s: State) {
   s.seq = seq ?? null
   box.save(who, { v: 1, look: s.look, ...(seq ? { seq } : {}) } satisfies Saved)
 }
-/** La photo du cartable pour sa carte : l'image telle qu'on la quitte, réduite. */
+/** La photo du cartable pour sa carte (et la grande, pour le Courrier) : l'image telle qu'on la
+    quitte. Vide : son cartable de départ, sans une paillette retournée. */
 function snap(s: State) {
-  const url = snapScene(s.stage, 400)
-  if (url) box.setPhoto(who, url)
+  const d = defaultLook(who)
+  const vide = (Object.keys(d) as (keyof BagLook)[]).every(k => JSON.stringify(s.look[k]) === JSON.stringify(d[k])) && !s.bag.sequins?.want.some(v => v)
+  box.snap(s.stage, who, { vide })
 }
 
 /* ---------- Le coin de classe ---------- */
@@ -641,7 +644,7 @@ export const cartable: GameDef = {
       </div>`
     const arena = c.root.querySelector<HTMLElement>('#ctWrap')!
     // La poubelle : deux touchers, pouf, le cartable de départ
-    const trash = twoTaps(c.root.querySelector<HTMLElement>('#ctReset')!, c, () => { if (me) { reset(me); setStep('modele') } })
+    const trash = twoTaps(c.root.querySelector<HTMLElement>('#ctReset')!, c, () => { if (me) { reset(me); setStep('modele'); box.effacer(who) } })
     preloadSfx(['pluck', 'cloth', 'select', 'confirm', 'drop', 'whoosh', 'metal', 'open', 'switch'])
 
     const opt = (attrs: string, icon: string, cap: string, sel: boolean, big = false) =>

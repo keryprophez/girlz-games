@@ -1,3 +1,4 @@
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, toScreen, type Particles } from '../core/scene3d'
@@ -6,7 +7,7 @@ import { clearSand, dig, heightAt, makeSand, MOLDS, MOLD_R, N, packSand, pat, po
 import { sfx, preloadSfx } from '../core/sfx'
 import { getCtx, isSoundOn, tone } from '../core/audio'
 import { onPause } from '../core/session'
-import { mine, snapScene, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
 import { BADGE } from '../core/badges'
 import { visible, handNow, type HandMove } from '../core/hand'
 
@@ -373,13 +374,14 @@ function stepOutro(s: State, dt: number) {
   s.stage.camera.lookAt(0, CAM.t[1] + 0.1 * k, CAM.t[2] - 0.3 * k)
   if (t > 8.2 && s.phase === 'outro') endGame(s)
 }
+/** Rien de fait : la plage lisse, aucun décor. */
+const vide = (s: State) => !s.decos.length && s.saved.sand.h.every(v => v === 0)
 function endGame(s: State) {
   if (s.phase === 'done') return
   s.phase = 'done'
-  // Sa carte : la photo du château dans le soir
+  // Sa carte : la photo du château dans le soir (et la grande, pour le Courrier)
   box.flush()
-  const url = snapScene(s.stage, 400)
-  if (url) box.setPhoto(who, url)
+  box.snap(s.stage, who, { vide: vide(s) })
   ctx.finish({ title: 'Quel beau château !', msg: 'La marée monte, il tient bon', stars: 3 })
 }
 
@@ -506,6 +508,7 @@ export const chateau: GameDef = {
       sfx('whoosh', { vol: 0.6, rate: 0.7 })
       s.fx.burst(new s.T.Vector3(0, 0.1, 0), { count: 60, color: ['#E6CFA2', '#FFFFFF', '#F2D6A8'], speed: 2, spread: 1, life: 0.8, size: 0.05, gravity: 2 })
       s.dirty = 0.1
+      box.effacer(who)
     })
     preloadSfx(['step', 'drop', 'whoosh', 'pluck', 'confirm', 'select', 'switch', 'cloth', 'click'])
     const icons: Record<string, string> = {}
@@ -560,7 +563,7 @@ export const chateau: GameDef = {
     const leave = (s: State) => {
       save(s.saved)
       box.flush()
-      if (s.phase === 'make') { const url = snapScene(s.stage, 400); if (url) box.setPhoto(who, url) }
+      if (s.phase === 'make') box.snap(s.stage, who, { vide: vide(s) })
       pts.clear()
       me = null
       s.surf?.stop()

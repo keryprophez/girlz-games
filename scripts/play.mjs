@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-04 15:05 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -151,16 +151,46 @@ const failures = []
 const only = process.env.BOTS ? process.env.BOTS.split(',') : null
 // Les jeux archivés (games/index.ts) n'ont plus de tuile : leurs scénarios sont gardés, pas joués
 const ARCHIVED = ['flipper-', 'soleil-']
+/** Le début du scénario en cours : une photo d'album prise pendant lui est plus récente. */
+let debut = 0
 const scenario = async (name, fn) => {
   if (ARCHIVED.some(k => name.startsWith(k))) return
   if (only && !only.some(k => name.includes(k))) return
   try {
+    debut = Date.now()
     await fn()
     if (errors.length) throw new Error('erreurs JS : ' + errors.join(' | '))
     console.log(`✓ ${name}`)
   } catch (e) {
     failures.push(name)
     console.error(`✗ ${name} — ${String(e).split('\n')[0]}`)
+  }
+}
+
+/* L'album des créations (4/12) : sous les bots, celui de l'appareil, hors ligne (`window.__album`).
+   La grande photo arrive après la prise (encodée hors du rendu) : on l'attend. */
+const dansAlbum = (qui, id) => page.evaluate(async ([q, i]) => {
+  const c = (await window.__album?.liste(q))?.find(x => x.id === i)
+  return c ? { prise: c.prise, grande: c.grande } : null
+}, [qui, id])
+/** La création de `qui` a sa grande photo, prise pendant ce scénario. */
+const creationDe = async (qui, id, ms = 30000) => {
+  const fin = Date.now() + ms
+  for (;;) {
+    const c = await dansAlbum(qui, id)
+    if (c?.grande && c.prise >= debut) return c
+    if (Date.now() > fin) throw new Error(`pas de grande photo de « ${id} » de ${qui} dans l'album (${JSON.stringify(c)})`)
+    await page.waitForTimeout(400)
+  }
+}
+/** La création de `qui` n'est plus dans l'album (la poubelle, une création vide). */
+const sansCreation = async (qui, id, ms = 30000) => {
+  const fin = Date.now() + ms
+  for (;;) {
+    const c = await dansAlbum(qui, id)
+    if (!c) return
+    if (Date.now() > fin) throw new Error(`« ${id} » de ${qui} est toujours dans l'album après la poubelle (${JSON.stringify(c)})`)
+    await page.waitForTimeout(400)
   }
 }
 
@@ -1710,8 +1740,10 @@ await scenario('ferme-a-construire', async () => {
   await page.locator('#fbUndo').click()
   await page.waitForFunction(a => window.__fb.pieces.length + window.__fb.animals.length === a.n && window.__fb.fences === a.f, avant, { timeout: 20000, polling: 250 })
     .catch(async () => { throw new Error(`« Annuler » ne rend pas la ferme vidée (${await etat()})`) })
-  // On sort, on revient : la ferme de Jade est gardée, et sa carte a la photo de sa ferme
+  // On sort, on revient : la ferme de Jade est gardée, et sa carte a la photo de sa ferme ; sa grande
+  // photo est dans l'album (4/12), pour le Courrier — attendue AVANT de rouvrir (la page se recharge)
   await page.locator('.pbtn[aria-label="Menu"]').click()
+  await creationDe('jade', 'construire')
   await openGame('La Ferme à construire', '__fb')
   await page.waitForFunction(() => window.__fb.cards && document.querySelector('.fb-card[data-who="jade"].last img'), null, { timeout: 30000, polling: 250 })
     .catch(async () => { throw new Error('la carte de Jade n’a pas la photo de sa ferme') })
@@ -1733,6 +1765,12 @@ await scenario('ferme-a-construire', async () => {
   await page.locator('#fbNight').click()
   await page.waitForFunction(() => window.__fb.ready && window.__fb.night && window.__fb.pieces.length === 1, null, { timeout: 120000, polling: 500 })
     .catch(async () => { throw new Error(`la nuit ne vient pas (${await etat()})`) })
+  // La poubelle, sans annuler, puis la sortie : la ferme vide n'a plus de photo dans l'album
+  await page.evaluate(() => { const b = document.querySelector('#fbReset'); b.click(); b.click() })
+  await page.waitForFunction(() => !window.__fb.pieces.length && !window.__fb.animals.length && !window.__fb.fences, null, { timeout: 10000, polling: 200 })
+    .catch(async () => { throw new Error(`la poubelle ne vide pas la ferme (${await etat()})`) })
+  await page.locator('.pbtn[aria-label="Menu"]').click()
+  await sansCreation('jade', 'construire')
   await oublie()
 })
 
@@ -2039,6 +2077,7 @@ await scenario('cartable', async () => {
   await page.locator('#ctFini').click({ force: true })
   await finDe('Prête pour', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
   if (!await page.evaluate(() => !!localStorage.getItem('ferme:cartable:photo:joyce'))) throw new Error('le cartable n\'est pas photographié pour sa carte')
+  await creationDe('joyce', 'cartable')
 })
 
 /* 🗼 Les Monuments (19/10) : le Golden Gate de Jade, de bout en bout — une
@@ -2159,6 +2198,7 @@ await scenario('monuments', async () => {
   // Fini : le bouquet au-dessus du pont
   await page.locator('#mnFini').click({ force: true })
   await finDe('Quel beau monument', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
+  await creationDe('jade', 'monuments-goldengate')
 })
 
 /* 🏺 La Poterie (27/10) : l'étagère de la famille reprise par Jade (la
@@ -2239,6 +2279,7 @@ await scenario('poterie', async () => {
   await finDe('Quel joli pot', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
   const garde = await page.evaluate(() => JSON.parse(localStorage.getItem('ferme:poterie:jade') || 'null'))
   if (!garde || garde.shelf.filter(Boolean).length !== 2 || !garde.shelf[1].g || garde.shelf[1].p.length !== 2) throw new Error(`le vase n'est pas gardé sur l'étagère de Jade (${JSON.stringify(garde).slice(0, 200)})`)
+  await creationDe('jade', 'poterie')
   // Rouverte : la carte de Jade a sa photo ; Joyce a son étagère à elle, vide
   await openGame('La Poterie', '__pt')
   await page.waitForFunction(() => window.__pt.cards && document.querySelector('.pt-card[data-who="jade"].last img'), null, { timeout: 60000, polling: 300 })
@@ -2328,6 +2369,7 @@ await scenario('chateau', async () => {
   // Fini : la marée monte au coucher du soleil
   await page.locator('#chFini').click({ force: true })
   await finDe('Quel beau château', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
+  await creationDe('joyce', 'chateau')
   // Rouverte : la carte de Joyce a sa photo ; Jade a sa plage à elle, toute lisse
   await openGame('Le Château de sable', '__ch')
   await page.waitForFunction(() => window.__ch.cards && document.querySelector('.ch-card[data-who="joyce"].last img'), null, { timeout: 60000, polling: 300 })
@@ -2353,6 +2395,7 @@ await scenario('chateau', async () => {
   if (!arme.arm || arme.h < 0.2) throw new Error(`le premier toucher n'arme pas la poubelle, ou efface déjà (${JSON.stringify(arme)})`)
   await page.waitForFunction(() => window.__ch.height(0, -0.3) < 0.01 && window.__ch.decos === 0, null, { timeout: 20000, polling: 200 })
     .catch(async () => { throw new Error(`la poubelle n'efface pas la plage (${await etat()})`) })
+  await sansCreation('joyce', 'chateau')
 })
 
 /* 🐠 L'Aquarium (27/10) : l'aquarium de la famille repris par Jade ; un poisson dessiné sur la feuille (un ovale, sa
@@ -2434,6 +2477,7 @@ await scenario('aquarium', async () => {
   // Fini : le soir tombe, l'aquarium reste allumé
   await page.locator('#aqFini').click({ force: true })
   await finDe('Quel bel aquarium', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
+  await creationDe('jade', 'aquarium')
   // Rouvert : la carte de Jade a sa photo ; Joyce a son aquarium à elle, vide
   await openGame('L’Aquarium', '__aq')
   await page.waitForFunction(() => window.__aq.cards && document.querySelector('.aq-card[data-who="jade"].last img'), null, { timeout: 60000, polling: 300 })
@@ -2515,6 +2559,7 @@ await scenario('coiffure', async () => {
   await page.waitForTimeout(2500)
   await page.locator('#cfFini').click({ force: true })
   await finDe('Quelle belle coiffure', 60000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
+  await creationDe('jade', 'coiffure')
   // Rouvert : la photo de Jade, sa tresse ; Joyce, les cheveux lâchés, sa teinte
   await openGame('Le Salon de coiffure', '__cf')
   await page.waitForFunction(() => window.__cf.cards && document.querySelector('.cf-card[data-who="jade"].last img'), null, { timeout: 60000, polling: 300 })

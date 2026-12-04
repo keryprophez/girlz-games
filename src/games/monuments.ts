@@ -1,3 +1,4 @@
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, camShake, type Particles, type CamShake } from '../core/scene3d'
@@ -9,7 +10,7 @@ import { tone, sWin } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { BADGE } from '../core/badges'
 import { ICON } from '../core/icons'
-import { mine, snapScene, whoCards, paintCards, meButton, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, trashButton, twoTaps, calm, type Who } from '../core/mine'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 
 /* 🗼 LES MONUMENTS (19/10, demandé par Jade : « construire les pyramides, la
@@ -146,10 +147,10 @@ const bookWith = (w: Who, id: MonumentId, data: Saved) => () => { const b = load
 function save(s: State) {
   box.save(who, bookWith(who, s.id, JSON.parse(JSON.stringify(s.saved)) as Saved))
 }
-/** La photo du monument pour sa carte : le milieu de l'image, en 4:3. */
+/** La photo du monument pour sa carte (le milieu de l'image, en 4:3) et la grande, pour le
+    Courrier. Vide : aucune pièce posée, aucun décor. */
 function snap(s: State) {
-  const url = snapScene(s.stage, 360, true)
-  if (url) box.setPhoto(who, url, s.id)
+  box.snap(s.stage, who, { vide: !s.saved.built && !s.saved.deco.length, sub: s.id, crop43: true, petite: 360 })
 }
 
 /* ---------- Le décor ---------- */
@@ -931,6 +932,7 @@ export const monuments: GameDef = {
       s.saved = fresh()
       leave(s, false)
       box.dropPhoto(who, id)
+      box.effacer(who, id)
       open(id)
     })
 

@@ -1,3 +1,4 @@
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, toScreen, type Particles } from '../core/scene3d'
@@ -6,7 +7,7 @@ import { copyClay, freshPot, hollow, isBlank, packPot, preset, profilePath, rais
 import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { mine, snapScene, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
 import { BADGE } from '../core/badges'
 
 /* 🏺 LA POTERIE (27/10, choisie par le père avec le Château de sable et
@@ -415,13 +416,14 @@ function frame(s: State, dt: number) {
   if (s.dirty > 0) { s.dirty -= dt; if (s.dirty <= 0) save(s.saved) }
 }
 
+/** Rien de fait : la motte fraîche sur le tour, l'étagère vide. */
+const vide = (s: State) => isBlank(s.saved.cur) && s.saved.shelf.every(p => !p)
 function endGame(s: State) {
   if (s.phase === 'done') return
   s.phase = 'done'
-  // Sa carte : la photo de l'étagère, le pot à sa place
+  // Sa carte : la photo de l'étagère, le pot à sa place (et la grande, pour le Courrier)
   box.flush()
-  const url = snapScene(s.stage, 400)
-  if (url) box.setPhoto(who, url)
+  box.snap(s.stage, who, { vide: vide(s) })
   ctx.finish({ title: 'Quel joli pot !', msg: 'Il est sur l’étagère', stars: 3 })
 }
 
@@ -514,7 +516,12 @@ export const poterie: GameDef = {
       </div>`
     const arena = c.root.querySelector<HTMLElement>('#ptWrap')!
     // La poubelle : deux touchers, la pièce du tour redevient une motte
-    const trash = twoTaps(c.root.querySelector<HTMLElement>('#ptReset')!, c, () => { if (me) wipe(me) })
+    const trash = twoTaps(c.root.querySelector<HTMLElement>('#ptReset')!, c, () => {
+      if (!me) return
+      wipe(me)
+      // Les pots de l'étagère restent : la photo ne s'efface qu'avec l'atelier vide
+      if (vide(me)) box.effacer(who)
+    })
     preloadSfx(['cloth', 'drop', 'whoosh', 'metal', 'creak', 'confirm', 'select', 'pluck', 'tick'])
     const opt = (attrs: string, icon: string, cap: string, sel: boolean, big = false) =>
       `<span class="tool-item"><button class="sn-tool pt-opt${big ? ' big' : ''}${sel ? ' sel' : ''}" ${attrs} aria-label="${cap}">${icon}</button><i class="tool-cap">${cap}</i></span>`
@@ -567,8 +574,7 @@ export const poterie: GameDef = {
       // Quittée en plein vol ou au four : la pièce reste celle du tour, gardée telle quelle
       if (s.phase !== 'done') save(s.saved)
       box.flush()
-      const url = snapScene(s.stage, 400)
-      if (url) box.setPhoto(who, url)
+      box.snap(s.stage, who, { vide: vide(s) })
       pts.clear()
       me = null
       s.pot.dispose()

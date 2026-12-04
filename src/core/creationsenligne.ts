@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:36 */
+/* @version 2026-12-04 15:05 */
 import type { Who } from './mine'
 import { albumIDB, type Album, type Fiche } from './creationsdb'
 import { CREATIONS, estWebp, lireCreations, type CreationFil } from './creationsfil'
@@ -76,6 +76,9 @@ export function albumEnLigne(local: Album, o: { fetch?: Fetch; delai?: number } 
   const loin = new Map<string, CreationFil>()
   /** Les envois en cours (`<qui>/<id>@<prise>`) : la boîte ne les double pas. */
   const enCours = new Set<string>()
+  /** Les poubelles de la partie (`<qui>/<id>` → leur moment) : une prise d'avant elles, qui arrive
+      après (son encodage était en cours), n'est pas gardée. */
+  const jetees = new Map<string, number>()
   let boite: Promise<void> | null = null
   let hors = false
 
@@ -149,6 +152,7 @@ export function albumEnLigne(local: Album, o: { fetch?: Fetch; delai?: number } 
 
   return {
     async prendre(x) {
+      if (x.prise <= (jetees.get(`${x.qui}/${x.id}`) ?? 0)) return
       const fiche: Fiche = { ...x, enLigne: false }
       // Refusée parce qu'une plus récente est déjà ici : rien ne part. Refusée par le stockage : elle part quand même.
       if (!(await local.garder(fiche)) && (await local.fiches(x.qui)).some(y => y.id === x.id && y.prise > x.prise)) return
@@ -156,6 +160,7 @@ export function albumEnLigne(local: Album, o: { fetch?: Fetch; delai?: number } 
     },
 
     async effacer(qui, id, prise) {
+      jetees.set(`${qui}/${id}`, Math.max(prise, jetees.get(`${qui}/${id}`) ?? 0))
       await local.jeter(qui, id, prise)
       const c = loin.get(`${qui}/${id}`)
       if (c && c.prise <= prise) loin.delete(`${qui}/${id}`)
@@ -225,6 +230,9 @@ export function album(): AlbumEnLigne {
   if (fen.__BOT) fen.__album = seul
   return seul
 }
+
+// Sous les bots, l'album est là dès le chargement (`window.__album`), avant la première prise
+if ((globalThis as unknown as { __BOT?: boolean }).__BOT) album()
 
 let demarre = false
 /** À l'ouverture de l'app, une fois : la boîte d'envoi se vide, puis les photos d'avant partent. */

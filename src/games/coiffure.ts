@@ -1,4 +1,4 @@
-/* @version 2026-11-25 00:20 */
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage } from '../core/three3d'
 import { createSalon, type Bruit, type Salon } from '../core/salon3d'
@@ -7,7 +7,7 @@ import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { confetti } from '../core/fx'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { mine, snapScene, whoCards, paintCards, meButton, paintMe, calm, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, calm, type Who } from '../core/mine'
 import { BADGE } from '../core/badges'
 
 /* 💇 LE SALON DE COIFFURE (23 au 25/11, choisi par le père) — de vrais
@@ -117,11 +117,11 @@ function commencer(id: Coiffure) {
   showPicks()
 }
 
-/** Sa carte : la photo de sa coiffure finie (celle d'avant aussi, si elle a changé de teinte). */
+/** Sa carte : la photo de sa coiffure finie (celle d'avant aussi, si elle a changé de teinte), et
+    la grande, pour le Courrier. Jamais vide : rien n'est photographié avant la fin. */
 function photo(s: State) {
   if (s.salon.etape !== 'fini') return
-  const url = snapScene(s.stage, 400)
-  if (url) box.setPhoto(who, url)
+  box.snap(s.stage, who, { vide: false })
 }
 
 function finir(s: State) {

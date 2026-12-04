@@ -1,3 +1,4 @@
+/* @version 2026-12-04 15:05 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, type Particles } from '../core/scene3d'
@@ -9,7 +10,7 @@ import { visible } from '../core/hand'
 import { BADGE } from '../core/badges'
 import { buildPlush, plushParts, type Plush, type PlushParts } from '../core/plush3d'
 import { askVivant, DEFAULT, type Allure, type Taille, type Vivant } from '../core/vivant'
-import { mine, snapScene, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, calm, type Who } from '../core/mine'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 import { createSheet, DRAW_ICONS, exportPng, plushStrokes, renderStrokes, type Drawn, type DrawStroke, type Sheet } from './farmdraw'
 
@@ -160,12 +161,11 @@ const r2 = (x: number) => Math.round(x * 100) / 100
 const itemOf = (t: Thing, x = t.g.position.x, z = t.g.position.z): Kept =>
   ({ u: t.u, ...(t.drawn ? { w: t.drawn } : t.kind === 'animal' ? { a: t.id as CritterKind } : { p: t.id as PieceId }), x: r2(x), z: r2(z), ry: r2(t.ry) })
 
-/** La photo de la ferme pour sa carte : l'image telle qu'on la quitte,
-    réduite (400 px de large, en WebP : une vingtaine de Ko). Lue dans la
-    foulée du rendu : après, le tampon d'un canvas WebGL est vidé. */
+/** La photo de la ferme pour sa carte (400 px de large, en WebP : une
+    vingtaine de Ko) et la grande, pour le Courrier : l'image telle qu'on la
+    quitte. Vide : rien de posé, aucun chemin, aucune clôture. */
 function snap(s: State) {
-  const url = snapScene(s.stage, 400)
-  if (url) box.setPhoto(who, url)
+  box.snap(s.stage, who, { vide: !s.things.length && !s.paths.length && !s.fences.length })
 }
 
 /* ---------- Annuler, refaire (11/10) ----------
@@ -1143,6 +1143,7 @@ export const farmbuild: GameDef = {
       }
       commit()
       save(s)
+      box.effacer(who)
       sfx('whoosh', { vol: 0.6, rate: 0.8 })
     })
 
