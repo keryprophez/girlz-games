@@ -1,4 +1,4 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 09:39 */
 // LE COURRIER EN LIGNE (26/11, choisi par le père : troisième exception de la
 // règle 3) : les lettres que Jade et Joyce s'envoient, gardées sur le compte
 // Cloudflare `tld83` — le texte dans D1 (`girlz-games-courrier`, lisible dans
@@ -13,6 +13,8 @@
 // - Les fichiers d'abord, la lettre ensuite : une lettre qui désigne un
 //   fichier absent de R2 est refusée (422). Un fichier ne s'écrit que pour une
 //   lettre absente ou encore brouillon : une lettre postée ne change plus.
+//   Un dessin doit être un VRAI PNG (sa signature de 8 octets), pas seulement
+//   s'annoncer `image/png` (415) ; un fichier lu part en flux depuis R2.
 // - Jeter cache la lettre aux filles ; le père la garde. Rien n'est effacé.
 // - Les ARRIVÉES (2/12) : les lettres postées et pas encore ouvertes, sans
 //   leur contenu, que chaque appareil ouvert demande toutes les 15 s (la carte
@@ -27,6 +29,14 @@ import {
 export type CourrierEnv = { DB?: D1Database; COURRIER?: R2Bucket }
 
 const MAX_PREFS_OCTETS = 8 * 1024
+
+/** Les huit octets par lesquels commence tout fichier PNG. */
+const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+function estPng(corps: ArrayBuffer) {
+  if (corps.byteLength < PNG_SIG.length) return false
+  const debut = new Uint8Array(corps, 0, PNG_SIG.length)
+  return PNG_SIG.every((v, i) => debut[i] === v)
+}
 
 const json = (corps: unknown, status = 200) =>
   new Response(JSON.stringify(corps), { status, headers: { 'content-type': 'application/json; charset=utf-8' } })
@@ -130,6 +140,7 @@ async function poserFichier(request: Request, db: D1Database, r2: R2Bucket, id: 
   if (avant && (avant.jetee || avant.etat !== 'brouillon')) return refus('fige')
   const corps = await lireCorps(request, genre === 'peinture' ? MAX_PEINTURE : MAX_VOIX_OCTETS)
   if (corps instanceof Response) return corps
+  if (genre === 'peinture' && !estPng(corps)) return vide(415)
   await r2.put(cleDe(id, nom), corps, { httpMetadata: { contentType: type } })
   return json({ ok: true })
 }
@@ -138,7 +149,7 @@ async function lireFichier(r2: R2Bucket, id: string, nom: string): Promise<Respo
   if (!ID.test(id) || !nomFichier(nom)) return vide(400)
   const o = await r2.get(cleDe(id, nom))
   if (!o) return vide(404)
-  return new Response(await o.arrayBuffer(), { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream' } })
+  return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream' } })
 }
 
 async function reglages(request: Request, db: D1Database, qui: string): Promise<Response> {

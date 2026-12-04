@@ -1,4 +1,4 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 09:39 */
 // Les routes du Courrier en ligne, sur une VRAIE base D1 et un VRAI
 // compartiment R2, locaux et en mémoire (getPlatformProxy de wrangler,
 // `worker/banc.jsonc`). La migration est celle que la CI applique.
@@ -38,7 +38,9 @@ const lettre = (id: string, plus: Partial<LettreFil> = {}): LettreFil => ({
   env: null, objets: [], peinture: null, version: 1, ...plus
 })
 const ecrire = (l: LettreFil, en: Record<string, string> = {}) => req('PUT', `/api/courrier/lettres/${l.id}`, JSON.stringify(l), { 'content-type': 'application/json', ...en })
-const fichier = (id: string, nom: string, octets = new Uint8Array([1, 2, 3]), type = nom.endsWith('.png') ? 'image/png' : 'audio/webm', en: Record<string, string> = {}) =>
+/** Le début d'un vrai PNG (sa signature), puis un octet. */
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0])
+const fichier = (id: string, nom: string, octets = nom.endsWith('.png') ? PNG : new Uint8Array([1, 2, 3]), type = nom.endsWith('.png') ? 'image/png' : 'audio/webm', en: Record<string, string> = {}) =>
   req('PUT', `/api/courrier/fichiers/lettres/${id}/${nom}`, octets, { 'content-type': type, ...en })
 const liste = async () => ((await (await req('GET', '/api/courrier/lettres')).json()) as { lettres: LettreFil[] }).lettres
 const pose = { x: 10, s: 1, r: 0 }
@@ -79,6 +81,9 @@ describe('le Courrier en ligne : les lettres', () => {
     expect(f.status).toBe(200)
     expect(f.headers.get('content-type')).toBe('audio/webm')
     expect([...new Uint8Array(await f.arrayBuffer())]).toEqual([4, 5])
+    const p = await req('GET', '/api/courrier/fichiers/lettres/ar-1/peinture.png')
+    expect(p.headers.get('content-type')).toBe('image/png')
+    expect([...new Uint8Array(await p.arrayBuffer())]).toEqual([...PNG])
     const ligne = await banc.env.DB.prepare('SELECT texte, maj FROM lettres WHERE id = ?1').bind('ar-1').first<{ texte: string; maj: number }>()
     expect(ligne?.texte).toBe('Coucou\nbisous 💖')
     expect(ligne?.maj).toBeGreaterThan(0)
@@ -152,6 +157,8 @@ describe('le Courrier en ligne : les fichiers', () => {
     expect((await fichier('gros-1', 'peinture.png', undefined, undefined, { 'content-length': String(MAX_PEINTURE + 1) })).status).toBe(413)
     expect((await fichier('gros-1', 'voix-a.webm', undefined, 'image/png')).status).toBe(415)
     expect((await fichier('gros-1', 'peinture.png', undefined, 'image/jpeg')).status).toBe(415)
+    // Annoncé `image/png` sans en être un : refusé
+    expect((await fichier('gros-1', 'peinture.png', new Uint8Array([1, 2, 3]))).status).toBe(415)
     expect((await fichier('gros-1', 'voix-1.mp3')).status).toBe(400)
     expect((await fichier('GROS', 'peinture.png')).status).toBe(400)
     expect((await req('GET', '/api/courrier/fichiers/lettres/gros-1/voix-zz.webm')).status).toBe(404)

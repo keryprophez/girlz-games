@@ -134,8 +134,8 @@ Plus, dans le même fichier : `MAX_OBJETS` et `MAX_VOIX` égaux à ceux de `core
 | `GET /api/courrier/lettres` | 200 `{ lettres: LettreFil[] }` (non jetées, par `cree`) ; une ligne illisible est sautée |
 | `PUT /api/courrier/lettres/:id` | 200 `{ version }` · 400 (JSON ou `lireLettre` refusé) · 411 · 413 · 409 `{ refus: 'version' \| 'etat' \| 'jetee' \| 'qui' }` · 422 `{ refus: 'fichier' }` (une clé absente de R2) |
 | `POST /api/courrier/lettres/:id/jeter` | 200 (une deuxième fois aussi) · 404 inconnue |
-| `PUT /api/courrier/fichiers/lettres/:id/:nom` | 200 · 400 nom ou id · 411 · 413 · 415 (`image/png` pour le dessin, `audio/*` pour une voix) · 409 (lettre plus brouillon, ou jetée) |
-| `GET /api/courrier/fichiers/lettres/:id/:nom` | 200 + le type gardé · 404 |
+| `PUT /api/courrier/fichiers/lettres/:id/:nom` | 200 · 400 nom ou id · 411 · 413 · 415 (pour le dessin : `image/png` ET la signature d'un vrai PNG ; `audio/*` pour une voix) · 409 (lettre plus brouillon, ou jetée) |
+| `GET /api/courrier/fichiers/lettres/:id/:nom` | 200 + le type gardé (le fichier en flux depuis R2) · 404 |
 | `GET` / `PUT /api/courrier/reglages/:qui` | 200 `{ prefs: PrefsFil \| null }` · 200 · 400 · 404 pour un autre `:qui` |
 
   Partout : 403 si `Origin` est d'un autre site sur PUT/POST ; 405 + `allow` pour une autre méthode ; 404 pour un autre chemin ; 503 sans `DB` ou `COURRIER`. Taille : `Content-Length` d'abord, puis la taille réellement lue.

@@ -131,8 +131,8 @@ fichiers ; `Origin` vérifiée sur les écritures (comme `/api/acces`).
 | `GET /api/courrier/lettres` | les lettres non jetées, sans les fichiers (les objets voix portent leur clé) |
 | `PUT /api/courrier/lettres/:id` | écrit une lettre ; refuse une version qui n'est pas plus grande, un état qui recule (une `postee` ne redevient pas `brouillon`), une lettre jetée, une forme invalide, plus de 40 objets |
 | `POST /api/courrier/lettres/:id/jeter` | la cache pour les filles (`jetee = 1`) |
-| `PUT /api/courrier/fichiers/lettres/:id/:nom` | écrit un fichier (`peinture.png` ≤ 4 Mo, `voix-<n>.webm` ≤ 2 Mo) |
-| `GET /api/courrier/fichiers/lettres/:id/:nom` | lit un fichier |
+| `PUT /api/courrier/fichiers/lettres/:id/:nom` | écrit un fichier (`peinture.png`, un vrai PNG ≤ 8 Mo ; `voix-<n>.webm` ≤ 2 Mo) |
+| `GET /api/courrier/fichiers/lettres/:id/:nom` | lit un fichier (en flux) |
 | `GET`/`PUT /api/courrier/reglages/:qui` | les réglages de chacune (envois, dernière enveloppe, gestes réussis) |
 
 - **L'ordre d'écriture** : les fichiers d'abord, la lettre ensuite. Une lettre
