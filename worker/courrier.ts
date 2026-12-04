@@ -19,35 +19,12 @@
 //   « Nouveau message de… », src/core/facteur.ts). Un index (migration 0002)
 //   leur fait lire ces quelques lignes, jamais toute la table.
 import {
-  cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_PEINTURE, MAX_PHOTO_OCTETS, MAX_VOIX_OCTETS, nomFichier,
+  cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
   rang, texteDe, type EtatFil
 } from '../src/core/courrierfil'
-import { allowed, type RateLimiterLike } from './access'
 
 /** Les liaisons de wrangler.jsonc ; sans elles (pas encore branchées), 503. */
-export type CourrierEnv = { DB?: D1Database; COURRIER?: R2Bucket; COURRIER_LIMITER?: RateLimiterLike }
-
-const PNG_SIG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
-function estPng(buf: ArrayBuffer): boolean {
-  if (buf.byteLength < PNG_SIG.length) return false
-  const b = new Uint8Array(buf, 0, PNG_SIG.length)
-  return PNG_SIG.every((v, i) => b[i] === v)
-}
-function estImage(buf: ArrayBuffer, type: string): boolean {
-  if (type === 'image/png') return estPng(buf)
-  if (type === 'image/webp') {
-    if (buf.byteLength < 12) return false
-    const b = new Uint8Array(buf, 0, 12)
-    return b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 &&
-      b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50
-  }
-  if (type === 'image/jpeg') {
-    if (buf.byteLength < 3) return false
-    const b = new Uint8Array(buf, 0, 3)
-    return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
-  }
-  return false
-}
+export type CourrierEnv = { DB?: D1Database; COURRIER?: R2Bucket }
 
 const MAX_PREFS_OCTETS = 8 * 1024
 
@@ -148,18 +125,11 @@ async function poserFichier(request: Request, db: D1Database, r2: R2Bucket, id: 
   const genre = nomFichier(nom)
   if (!ID.test(id) || !genre) return vide(400)
   const type = request.headers.get('content-type') ?? ''
-  const okType = genre === 'peinture'
-    ? type === 'image/png'
-    : genre === 'photo'
-      ? (type === 'image/webp' || type === 'image/png' || type === 'image/jpeg')
-      : type.startsWith('audio/')
-  if (!okType) return vide(415)
+  if (genre === 'peinture' ? type !== 'image/png' : !type.startsWith('audio/')) return vide(415)
   const avant = await db.prepare('SELECT etat, jetee FROM lettres WHERE id = ?1').bind(id).first<{ etat: string; jetee: number }>()
   if (avant && (avant.jetee || avant.etat !== 'brouillon')) return refus('fige')
-  const max = genre === 'peinture' ? MAX_PEINTURE : genre === 'photo' ? MAX_PHOTO_OCTETS : MAX_VOIX_OCTETS
-  const corps = await lireCorps(request, max)
+  const corps = await lireCorps(request, genre === 'peinture' ? MAX_PEINTURE : MAX_VOIX_OCTETS)
   if (corps instanceof Response) return corps
-  if ((genre === 'peinture' || genre === 'photo') && !estImage(corps, type)) return vide(415)
   await r2.put(cleDe(id, nom), corps, { httpMetadata: { contentType: type } })
   return json({ ok: true })
 }
@@ -168,7 +138,7 @@ async function lireFichier(r2: R2Bucket, id: string, nom: string): Promise<Respo
   if (!ID.test(id) || !nomFichier(nom)) return vide(400)
   const o = await r2.get(cleDe(id, nom))
   if (!o) return vide(404)
-  return new Response(o.body, { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream' } })
+  return new Response(await o.arrayBuffer(), { headers: { 'content-type': o.httpMetadata?.contentType ?? 'application/octet-stream' } })
 }
 
 async function reglages(request: Request, db: D1Database, qui: string): Promise<Response> {
@@ -193,7 +163,6 @@ async function reglages(request: Request, db: D1Database, qui: string): Promise<
 export async function courrier(request: Request, url: URL, env: CourrierEnv): Promise<Response> {
   const { DB: db, COURRIER: r2 } = env
   if (!db || !r2) return vide(503)
-  if (!(await allowed(request, env.COURRIER_LIMITER))) return vide(429)
   const m = request.method
   // Seule l'app elle-même écrit (le navigateur envoie Origin sur un PUT ou un POST)
   const origin = request.headers.get('Origin')

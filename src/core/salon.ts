@@ -20,16 +20,6 @@ export const TEINTES: { hex: string; nom: string }[] = [
 ]
 export const TEINTE = 1
 
-export type Accessoire = 'etoile' | 'fleur' | 'papillon' | 'coeur'
-export const ACCESSOIRES: { id: Accessoire; nom: string; hex: string }[] = [
-  { id: 'etoile', nom: 'Étoile', hex: '#F4C44E' },
-  { id: 'fleur', nom: 'Fleur', hex: '#F47EA6' },
-  { id: 'papillon', nom: 'Papillon', hex: '#B197FC' },
-  { id: 'coeur', nom: 'Cœur', hex: '#E84A6A' }
-]
-export const MAX_PINS = 8
-export interface PinSpec { k: Accessoire; p: V3; n: V3 }
-
 export type Kind = 'libre' | 'brosser' | 'raie' | 'rassembler' | 'tresser' | 'elastique' | 'fini'
 export interface Step { k: Kind; a: number; txt: string }
 export interface Recette { id: Coiffure; dirs: V3[]; side(r: V3): number; steps: Step[]; tresse?: boolean; drop?: number }
@@ -69,37 +59,13 @@ export const RECETTES: Recette[] = [
   }
 ]
 
-/** Ce qu'on garde pour chaque fille : sa dernière coiffure FINIE, sa teinte, et ses barrettes. */
-export interface Saved { c: Coiffure | null; t: number; pins?: PinSpec[] }
-export const packSalon = (s: Saved) => ({
-  v: 1,
-  c: s.c,
-  t: s.t,
-  ...(s.pins && s.pins.length ? {
-    pins: s.pins.slice(0, MAX_PINS).map(x => ({
-      k: x.k,
-      p: x.p.map(v => +v.toFixed(3)) as V3,
-      n: x.n.map(v => +v.toFixed(3)) as V3
-    }))
-  } : {})
-})
-const isV3 = (v: unknown): v is V3 =>
-  Array.isArray(v) && v.length === 3 && v.every(n => typeof n === 'number' && Number.isFinite(n))
+/** Ce qu'on garde pour chaque fille : sa dernière coiffure FINIE, sa teinte. */
+export interface Saved { c: Coiffure | null; t: number }
+export const packSalon = (s: Saved) => ({ v: 1, c: s.c, t: s.t })
 /** Relu (illisible, ou rien : cheveux lâchés, châtain). */
 export function readSalon(raw: unknown): Saved {
-  const o = (raw && typeof raw === 'object' ? raw : {}) as { c?: unknown; t?: unknown; pins?: unknown }
+  const o = (raw && typeof raw === 'object' ? raw : {}) as { c?: unknown; t?: unknown }
   const c = COIFFURES.find(x => x.id === o.c)?.id ?? null
   const t = typeof o.t === 'number' && Number.isInteger(o.t) && TEINTES[o.t] ? o.t : TEINTE
-  const pins: PinSpec[] = []
-  if (Array.isArray(o.pins)) {
-    for (const item of o.pins) {
-      if (!item || typeof item !== 'object') continue
-      const r = item as { k?: unknown; p?: unknown; n?: unknown }
-      const acc = ACCESSOIRES.find(a => a.id === r.k)
-      if (!acc || !isV3(r.p) || !isV3(r.n)) continue
-      pins.push({ k: acc.id, p: r.p, n: r.n })
-      if (pins.length >= MAX_PINS) break
-    }
-  }
-  return pins.length ? { c, t, pins } : { c, t }
+  return { c, t }
 }

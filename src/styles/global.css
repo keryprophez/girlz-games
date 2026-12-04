@@ -145,20 +145,17 @@ body.ingame .hm-meadow{display:none;}
 .hm-grid.n9:has(.gc-poster),.hm-grid.n10:has(.gc-poster){grid-template-columns:repeat(5,minmax(0,clamp(130px,16.3vw,210px)));gap:clamp(10px,1.3vw,16px);}
 /* Onze ou douze jeux (Jouer, 11/10) : six colonnes, toujours deux rangées sans défilement */
 .hm-grid.n11:has(.gc-poster),.hm-grid.n12:has(.gc-poster){grid-template-columns:repeat(6,minmax(0,clamp(112px,14vw,185px)));gap:clamp(8px,1.1vw,14px);}
-/* Treize à seize jeux (Créer : 15 jeux) : cinq ou six colonnes compactes, trois rangées sur un écran tablette */
-.hm-grid.n13:has(.gc-poster),.hm-grid.n14:has(.gc-poster),.hm-grid.n15:has(.gc-poster){grid-template-columns:repeat(5,minmax(0,clamp(112px,14.2vw,185px)));gap:clamp(6px,.9vw,12px);}
-.hm-grid.n16:has(.gc-poster){grid-template-columns:repeat(6,minmax(0,clamp(104px,13vw,175px)));gap:clamp(6px,.85vw,11px);}
-.hm-grid.n13 .gc.gc-poster .nm,.hm-grid.n14 .gc.gc-poster .nm,.hm-grid.n15 .gc.gc-poster .nm,.hm-grid.n16 .gc.gc-poster .nm{font-size:clamp(12px,2vmin,16px);}
 .hm-grid.n5:has(.gc-poster),.hm-grid.n6:has(.gc-poster){grid-template-columns:repeat(3,minmax(0,clamp(180px,23.5vw,300px)));gap:clamp(10px,1.3vw,16px);}
 @media(max-width:640px){.hm-grid:has(.gc-poster){grid-template-columns:repeat(2,1fr) !important;}}
-/* La vignette touchée grandit jusqu'à remplir l'écran (échelle uniforme 100 % GPU : 0 déformation, 0 reflow) */
-.gc-zoom{position:fixed;inset:0;z-index:50;display:grid;place-items:center;pointer-events:none;
-  transform-origin:50% 50%;will-change:transform,opacity;
-  transition:transform .28s cubic-bezier(.22,1,.36,1),opacity .26s ease;}
-.gc-zoom.go{transform:translate3d(0,0,0) scale(1) !important;opacity:1 !important;}
-.gc-zoom.out{opacity:0 !important;}
-.gc-zoom-badge{display:grid;place-items:center;width:160px;height:160px;}
+/* La vignette touchée grandit jusqu'à remplir l'écran (23/09) */
+.gc-zoom{position:fixed;z-index:50;border-radius:18px;display:grid;place-items:center;pointer-events:none;
+  transition:left .38s cubic-bezier(.6,0,.3,1),top .38s cubic-bezier(.6,0,.3,1),width .38s cubic-bezier(.6,0,.3,1),
+  height .38s cubic-bezier(.6,0,.3,1),border-radius .38s ease,opacity .45s ease;}
+.gc-zoom.go{left:0 !important;top:0 !important;width:100vw !important;height:100vh !important;border-radius:0;}
+.gc-zoom.out{opacity:0;}
+.gc-zoom-badge{display:grid;place-items:center;width:44px;height:44px;transition:transform .38s cubic-bezier(.6,0,.3,1);}
 .gc-zoom-badge svg{width:100%;height:100%;}
+.gc-zoom.go .gc-zoom-badge{transform:scale(4);}
 .sq-pink{background:#FFE3E0;}.sq-mint{background:#DDF5E4;}.sq-sky{background:#DDEFFC;}
 .sq-sun{background:#FFF0CC;}.sq-lilac{background:#EDE3FD;}.sq-peach{background:#FFE8D6;}
 
@@ -1291,13 +1288,13 @@ body.playing #cpCanvas{max-height:calc(100vh - 160px);}
    ============================================================ */
 
 /* ============================================================
-   JUICE — transition d'entrée 100 % GPU (opacité + échelle, sans box-shadow géant)
+   JUICE — transition en iris
    ============================================================ */
-.jc-iris{position:fixed;inset:0;z-index:30;pointer-events:none;
-  background:radial-gradient(circle at 50% 44%,rgba(255,249,240,.65) 0%,var(--paper) 62%);
-  opacity:1;transform:scale(1);will-change:opacity,transform;
-  transition-property:opacity,transform;transition-timing-function:cubic-bezier(.22,1,.36,1);}
-.jc-iris.open{opacity:0;transform:scale(1.08);}
+.jc-iris{position:fixed;left:50%;top:44%;width:0;height:0;border-radius:50%;z-index:30;
+  pointer-events:none;transform:translate(-50%,-50%);
+  box-shadow:0 0 0 260vmax var(--paper);
+  transition-property:width,height;transition-timing-function:cubic-bezier(.4,0,.2,1);}
+.jc-iris.open{width:280vmax;height:280vmax;}
 
 /* ============================================================
    MINUTEUR PARENTAL (⏳ + écran de pause + question de grand)
@@ -1338,49 +1335,6 @@ body.playing #cpCanvas{max-height:calc(100vh - 160px);}
   transition:transform .2s var(--spring);}
 .pt-parentbtn:active{transform:scale(.93);}
 .pt-lock-modal{animation:enter .3s var(--spring);}
-
-/* Coin parent (derrière question de grand) */
-.modal.pc-modal{width:min(820px,94vw);max-width:none;max-height:88vh;padding:18px 20px;text-align:left;display:flex;flex-direction:column;overflow:hidden;}
-.pc-wrap{display:flex;flex-direction:column;gap:12px;min-height:0;overflow:hidden;}
-.pc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.pc-head h2{margin:0;font-size:20px;margin-right:auto;}
-.pc-tabs{display:flex;gap:6px;}
-.pc-tabs button,.pc-pills button{border:2px solid #E8DFD3;background:#FFF9F0;color:var(--ink);border-radius:999px;padding:6px 14px;font:700 13px 'Baloo 2';cursor:pointer;}
-.pc-tabs button.sel,.pc-pills button.sel{background:var(--c,#FF7B6B);border-color:var(--c,#FF7B6B);color:#fff;}
-.pc-close{border:none;background:#F3ECE2;color:var(--ink);width:34px;height:34px;border-radius:50%;font-weight:700;cursor:pointer;}
-.pc-body{overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:4px;}
-.pc-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
-.pc-pills{display:flex;gap:5px;}
-.pc-meta{font-size:13px;color:var(--muted);margin-left:auto;}
-.pc-potager{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px;align-items:start;}
-.pc-grid{display:grid;grid-template-columns:repeat(11,minmax(0,1fr));gap:3px;font:700 11px/1 'Baloo 2';}
-.pc-row-frag{display:contents;}
-.pc-hdr{display:grid;place-items:center;height:24px;color:var(--muted);}
-.pc-cell{display:grid;place-items:center;height:24px;border-radius:6px;font-size:11px;}
-.pc-cell.s-unseen,.pc-legend i.s-unseen{background:#F1EAE0;color:#A69788;}
-.pc-cell.s-hard,.pc-legend i.s-hard{background:#FFD6D2;color:#A12722;}
-.pc-cell.s-work,.pc-legend i.s-work{background:#FFF0B8;color:#8A6200;}
-.pc-cell.s-known,.pc-legend i.s-known{background:#CBEFD3;color:#1D6A35;}
-.pc-cell.s-heart,.pc-legend i.s-heart{background:#4FB86D;color:#fff;}
-.pc-side{display:flex;flex-direction:column;gap:12px;}
-.pc-legend{display:flex;flex-wrap:wrap;gap:6px 10px;font-size:12px;color:var(--muted);}
-.pc-legend span{display:inline-flex;align-items:center;gap:4px;}
-.pc-legend i{display:inline-block;width:12px;height:12px;border-radius:4px;}
-.pc-hard b,.pc-others b,.pc-col b{display:block;font-size:13px;margin-bottom:6px;}
-.pc-chips{display:flex;flex-wrap:wrap;gap:5px;}
-.pc-chip{background:#FFE3E0;color:#A12722;padding:3px 9px;border-radius:999px;font:700 12px 'Baloo 2';}
-.pc-empty{margin:0;font-size:13px;color:var(--muted);}
-.pc-olist{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:6px;}
-.pc-oitem,.pc-uitem{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:#FAF4EB;font-size:13px;}
-.pc-oitem b,.pc-uitem b{margin:0;font-size:12px;color:#5C4A3B;}
-.pc-uitem i{font-style:normal;font-weight:500;color:var(--muted);margin-left:4px;}
-.pc-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
-.pc-ulist,.pc-never{display:flex;flex-direction:column;gap:6px;max-height:46vh;overflow-y:auto;}
-.pc-ngrp{padding:8px 10px;border-radius:10px;background:#FAF4EB;font-size:12px;line-height:1.45;}
-.pc-ngrp em{display:block;font-style:normal;font-weight:700;color:var(--ink);margin-bottom:2px;}
-.pc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:6px;border-top:1px solid #EFE6DA;}
-.pc-reset{padding:8px 14px;font-size:13px;}
-@media(max-width:680px){.pc-potager,.pc-cols{grid-template-columns:1fr;}}
 
 /* ============================================================
    LA CHENILLE / FEU D'ARTIFICE
@@ -2358,12 +2312,6 @@ body.playing .po-card{max-width:880px;}
 .ec-scene{position:absolute;inset:0;}
 .ec-scene canvas{display:block;width:100%;height:100%;}
 .ec-dots{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:3;}
-.ec-matchbar{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:4;display:flex;align-items:center;gap:14px;}
-.ec-turn{padding:8px 20px;border-radius:999px;font:800 17px/1 'Baloo 2';box-shadow:var(--e1);border:3px solid #fff;transition:background .25s,color .25s;}
-.ec-turn.w{background:#FFFDF7;color:#45362A;}
-.ec-turn.b{background:#3A2618;color:#FFF5E6;}
-.ec-btn{font-size:22px;font-weight:800;color:#45362A;}
-.ec-btn:disabled{opacity:.38;pointer-events:none;}
 .gp-arena{position:relative;padding:0;overflow:hidden;background:#E6D5BE;touch-action:none;}
 .gp-arena [hidden]{display:none !important;}
 .gp-scene{position:absolute;inset:0;}
@@ -2446,8 +2394,8 @@ body.playing .po-card{max-width:880px;}
 .cf-wrap [hidden]{display:none !important;}
 .cf-me{right:18px;top:84px;}
 /* Les trois coiffures, en vraies images, sous la barre de jeu */
-.cf-coifs{position:absolute;left:16px;top:84px;z-index:6;display:flex;flex-direction:column;gap:8px;transition:opacity .3s;}
-.cf-coif{width:clamp(64px,6.8vw,92px);height:clamp(64px,6.8vw,92px);border-radius:50%;border:4px solid #fff;padding:0;overflow:hidden;
+.cf-coifs{position:absolute;left:16px;top:84px;z-index:6;display:flex;flex-direction:column;gap:10px;transition:opacity .3s;}
+.cf-coif{width:clamp(70px,7.4vw,104px);height:clamp(70px,7.4vw,104px);border-radius:50%;border:4px solid #fff;padding:0;overflow:hidden;
   background:#F6E7DA;box-shadow:var(--e2);cursor:pointer;transition:transform .2s var(--spring);touch-action:manipulation;}
 .cf-coif img{display:block;width:100%;height:100%;object-fit:cover;pointer-events:none;}
 .cf-coif:active{transform:scale(.92);}
@@ -2472,39 +2420,21 @@ body.playing .po-card{max-width:880px;}
 .cf-pas i{width:15px;height:15px;border-radius:50%;background:rgba(69,54,42,.15);border:2px solid rgba(69,54,42,.25);}
 .cf-pas i.on{background:var(--lagoon);border-color:var(--lagoon);}
 .cf-pas i.cur{border-color:#F0A03C;background:#fff;transform:scale(1.25);}
-/* L'élastique à faire glisser ; « Fini », à la même place, une fois coiffée ou en salon libre */
-.cf-tray,.cf-fin{position:absolute;right:clamp(24px,4vw,64px);top:46%;z-index:6;transition:top .25s ease;}
-.cf-wrap[data-mirror="1"] .cf-tray,.cf-wrap[data-mirror="1"] .cf-fin{top:60%;}
+/* L'élastique à faire glisser ; « Fini », à la même place, une fois coiffée */
+.cf-tray,.cf-fin{position:absolute;right:clamp(24px,4vw,64px);top:46%;z-index:6;}
 .cf-wrap:not([data-k="elastique"]) .cf-tray{display:none;}
-.cf-wrap:not([data-phase="finie"]):not([data-free-done="1"]) .cf-fin{display:none;}
+.cf-wrap:not([data-phase="finie"]) .cf-fin{display:none;}
 .cf-noeud{width:clamp(96px,10vw,140px);height:clamp(96px,10vw,140px);border-radius:50%;border:none;padding:12px;background:#FFFDF6;box-shadow:var(--e2);
   cursor:grab;touch-action:none;animation:cfAppel 1.2s ease-in-out infinite;}
 .cf-noeud img,.cf-vol img{display:block;width:100%;height:100%;pointer-events:none;}
-.cf-noeud.pris,.cf-pin.pris{animation:none;}
-.cf-noeud.pris img,.cf-pin.pris svg{opacity:.25;}
-.cf-vol{position:absolute;z-index:7;width:clamp(96px,10vw,140px);height:clamp(96px,10vw,140px);transform:translate(-50%,-50%);pointer-events:none;display:grid;place-items:center;}
-.cf-vol.cf-vol-pin{width:64px;height:64px;}
-.cf-vol.cf-vol-pin svg{width:54px;height:54px;filter:drop-shadow(0 4px 8px rgba(69,54,42,.3));}
-/* Bouton Miroir (retourne la tête sans double rendu GPU) */
-.cf-mirror-btn{position:absolute;right:98px;top:84px;z-index:6;}
-.cf-mirror-btn .sn-tool{width:56px;height:56px;background:rgba(255,253,246,.92);border:3px solid #fff;}
-.cf-mirror-btn .sn-tool.sel{border-color:var(--mango);background:#FFF4E0;}
-/* Bouton Salon libre + réglette des 4 barrettes (tap ou glissé) */
-.cf-libre-btn{display:grid;place-items:center;background:#FFFDF6;}
-.cf-libre-btn svg{width:82%;height:82%;pointer-events:none;}
-.cf-pins{position:absolute;left:16px;bottom:16px;z-index:6;display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:24px;
-  background:rgba(255,253,246,.8);backdrop-filter:blur(6px);box-shadow:var(--e1);transition:opacity .25s;}
-.cf-wrap[data-phase="fait"] .cf-pins,.cf-wrap[data-phase="fin"] .cf-pins{opacity:0;pointer-events:none;}
-.cf-pin,.cf-pin-undo{width:clamp(46px,4.8vw,58px);height:clamp(46px,4.8vw,58px);border-radius:50%;border:3px solid #fff;background:#FFFDF6;
-  display:grid;place-items:center;padding:0;box-shadow:var(--e1);cursor:grab;touch-action:none;transition:transform .18s var(--spring);}
-.cf-pin:active,.cf-pin-undo:active{transform:scale(.9);}
-.cf-pin:disabled{opacity:.4;cursor:default;}
-.cf-pin-undo{background:#FFF2D6;cursor:pointer;touch-action:manipulation;}
+.cf-noeud.pris{animation:none;}
+.cf-noeud.pris img{opacity:.25;}
+.cf-vol{position:absolute;z-index:7;width:clamp(96px,10vw,140px);height:clamp(96px,10vw,140px);transform:translate(-50%,-50%);pointer-events:none;}
 .cf-fin .sn-tool{width:clamp(84px,8.600vw,118px);height:clamp(84px,8.600vw,118px);background:#FFF4E0;animation:cfAppel 1.4s ease-in-out infinite;}
 .cf-fin .sn-tool svg{width:72%;height:72%;}
 .cf-fin .tool-cap{font-size:16px;padding:4px 14px;}
 .cf-wrap[data-who=""]>:not(.mine-who):not(canvas){display:none;}
-.cf-wrap[data-phase="fin"] .cf-coifs,.cf-wrap[data-phase="fin"] .cf-teintes,.cf-wrap[data-phase="fin"] .cf-me,.cf-wrap[data-phase="fin"] .cf-mirror-btn{opacity:0;pointer-events:none;}
+.cf-wrap[data-phase="fin"] .cf-coifs,.cf-wrap[data-phase="fin"] .cf-teintes,.cf-wrap[data-phase="fin"] .cf-me{opacity:0;pointer-events:none;}
 @media(prefers-reduced-motion:reduce){.cf-coif,.cf-noeud,.cf-fin .sn-tool{animation:none !important;}}
 
 /* ============================================================
@@ -2571,16 +2501,6 @@ body.playing .po-card{max-width:880px;}
 .co-obj .co-g-emo{display:block;font-size:11.3cqw;line-height:1.1;font-family:system-ui,sans-serif;}
 .co-obj .co-g-animal{display:block;width:16cqw;height:16cqw;pointer-events:none;}
 .co-obj .co-g-photo{display:block;width:15cqw;height:15cqw;border-radius:2.2cqw;border:.8cqw solid #fff;box-shadow:0 2px 8px rgba(69,54,42,.25);pointer-events:none;object-fit:cover;}
-.co-obj .co-polaroid{display:flex;flex-direction:column;align-items:center;width:22cqw;padding:.9cqw .9cqw 1.3cqw;border-radius:1.4cqw;background:#fff;box-shadow:0 3px 12px rgba(69,54,42,.26);pointer-events:none;}
-.co-obj .co-polaroid img,.co-obj .co-polaroid-vide{display:block;width:100%;aspect-ratio:4/3;border-radius:.7cqw;object-fit:cover;background:#EFE6DA;}
-.co-obj .co-polaroid i{margin-top:.5cqw;font:700 1.65cqw/1.1 'Baloo 2',system-ui,sans-serif;font-style:normal;color:#5C4A3B;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.co-fantome .co-polaroid{display:flex;flex-direction:column;align-items:center;width:146px;padding:6px 6px 8px;border-radius:12px;background:#fff;box-shadow:0 8px 18px rgba(69,54,42,.3);}
-.co-fantome .co-polaroid img{width:100%;height:auto;aspect-ratio:4/3;border-radius:6px;object-fit:cover;}
-.co-fantome .co-polaroid i{margin-top:4px;font:700 12px/1 'Baloo 2',system-ui,sans-serif;font-style:normal;color:#5C4A3B;}
-.co-collant-crea{width:auto;min-width:86px;padding:5px 6px 4px;display:flex;flex-direction:column;gap:2px;}
-.co-collant-crea img{width:72px;height:54px;border-radius:10px;}
-.co-collant-crea i{font:700 10px/1 'Baloo 2',system-ui,sans-serif;font-style:normal;color:#5C4A3B;max-width:82px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
-.co-crea-vide{display:inline-flex;align-items:center;height:78px;padding:0 16px;font:600 14px/1.2 'Fredoka',system-ui,sans-serif;color:#8A7766;white-space:nowrap;}
 .co-obj .co-g-forme{display:block;width:13.5cqw;height:13.5cqw;overflow:visible;filter:drop-shadow(0 2px 2px rgba(69,54,42,.2));}
 .co-bin{position:absolute;right:10px;bottom:10px;width:84px;height:84px;border-radius:50%;background:rgba(255,255,255,.95);display:grid;place-items:center;box-shadow:var(--e2);z-index:5;transition:transform .2s var(--spring);}
 .co-bin[hidden]{display:none;}
@@ -2770,61 +2690,3 @@ body.playing .po-card{max-width:880px;}
 /* « Écouter » quand le son est coupé : barré */
 .co-lec .sn-tool.barre{opacity:.5;position:relative;}
 .co-lec .sn-tool.barre::after{content:"";position:absolute;left:16%;top:47%;width:68%;height:7px;border-radius:9px;background:#45362A;transform:rotate(-40deg);}
-
-/* ============================================================
-   LE GOÛTER À PARTAGER (Apprendre, vraie 3D pique-nique)
-   ============================================================ */
-.gt3-arena{position:relative;padding:0;overflow:hidden;touch-action:none;background:#9ED6F5;}
-.gt3-arena [hidden]{display:none !important;}
-.gt3-scene{position:absolute;inset:0;}
-.gt3-scene canvas{display:block;width:100%;height:100%;}
-.gt3-trail{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:3;filter:drop-shadow(0 0 8px rgba(255,212,59,.85));}
-.gt3-dots{position:absolute;top:18px;left:50%;transform:translateX(-50%);z-index:4;display:flex;gap:8px;padding:7px 14px;border-radius:999px;background:rgba(255,253,248,.86);box-shadow:var(--e1);}
-.gt3-dots i{width:12px;height:12px;border-radius:50%;background:rgba(69,54,42,.18);transition:transform .2s,background .2s;}
-.gt3-dots i.on{background:#5EC97B;}
-.gt3-dots i.cur{background:#F59A1B;transform:scale(1.25);}
-.gt3-card{position:absolute;top:70px;right:clamp(22px,4vw,52px);z-index:5;display:flex;align-items:center;gap:14px;padding:12px 20px;border-radius:26px;
-  background:rgba(255,253,248,.95);border:4px solid #fff;box-shadow:var(--e2);}
-.gt3-card.gt-nudge{animation:coNon .45s;}
-.gt3-frac{display:flex;flex-direction:column;align-items:center;min-width:56px;color:#45362A;font:800 clamp(30px,4.5vmin,44px)/1 'Baloo 2';}
-.gt3-bar{display:block;width:44px;height:5px;border-radius:9px;background:#FF6B81;margin:4px 0;}
-.gt3-voice{width:44px;height:44px;border-radius:50%;border:2.5px solid #E8DFD3;background:#FFF7E8;display:grid;place-items:center;cursor:pointer;box-shadow:var(--e1);}
-.gt3-voice:active{transform:scale(.92);}
-.gt-fprog{padding:6px 12px;border-radius:999px;background:#F3EBDD;font:800 18px/1 'Baloo 2';color:#5C4A3B;}
-.gt3-eq{position:absolute;top:72px;left:50%;transform:translateX(-50%);z-index:6;padding:10px 24px;border-radius:999px;
-  background:#5EC97B;color:#fff;font:800 clamp(22px,3.6vmin,34px)/1 'Baloo 2';box-shadow:var(--e2);border:3px solid #fff;}
-.gt3-cuts{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:flex;gap:12px;padding:10px 16px;border-radius:999px;
-  background:rgba(255,253,248,.92);border:3px solid #fff;box-shadow:var(--e2);}
-.gt-cut3d{display:flex;align-items:center;gap:8px;padding:8px 16px 8px 10px;border-radius:999px;border:3px solid #EADCC8;background:#FFF9F0;
-  color:#45362A;font:800 24px/1 'Baloo 2';cursor:pointer;box-shadow:var(--e1);transition:transform .16s var(--spring),border-color .16s;}
-.gt-cut3d:active{transform:scale(.93);}
-.gt-cut3d.sel{border-color:#F59A1B;background:#FFF0D0;}
-.gt3-serve{position:absolute;right:clamp(22px,3.5vw,44px);bottom:22px;z-index:5;display:flex;align-items:center;gap:10px;padding:14px 26px;
-  border-radius:999px;border:4px solid #fff;background:linear-gradient(140deg,#5EC97B,#38A85B);color:#fff;
-  font:800 24px/1 'Baloo 2';box-shadow:var(--e2);cursor:pointer;transition:transform .16s var(--spring),opacity .2s;}
-.gt3-serve:active{transform:scale(.94);}
-.gt3-serve:disabled{opacity:.42;pointer-events:none;}
-
-/* ============================================================
-   LA CASCADE DE DOMINOS (Créer, 3D physique)
-   ============================================================ */
-.dm-arena{--mine-bg:linear-gradient(180deg,#FAF0E4 0%,#E8D3BA 100%);--mine-card:#FFF9F0;position:relative;padding:0;overflow:hidden;touch-action:none;background:#F4EAE0;}
-.dm-scene{position:absolute;inset:0;}
-.dm-scene canvas{display:block;width:100%;height:100%;}
-.dm-hud[hidden]{display:none;}
-.dm-top{position:absolute;top:14px;left:84px;right:210px;display:flex;align-items:center;gap:12px;z-index:4;pointer-events:none;}
-.dm-top > *{pointer-events:auto;}
-.dm-top .mine-me{position:static;}
-.dm-presets{display:flex;gap:8px;flex-wrap:wrap;}
-.dm-pre{border:2.5px solid #fff;background:rgba(255,253,248,.94);color:#45362A;border-radius:999px;padding:7px 14px;font:700 14px/1 'Baloo 2';box-shadow:var(--e1);cursor:pointer;}
-.dm-pre:active{transform:scale(.94);}
-.dm-count{padding:6px 12px;border-radius:999px;background:rgba(255,253,248,.9);font:700 13px/1 'Baloo 2';color:#6E5C4B;box-shadow:var(--e1);}
-.dm-right{position:absolute;right:16px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;z-index:4;}
-.dm-right .mine-trash{position:static;}
-.dm-go{background:linear-gradient(140deg,#5EC97B,#38A85B) !important;border-color:#fff !important;}
-.dm-go:disabled{opacity:.42;pointer-events:none;}
-.dm-right .sn-tool:disabled{opacity:.38;pointer-events:none;}
-.dm-palette{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:rgba(255,253,248,.94);box-shadow:var(--e2);z-index:4;}
-.dm-tool,.dm-col{width:40px;height:40px;border-radius:50%;border:3px solid #fff;box-shadow:0 2px 5px rgba(69,54,42,.2);cursor:pointer;display:grid;place-items:center;background:#FFF9F0;transition:transform .15s;}
-.dm-tool.sel,.dm-col.sel{transform:scale(1.16);border-color:#45362A;}
-.dm-tool svg{width:28px;height:28px;}

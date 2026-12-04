@@ -287,9 +287,7 @@ function finish(me: State) {
   const stars = me.moves <= me.par * 1.8 ? 3 : me.moves <= me.par * 3.2 ? 2 : 1
   ctx.finish({
     title: kind === 'image' ? 'Image reconstituée !' : 'Nombres remis en ordre !',
-    msg: ctx.duo
-      ? `Bravo à toutes les deux : réussi en ${me.moves} coup${me.moves > 1 ? 's' : ''} !`
-      : `Tu as réussi en ${me.moves} coup${me.moves > 1 ? 's' : ''}`,
+    msg: `Tu as réussi en ${me.moves} coup${me.moves > 1 ? 's' : ''}`,
     stars
   })
 }
@@ -365,7 +363,7 @@ function build(img: string) {
    Le jeu
    ===================================================================== */
 export const taquin: GameDef = {
-  id: 'taquin2', name: 'Puzzle', icon: '🧩', sq: 'sq-sky', cat: 'reflexion', duo: true,
+  id: 'taquin2', name: 'Puzzle', icon: '🧩', sq: 'sq-sky', cat: 'reflexion',
   subtitle: 'Attrape les pièces et reconstruis l\'image',
   hand: () => {
     const shell = sh

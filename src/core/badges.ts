@@ -470,27 +470,7 @@ export const BADGE: Record<string, string> = {
     <circle cx="35" cy="31" r="3.8" fill="none" stroke="${C.sun}" stroke-width="1.6"/>
     <circle cx="24" cy="19.5" r="4.6" fill="#AEB8C2"/>
     <circle cx="24" cy="19.5" r="4.6" fill="none" stroke="#6E7882" stroke-width="1"/>
-    <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`),
-
-  /* Le Goûter : une tarte aux fraises avec une part déjà découpée. */
-  gouter: svg(`
-    <circle cx="22" cy="26" r="16" fill="${C.wood}"/>
-    <circle cx="22" cy="26" r="13" fill="${C.cream}"/>
-    <path d="M22 26L22 10A16 16 0 0 1 38 26Z" fill="${C.cream}" opacity=".35"/>
-    <path d="M26 22L26 7A15 15 0 0 1 41 22Z" fill="${C.wood}"/>
-    <path d="M27.5 20.5L27.5 10A11.5 11.5 0 0 1 38 20.5Z" fill="${C.coral}"/>
-    <circle cx="15" cy="22" r="2.8" fill="${C.coral}"/>
-    <circle cx="16" cy="32" r="2.8" fill="${C.coral}"/>
-    <circle cx="27" cy="33" r="2.8" fill="${C.coral}"/>
-    <circle cx="32" cy="16" r="2.2" fill="${C.pink}"/>`),
-
-  /* Cascade de Dominos : trois dominos colorés en train de basculer en chaîne. */
-  dominos: svg(`
-    <rect x="6" y="13" width="9" height="24" rx="2.5" fill="${C.coral}" transform="rotate(24 10 35)"/>
-    <rect x="19" y="12" width="9" height="25" rx="2.5" fill="${C.sun}" transform="rotate(11 23 35)"/>
-    <rect x="33" y="12" width="9" height="25" rx="2.5" fill="${C.sky}"/>
-    <circle cx="37.5" cy="18.5" r="1.7" fill="${C.white}"/>
-    <circle cx="37.5" cy="30.5" r="1.7" fill="${C.white}"/>`)
+    <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`)
 }
 
 /** Les trois univers de l'accueil, dessinés eux aussi. */

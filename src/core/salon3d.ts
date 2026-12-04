@@ -6,7 +6,7 @@ import { CRANS, braidView } from './braid3d'
 import { Spinner, coast } from './touchcam'
 import { loadBust } from './bust3d'
 import { reflets, salonObjets } from './salonobj3d'
-import { MAX_PINS, RECETTES, type Accessoire, type Coiffure, type Kind, type PinSpec, type Step } from './salon'
+import { RECETTES, type Coiffure, type Kind, type Step } from './salon'
 import type { Stage } from './three3d'
 
 /* Le Salon de coiffure — la scène et les gestes (23 au 25/11).
@@ -32,10 +32,6 @@ export interface SalonOpts {
   /** Une étape commence. `n` : le nombre d'étapes à faire ; `quiet` : reposée toute faite (pas de fête). */
   onStep(i: number, st: Step, n: number, quiet: boolean): void
   sound(b: Bruit, n?: number): void
-  /** Appelé quand la liste des barrettes change (ajout ou retrait au toucher). */
-  onPins?: () => void
-  /** Appelé quand on brosse en mode Salon libre. */
-  onFreeBrush?: () => void
 }
 
 export type Salon = Awaited<ReturnType<typeof createSalon>>
@@ -64,14 +60,7 @@ export async function createSalon(o: SalonOpts) {
   let TIES: V3[] = []
   let sides = new Int8Array(0)
   const envRT = stage.keep(await reflets(THREE, renderer)), env = envRT.texture
-  const { brosse, elastique, barrette } = salonObjets(THREE)
-  /** Mode salon libre : la brosse reste active sans étape ni compteur. */
-  let freeBrush = false
-  /** Barrettes 3D posées dans le repère de la tête (`hairGroup`). */
-  interface LivePin { spec: PinSpec; obj: THREE.Object3D; pop: number }
-  const pins: LivePin[] = []
-  const pinsGroup = new THREE.Group()
-  const pinCaster = new THREE.Raycaster()
+  const { brosse, elastique } = salonObjets(THREE)
   const rings: THREE.Mesh[] = [], bands: THREE.Object3D[] = []
   for (let k = 0; k < 2; k++) {
     const r = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.035, 12, 48), new THREE.MeshBasicMaterial({ color: '#FFC83D', transparent: true, opacity: 0.85, depthTest: false }))
@@ -354,7 +343,7 @@ export async function createSalon(o: SalonOpts) {
   let grab: Grab | null = null
   let handPos: V3 = [0, 0, 0]
   const at = (o: V3, d: V3, t: number): V3 => [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t]
-  const cv = renderer.domElement, sound = o.sound, onPins = o.onPins, onFreeBrush = o.onFreeBrush
+  const cv = renderer.domElement, sound = o.sound
   cv.style.touchAction = 'none'
   /** Le point de la calotte sous le doigt (repère de la tête), ou rien. */
   const capCaster = new THREE.Raycaster()
@@ -420,25 +409,6 @@ export async function createSalon(o: SalonOpts) {
       }
       if (touched) { grab = { ...base, kind: 'rien' }; return }
     }
-    // En mode libre ou coiffure finie, un tap sur une barrette déjà posée la retire
-    if ((etape === 'libre' || etape === 'fini') && pins.length) {
-      const r = renderer.domElement.getBoundingClientRect()
-      pinCaster.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera)
-      const hit = pinCaster.intersectObjects(pins.map(p => p.obj), true)[0]
-      if (hit) {
-        const idx = pins.findIndex(p => {
-          for (let x: THREE.Object3D | null = hit.object; x; x = x.parent) if (x === p.obj) return true
-          return false
-        })
-        if (idx >= 0) {
-          removePinAt(idx)
-          sound('prise')
-          onPins?.()
-          grab = { ...base, kind: 'rien' }
-          return
-        }
-      }
-    }
     // le doigt prend ce qu'il touche VRAIMENT (le père, 23/11) : des cheveux
     // sous le doigt → on les attrape (même tout en bas du dos) ; le corps
     // devant les cheveux, ou le vide → le buste tourne
@@ -446,18 +416,16 @@ export async function createSalon(o: SalonOpts) {
     // (la calotte, ce sont des cheveux aussi : sans elle, le doigt posé sur une
     // chevelure déjà tirée traversait la tête jusqu'aux mèches de devant, et le
     // buste tournait)
-    const canBrush = etape === 'brosser' || freeBrush
-    const coiffe = canBrush || etape === 'rassembler', under = coiffe ? hair.pick(o, d, 0.14, 0.7) : []
+    const coiffe = etape === 'brosser' || etape === 'rassembler', under = coiffe ? hair.pick(o, d, 0.14, 0.7) : []
     let tHair = Infinity
     for (const h of under) tHair = Math.min(tHair, h.t)
     const tBody = coiffe ? bodyRay(e) / R : 0
     if (coiffe && !(tHair - 0.05 <= tBody && tHair < Infinity)) { const p = capPoint(e); if (p) tHair = Math.min(tHair, Math.hypot(p[0] - o[0], p[1] - o[1], p[2] - o[2])) }
     const onHair = tHair < Infinity && tHair - 0.05 <= tBody
-    if (canBrush && onHair) {
+    if (etape === 'brosser' && onHair) {
       grab = { ...base, kind: 'brosse', t: tHair }
       grab.last = at(o, d, grab.t)
       sound('brosse')
-      if (freeBrush) onFreeBrush?.()
       return
     }
     if (etape === 'rassembler' && onHair) {
@@ -554,7 +522,7 @@ export async function createSalon(o: SalonOpts) {
     grab = null
     if (g0.kind === 'tourner') spinner.release(spin, e.timeStamp)
     if (g0.kind === 'brin') tresse.goal = braid!.state.g > 0.5 ? 1 : 0
-    if (g0.kind === 'brosse' && !freeBrush) {
+    if (g0.kind === 'brosse') {
       let n = 0, all = 0
       for (let g = 0; g < hair.G; g++) if (isBack(g)) { all++; if (brushAmt[g] >= BRUSHED) n++ }
       if (n >= all * 0.85) { brushAmt.fill(BRUSHED); o.sound('lisse'); o.after(500, () => { if (etape === 'brosser') next() }) }
@@ -599,7 +567,7 @@ export async function createSalon(o: SalonOpts) {
   }
   /** La pose de la brosse à chaque image. */
   function placeBrush(dt: number, now: number) {
-    const show = etape === 'brosser' || freeBrush
+    const show = etape === 'brosser'
     brush.visible = show && R > 0
     if (!brush.visible) return
     brush.scale.setScalar(R * 1.12)
@@ -684,7 +652,6 @@ export async function createSalon(o: SalonOpts) {
     initial = { pos: hair.pos.slice(), rest: hair.rest.slice(), dir: hair.dirL.slice() }
     rings.forEach(r => hairGroup.add(r))
     bands.forEach(b => { b.visible = false; hairGroup.add(b) })
-    hairGroup.add(pinsGroup)
     buildRaieHint()
     hairGroup.add(raieHint)
     sun.position.set(-1, 2, 1.5)
@@ -701,47 +668,6 @@ export async function createSalon(o: SalonOpts) {
     bands.forEach(b => { b.visible = true })
     renderer.compile(scene, camera)
     bands.forEach(b => { b.visible = false })
-  }
-
-  /** Barrettes 3D : pose, retrait et mise à jour de l'animation d'apparition. */
-  const disposeObj = (obj: THREE.Object3D) => {
-    const geos = new Set<THREE.BufferGeometry>(), mats = new Set<THREE.Material>()
-    obj.traverse(x => {
-      const m = x as THREE.Mesh
-      if (m.geometry) geos.add(m.geometry)
-      if (m.material) (Array.isArray(m.material) ? m.material : [m.material]).forEach(mm => mats.add(mm))
-    })
-    geos.forEach(g => g.dispose())
-    mats.forEach(m => m.dispose())
-  }
-  function addPinSpec(spec: PinSpec, pop = 0) {
-    const obj = barrette(env, spec.k)
-    const n = new THREE.Vector3(...spec.n).normalize()
-    const up = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y)
-    if (up.lengthSq() < 1e-4) up.set(0, 0, 1).addScaledVector(n, -n.z)
-    up.normalize()
-    const right = new THREE.Vector3().crossVectors(up, n).normalize()
-    obj.position.set(...spec.p)
-    obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(right, up, n))
-    pinsGroup.add(obj)
-    pins.push({ spec, obj, pop })
-  }
-  function removePinAt(idx: number) {
-    const [rm] = pins.splice(idx, 1)
-    if (!rm) return
-    pinsGroup.remove(rm.obj)
-    disposeObj(rm.obj)
-  }
-  function clearPins() { while (pins.length) removePinAt(pins.length - 1) }
-
-  /** Ancre une barrette proprement sur le cuir chevelu (jamais flottante dans le vide quand les mèches bougent). */
-  function commitPinOnScalp(kind: Accessoire, scalpPt: V3): boolean {
-    const nVec = surfaceN(scalpPt)
-    const pos: V3 = [scalpPt[0] + nVec.x * 0.055, scalpPt[1] + nVec.y * 0.055, scalpPt[2] + nVec.z * 0.055]
-    addPinSpec({ k: kind, p: pos, n: [nVec.x, nVec.y, nVec.z] }, 1)
-    o.sound('noeud')
-    o.onPins?.()
-    return true
   }
 
   /** La coiffure, finie d'un coup. */
@@ -801,72 +727,13 @@ export async function createSalon(o: SalonOpts) {
     get etape() { return etape },
     get busy() { return grab !== null },
     /** Les cheveux, lâchés ; rien à faire encore. */
-    libre() { freeBrush = false; lacher(); etape = 'libre'; rings.forEach(r => { r.visible = false }); raieHint.visible = false; yawGoal = null },
-    /** Mode Salon libre : cheveux lâchés, brosse et barrettes en toute liberté. */
-    salonLibre() {
-      lacher()
-      freeBrush = true
-      etape = 'libre'
-      rings.forEach(r => { r.visible = false })
-      raieHint.visible = false
-      yawGoal = Math.PI - 0.35
-    },
-    get freeBrush() { return freeBrush },
+    libre() { lacher(); etape = 'libre'; rings.forEach(r => { r.visible = false }); raieHint.visible = false; yawGoal = null },
     /** Une coiffure commence (`done` : elle est là, toute faite). */
     start(id: Coiffure, done = false) {
-      freeBrush = false
       recette = RECETTES.find(r => r.id === id) ?? RECETTES[0]
       lacher()
       if (done) { finie(); setStep(recette.steps.length - 1, true) } else setStep(0)
     },
-    /** Pose une barrette 3D sur la calotte sous le point d'écran (x, y) — projetée sur le crâne pour ne jamais flotter. */
-    placePin(kind: Accessoire, x: number, y: number) {
-      if (!hair || !cap || pins.length >= MAX_PINS) return false
-      const [ro, rd] = simRay({ clientX: x, clientY: y })
-      const tBody = bodyRay({ clientX: x, clientY: y }) / R
-      const cp = capPoint({ clientX: x, clientY: y })
-      if (cp) {
-        const tCap = Math.hypot(cp[0] - ro[0], cp[1] - ro[1], cp[2] - ro[2])
-        if (tCap <= tBody + 0.14) return commitPinOnScalp(kind, cp)
-      }
-      // Si l'enfant lâche sur une mèche près de la tête, on ancre la barrette sur la calotte juste dessous
-      const hairHits = hair.pick(ro, rd, 0.24, 2.5)
-      if (hairHits.length && hairHits[0].t <= tBody + 0.2) {
-        const hp = at(ro, rd, hairHits[0].t)
-        if (Math.hypot(hp[0], hp[1], hp[2]) <= 1.75) {
-          return commitPinOnScalp(kind, cap.surface(hp))
-        }
-      }
-      return false
-    },
-    /** Pose automatique au simple tap sur un bouton barrette : choisit un joli point libre côté visible de la tête. */
-    autoPlacePin(kind: Accessoire) {
-      if (!hair || !cap || pins.length >= MAX_PINS) return false
-      // Direction de la caméra dans le repère de la tête (ce que l'enfant regarde actuellement)
-      const camYaw = -spin.rot
-      const slots = [
-        [0.42, 0.56], [-0.42, 0.56], [0.72, 0.34], [-0.72, 0.34],
-        [0.2, 0.78], [-0.2, 0.78], [0.55, 0.12], [-0.55, 0.12]
-      ]
-      for (let attempt = 0; attempt < slots.length; attempt++) {
-        const [offA, el] = slots[(pins.length + attempt) % slots.length]
-        const a = camYaw + offA
-        const dir: V3 = [Math.sin(a) * Math.cos(el), Math.sin(el), Math.cos(a) * Math.cos(el)]
-        const pt = cap.surface(dir)
-        // Évite de superposer deux barrettes exactement au même endroit
-        const tooClose = pins.some(p => Math.hypot(p.spec.p[0] - pt[0], p.spec.p[1] - pt[1], p.spec.p[2] - pt[2]) < 0.28)
-        if (!tooClose || attempt === slots.length - 1) return commitPinOnScalp(kind, pt)
-      }
-      return false
-    },
-    setPins(list: readonly PinSpec[]) {
-      clearPins()
-      for (const s of list.slice(0, MAX_PINS)) addPinSpec(s, 0)
-    },
-    getPins(): PinSpec[] { return pins.map(x => x.spec) },
-    popPin() { if (!pins.length) return false; removePinAt(pins.length - 1); o.sound('prise'); o.onPins?.(); return true },
-    clearPins() { clearPins(); o.onPins?.() },
-    get pinCount() { return pins.length },
     setColor(hex: string) { view!.setColor(hex); braid!.setColor(hex); cap!.setColor(hex); paintScalp(hex) },
     /** La tête se tourne vers ce lacet (0 : le visage vers nous), doucement. */
     lookAt(yaw: number) { yawGoal = yaw },
@@ -968,17 +835,10 @@ export async function createSalon(o: SalonOpts) {
         }
         if (braid?.mesh.visible) { moveBraid(dt); braid.update(); if (bands[0].visible) { bandPop[0] -= dt * 2.5; placeBraidBand() } } else bands.forEach((b, a) => { if (b.visible && (bandPop[a] > 0 || !bandSet[a])) { placeBand(a, dt); bandSet[a] = bandPop[a] <= 0 && arrived(a) } })
         placeBrush(dt, now)
-        for (const p of pins) {
-          if (p.pop > 0) {
-            p.pop = Math.max(0, p.pop - dt * 3.2)
-            p.obj.scale.setScalar(1 + Math.sin(p.pop * Math.PI) * 0.45)
-          }
-        }
         view.update()
       }
     },
     dispose() {
-      clearPins()
       cv.removeEventListener('pointerdown', down)
       cv.removeEventListener('pointermove', moving)
       cv.removeEventListener('pointerup', up)

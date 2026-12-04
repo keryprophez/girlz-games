@@ -341,12 +341,9 @@ function newRound(me: State) {
   const keep = me.lives.flatMap(l => [...l.a, ...l.b])
   for (const root of [me.A, me.B]) {
     for (const m of bake(T, me.U, root, m => keep.some(k => isIn(m, k)))) me.trash.push(m.geometry)
-    // Les petites instances (piquets, roseaux, pommes) ne projettent pas d'ombre vues de loin
-    root.traverse(o => { if ((o as import('three').InstancedMesh).isInstancedMesh) o.castShadow = false })
   }
   me.phase = 'look'
   me.draw = true
-  me.stage.renderer.shadowMap.needsUpdate = true
   paintPips(me)
 }
 
@@ -481,11 +478,7 @@ function step(me: State, dt: number) {
       o.rotation.z = (o.userData.z0 as number) + k
     }
   }
-  const moving = me.drag || me.vRot !== 0 || me.lives.some(l => l.shake > 0) || me.phase !== 'look'
-  if (moving) {
-    me.busy = me.t + 0.3
-    me.stage.renderer.shadowMap.needsUpdate = true
-  }
+  if (me.drag || me.vRot !== 0 || me.lives.some(l => l.shake > 0) || me.phase !== 'look') me.busy = me.t + 0.3
   // L'outro : les deux fermes se rejoignent, n'en font plus qu'une, et font la fête
   if (me.phase === 'outro' && me.round >= ROUNDS) {
     me.outroT += dt
@@ -559,10 +552,7 @@ export const differences: GameDef = {
         import('three/examples/jsm/utils/BufferGeometryUtils.js')
       ])
       if (dead || !stage.alive) { stage.dispose(); return }
-      // 1024×1024 + ombres à la demande + micro-détails masqués : 4× moins de pixels d'ombre sur tablette
-      if (stage.sun) stage.sun.shadow.mapSize.set(1024, 1024)
-      stage.renderer.shadowMap.autoUpdate = false
-      farm.detail(false)
+      if (stage.sun) stage.sun.shadow.mapSize.set(2048, 2048)
       // Le modèle reste dans la scène (il sera libéré avec elle), mais ne se dessine pas
       farm.root.visible = false
       const kit = critterKit(T)

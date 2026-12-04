@@ -100,23 +100,6 @@ describe('mine : garder, relire', () => {
     const full = mine('cartable', { storage: () => ({ ...s, setItem: () => { throw new Error('plein') } }) })
     expect(() => { full.write('jade', 1); full.setPhoto('jade', 'x'); full.setLast('jade') }).not.toThrow()
   })
-  it('prévient une seule fois quand le stockage est plein, puis réarme après une écriture réussie', () => {
-    const { s } = memory()
-    let plein = true
-    let alertes = 0
-    const b = mine('cartable', {
-      storage: () => ({ ...s, setItem: (k: string, v: string) => { if (plein) throw new Error('plein'); s.setItem(k, v) } }),
-      onFull: () => alertes++
-    })
-    b.write('jade', 1)
-    b.write('jade', 2)
-    expect(alertes).toBe(1)
-    plein = false
-    b.write('jade', 3)
-    plein = true
-    b.write('jade', 4)
-    expect(alertes).toBe(2)
-  })
 })
 
 describe('twoTaps : la poubelle à deux touchers', () => {

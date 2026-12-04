@@ -20,7 +20,6 @@ export const FW = 1500
 export const FH = 1000
 export const MAX_OBJETS = 40
 export const MAX_VOIX = 5
-export const MAX_PHOTOS = 6
 
 export type Etat = 'brouillon' | 'cachetee' | 'postee' | 'ouverte' | 'gardee'
 export interface XY { x: number; y: number }
@@ -30,9 +29,7 @@ export interface Texte extends Pose { k: 'texte'; t: string; couleur: string; po
 export interface Gomme extends Pose { k: 'gomme'; src: string }
 /** `cle` : sa clé R2, posée par le coffre en ligne (une voix qui l'a n'est jamais renvoyée). */
 export interface Vocal extends Pose, Son { k: 'voix'; cle?: string }
-/** Une photo d'une création (Atelier, Ferme, Coiffure, Poterie…), collée en polaroïd. */
-export interface Photo extends Pose { k: 'photo'; image: Blob; cle?: string; legende?: string }
-export type Objet = Texte | Gomme | Vocal | Photo
+export type Objet = Texte | Gomme | Vocal
 
 /** `timbre` : '' tant qu'il n'est pas collé. */
 export interface Enveloppe { couleur: string; cachet: string; timbre: string }

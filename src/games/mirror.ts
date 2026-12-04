@@ -73,9 +73,6 @@ interface State {
   hard: boolean
   /** Les perles montrées fausses par la dernière validation (elles clignotent). */
   flagged: Set<number>
-  /** Rendu à la demande : on redessine plein régime tant que quelque chose bouge. */
-  draw: boolean
-  shadowDirty: boolean
 }
 
 let me_: State | null = null
@@ -184,8 +181,6 @@ function selectColor(me: State, id: ColorId, sound = true) {
     p.btn.classList.toggle('sel', on)
   }
   if (sound) sfx('click', { vol: 0.4 })
-  me.draw = true
-  me.shadowDirty = true
 }
 
 /* ---------- Une manche ---------- */
@@ -244,10 +239,7 @@ function startRound(me: State) {
   const spots = potSpots(rd.pots.length)
   rd.pots.forEach((id, k) => {
     const [x, z] = spots[k]
-    const pot = beadPot(T, hex(id), {
-      radius: POT_R, bead: me.pitch * 0.92,
-      count: rd.pots.length > 3 ? 38 : 48, calm: true, detail: rd.pots.length > 3 ? 'tiny' : 'lite'
-    })
+    const pot = beadPot(T, hex(id), { radius: POT_R, bead: me.pitch * 0.92 })
     pot.group.position.set(x, 0, z)
     pot.group.rotation.y = Math.random() * 6.28
     st.scene.add(pot.group)
@@ -268,8 +260,6 @@ function startRound(me: State) {
   paintDots(me)
   me.phase = 'intro'
   me.pt = 0
-  me.draw = true
-  me.shadowDirty = true
 }
 
 /** Pose ou retire la perle d'une case du côté à compléter. */
@@ -281,14 +271,12 @@ function touchCell(me: State, c: number, r: number, erase: boolean) {
     me.state[i] = null
     me.flagged.delete(i)
     board.take(c, r)
-    me.draw = me.shadowDirty = true
     sfx('pluck', { vol: 0.35, rate: 1.5 })
     return
   }
   if (me.state[i]) return
   me.state[i] = me.color
   board.put(c, r, hex(me.color), { drop: 2.4 })
-  me.draw = me.shadowDirty = true
   // À la flamme, rien ne trahit une perle fausse avant la validation
   if (me.color !== wantAt(me.rd, c, r) && !me.hard) {
     // Pas de sanction : elle se pose, elle clignote, on la retire d'un toucher
@@ -493,7 +481,7 @@ export const mirror: GameDef = {
       root: c.root, running: true, rounds, round: 0, rd: rounds[0], mistakes: 0, phase: 'load', pt: 0,
       state: [], color: rounds[0].pots[0], stage: null, T: null, fx: null, board: null, threads: [], pots: [],
       iron: null, strokes: new Map(), ray: null, pitch: 1, fly: null,
-      hard: c.tier === 'exp', flagged: new Set(), draw: true, shadowDirty: true
+      hard: c.tier === 'exp', flagged: new Set()
     }
     me_ = me
     paintDots(me)
@@ -562,22 +550,7 @@ export const mirror: GameDef = {
           me.board?.dispose()
         }
       })
-      stage.onResize = () => { frame(me); placePots(me); me.draw = true }
-      // Ombres et rendu à la demande : au repos (réflexion), ~10 FPS sans passe d'ombre
-      stage.renderer.shadowMap.autoUpdate = false
-      let lastDraw = 0
-      stage.render = () => {
-        const now = performance.now()
-        const active = me.phase !== 'play' || !!me.board?.busy || me.pots.some(p => p.pot.moving)
-        if (active || me.shadowDirty) {
-          stage.renderer.shadowMap.needsUpdate = true
-          me.shadowDirty = false
-        }
-        if (!me.draw && !active && now - lastDraw < 100) return
-        stage.renderer.render(stage.scene, stage.camera)
-        lastDraw = now
-        me.draw = false
-      }
+      stage.onResize = () => { frame(me); placePots(me) }
       hideLoader()
       startRound(me)
       stage.start(dt => { if (me_ === me && me.running) step(me, dt) })

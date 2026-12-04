@@ -37,13 +37,12 @@ const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH }
     : existsSync(local) ? { executablePath: local }
     : { channel: 'chrome' }),
-  args: ['--no-sandbox', '--mute-audio']
+  args: ['--no-sandbox']
 })
 const ctx = await browser.newContext({
   viewport: { width: 1280, height: 800 }, // Galaxy Tab A9+ en paysage (CSS px)
   serviceWorkers: 'block'
 })
-await ctx.addInitScript(() => { try { window.speechSynthesis.speak = () => {} } catch { /* */ } })
 const page = await ctx.newPage()
 const pageErrors = []
 page.on('pageerror', e => pageErrors.push(e.message))

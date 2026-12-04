@@ -317,21 +317,15 @@ export function mountJigsaw(ctx: GameContext, holder: HTMLElement, first: Promis
     const vw = m.view
     const put: { x: number; z: number }[] = []
     const order = m.pieces.slice().sort(() => Math.random() - 0.5)
-    for (let idx = 0; idx < order.length; idx++) {
-      const p = order[idx]
-      // À deux : moitié des pièces à gauche, moitié à droite pour que les deux sœurs piochent sans se gêner
-      const side = ctx.duo ? (idx % 2 === 0 ? -1 : 1) : 0
-      const xMin = side < 0 ? vw.minX : side > 0 ? exX : vw.minX
-      const xMax = side < 0 ? -exX : side > 0 ? vw.maxX : vw.maxX
+    for (const p of order) {
       let at: { x: number; z: number } | null = null
       for (let sep = 1.4; sep >= 0.6 && !at; sep -= 0.1) {
         for (let t = 0; t < 140 && !at; t++) {
-          const x = xMin < xMax ? xMin + Math.random() * (xMax - xMin) : vw.minX + Math.random() * (vw.maxX - vw.minX)
-          const z = vw.minZ + Math.random() * (vw.maxZ - vw.minZ)
+          const x = vw.minX + Math.random() * (vw.maxX - vw.minX), z = vw.minZ + Math.random() * (vw.maxZ - vw.minZ)
           if (ok(x, z) && put.every(q => Math.hypot(q.x - x, q.z - z) >= sep * m.s)) at = { x, z }
         }
       }
-      at ??= { x: (side || (Math.random() < 0.5 ? -1 : 1)) * (exX + m.s * 0.2), z: (Math.random() - 0.5) * BH }
+      at ??= { x: (Math.random() < 0.5 ? -1 : 1) * (exX + m.s * 0.2), z: (Math.random() - 0.5) * BH }
       put.push(at)
       p.goal.x = p.x = at.x
       p.goal.z = p.z = at.z
@@ -480,7 +474,7 @@ export function mountJigsaw(ctx: GameContext, holder: HTMLElement, first: Promis
     ;[523.25, 659.25, 783.99, 1046.5].forEach((f, k) => tone(f, 0.28, 'sine', 0.09, 0.35 + k * 0.12))
     ctx.finish({
       title: 'Puzzle terminé !',
-      msg: ctx.duo ? `Bravo à toutes les deux : les ${m.n} pièces sont posées !` : `Tu as posé les ${m.n} pièces`,
+      msg: `Tu as posé les ${m.n} pièces`,
       stars: 3,
       score: m.n,
       scoreIcon: ICON.piece,

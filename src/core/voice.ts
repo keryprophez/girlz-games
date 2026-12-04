@@ -25,10 +25,7 @@ let pending = 0
 let unlocked = false
 
 const synth = (): SpeechSynthesis | null => {
-  try {
-    if ((window as unknown as { __BOT?: boolean }).__BOT) return null
-    return 'speechSynthesis' in window ? window.speechSynthesis : null
-  } catch { return null }
+  try { return 'speechSynthesis' in window ? window.speechSynthesis : null } catch { return null }
 }
 
 function pickFrVoice() {

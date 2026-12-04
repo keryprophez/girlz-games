@@ -328,14 +328,6 @@ const STAGE = {
   },
   letters: { wait: 4000 },
   sentences: { wait: 4000 },
-  gouter: { tier: 'med', wait: 2200 },
-  dominos: {
-    ready: () => !!window.__dm, wait: 1200,
-    act: async p => {
-      await p.evaluate(() => { window.__dm.open('jade'); window.__dm.preset('spiral') })
-    },
-    after: 1200
-  },
   // Créer
   dressup: { ready: () => window.__du && window.__du.ready, wait: 2500, zoom: 1.5, cx: 0.335, cy: 0.56 },
   // Un collier bien commencé sur le fil (le motif de la maquette), le boîtier à côté
@@ -463,10 +455,10 @@ for (let i = 0; ; i++) {
 const local = '/opt/pw-browsers/chromium'
 const browser = await chromium.launch({
   ...(existsSync(local) ? { executablePath: local } : { channel: 'chrome' }),
-  args: ['--mute-audio', '--use-gl=swiftshader', '--enable-unsafe-swiftshader']
+  args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']
 })
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1.5, serviceWorkers: 'block' })
-await ctx.addInitScript(() => { window.__BOT = true; try { window.speechSynthesis.speak = () => {} } catch { /* */ } })
+await ctx.addInitScript(() => { window.__BOT = true })
 const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', e => errors.push(e.message))

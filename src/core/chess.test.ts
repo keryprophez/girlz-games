@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  LESSONS, ORDER, allLegal, at, build, chain, checkers, fromFen, hanging, inCheck, isHome, isInsufficient, isLegal, isMate, isStale,
+  LESSONS, ORDER, allLegal, at, build, chain, checkers, fromFen, inCheck, isHome, isLegal, isMate, isStale,
   kingSq, legal, lessonRank, matesIn1, nameOf, pawnStuck, perft, plan, play, pseudo, rankOf, reply, starsFor,
   startPos, type Exo, type Move
 } from './chess'
@@ -255,13 +255,5 @@ describe('les exercices', () => {
     expect(starsFor(2)).toBe(3)
     expect(starsFor(3)).toBe(2)
     expect(starsFor(7)).toBe(1)
-  })
-  it('partie à deux : matériel insuffisant et pièces en prise (aide fleur)', () => {
-    expect(isInsufficient(fromFen('4k3/8/8/8/8/8/8/4K3 w - -').board)).toBe(true)
-    expect(isInsufficient(fromFen('4k3/8/8/8/8/8/2N5/4K3 w - -').board)).toBe(true)
-    expect(isInsufficient(fromFen('4k3/8/8/8/8/8/2R5/4K3 w - -').board)).toBe(false)
-    // Dame blanche en d4 attaquée par tour noire en d8 et non défendue ; pion e2 défendu par roi e1
-    const pos = fromFen('3rk3/8/8/8/3Q4/8/4P3/4K3 w - -')
-    expect(hanging(pos)).toEqual([at('d4')])
   })
 })

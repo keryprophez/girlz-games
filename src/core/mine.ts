@@ -1,7 +1,6 @@
 import type { GameContext } from './types'
 import type { Stage } from './three3d'
 import { sfx } from './sfx'
-import { toast } from './utils'
 
 /* « Une création par fille » (27/10) — ce que la Ferme à construire, Mon
    cartable et les Monuments recopiaient chacun :
@@ -59,30 +58,21 @@ export interface Box {
 }
 
 /** Le coffre de `game` : ses clés sont `ferme:<game>:…`. */
-export function mine(game: string, o: { delay?: number; storage?: () => StorageLike; onFull?: () => void } = {}): Box {
+export function mine(game: string, o: { delay?: number; storage?: () => StorageLike } = {}): Box {
   const delay = o.delay ?? 300
   const store = o.storage ?? (() => localStorage)
-  const onFull = o.onFull ?? (() => toast('⚠️ Mémoire pleine : la création n\'est plus enregistrée'))
   const key = (w: Who) => `ferme:${game}:${w}`
   const photoKey = (w: Who, sub?: string) => `ferme:${game}:photo:${w}${sub ? ':' + sub : ''}`
   const lastKey = `ferme:${game}:qui`
-  let warned = false
   const get = (k: string) => { try { return store().getItem(k) } catch { return null } }
-  // Plein (ou interdit) : la création reste à l'écran, mais on prévient une fois (comme backup.ts)
-  const set = (k: string, v: string, loud = false) => {
-    try {
-      store().setItem(k, v)
-      if (loud) warned = false
-    } catch {
-      if (loud && !warned) { warned = true; onFull() }
-    }
-  }
+  // Plein (ou interdit) : tant pis, la création reste à l'écran
+  const set = (k: string, v: string) => { try { store().setItem(k, v) } catch { /* plein */ } }
   const del = (k: string) => { try { store().removeItem(k) } catch { /* rien */ } }
   let pending: { w: Who; data: unknown } | null = null
   let timer: ReturnType<typeof setTimeout> | null = null
   const write = (w: Who, data: unknown) => {
     const v = typeof data === 'function' ? (data as () => unknown)() : data
-    set(key(w), JSON.stringify(v), true)
+    set(key(w), JSON.stringify(v))
   }
   const flush = () => {
     if (timer !== null) clearTimeout(timer)

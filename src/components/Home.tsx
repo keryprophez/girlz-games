@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
 import { useFerme } from '../core/store'
-import { WORLDS, preloadGame } from '../games'
+import { WORLDS } from '../games'
 import { sFlip } from '../core/audio'
 import { VoiceStudio } from './VoiceStudio'
 import { TimerButton } from './PlayTimer'
-import { ParentButton } from './ParentCorner'
 import { ICON, starsHTML } from '../core/icons'
 import { BADGE, WORLD_BADGE } from '../core/badges'
 import { POSTERS } from '../core/posters'
@@ -34,31 +33,25 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
     try { localStorage.setItem(WORLD_KEY, id) } catch { /* stockage refusé */ }
   }
 
-  /* Ouvrir un jeu : transition 100 % GPU (échelle uniforme — zéro déformation de
-     l'affiche — puis fondu doux quand le jeu ou le choix de niveau est peint). */
+  /* Ouvrir un jeu (23/09) : la vignette touchée grandit jusqu'à remplir
+     l'écran, puis le jeu apparaît dessous — on VOIT où on entre. */
   const launching = useRef(false)
   const launch = (tile: HTMLElement, id: string, sq: string, badge: string) => {
     if (launching.current) return
     launching.current = true
-    preloadGame(id)
     sFlip()
     const from = (tile.querySelector('.sq, .gc-img') || tile).getBoundingClientRect()
-    const vw = Math.max(1, window.innerWidth), vh = Math.max(1, window.innerHeight)
-    // Échelle UNIFORME (préserve le ratio de l'affiche : plus jamais d'image écrasée)
-    const s = Math.max(0.12, Math.min(from.width / vw, from.height / vh))
-    const dx = (from.left + from.width / 2) - vw / 2
-    const dy = (from.top + from.height / 2) - vh / 2
     const z = document.createElement('div')
     z.className = 'gc-zoom sq ' + sq
+    // L'affiche grandit jusqu'à remplir l'écran ; sans affiche, la vignette
     if (POSTERS.has(id)) z.style.background = `center/cover no-repeat url("${posterUrl(id)}")`
     else z.innerHTML = `<span class="gc-zoom-badge">${badge}</span>`
-    z.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${s})`
-    z.style.opacity = '0.85'
+    Object.assign(z.style, { left: from.left + 'px', top: from.top + 'px', width: from.width + 'px', height: from.height + 'px' })
     document.body.appendChild(z)
     requestAnimationFrame(() => requestAnimationFrame(() => z.classList.add('go')))
-    window.setTimeout(() => { launching.current = false; onPlay(id) }, 260)
-    window.setTimeout(() => z.classList.add('out'), 380)
-    window.setTimeout(() => z.remove(), 660)
+    window.setTimeout(() => { launching.current = false; onPlay(id) }, 380)
+    window.setTimeout(() => z.classList.add('out'), 520)
+    window.setTimeout(() => z.remove(), 1000)
   }
 
   return (
@@ -72,7 +65,6 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
           <div className="stat"><button onClick={() => store.toggleSound()}><Svg html={store.sound ? ICON.sound : ICON.mute} /></button></div>
           <div className="stat"><button onClick={() => setVoicesOpen(true)} title="Voix de la famille"><Svg html={ICON.mic} /></button></div>
           <TimerButton />
-          <ParentButton />
         </div>
       </div>
 
@@ -91,8 +83,6 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
           const best = store.best[g.id] || 0
           return (
             <button className={'gc' + (POSTERS.has(g.id) ? ' gc-poster' : '')} key={g.id} data-id={g.id}
-              onPointerEnter={() => preloadGame(g.id)}
-              onPointerDown={() => preloadGame(g.id)}
               onClick={e => launch(e.currentTarget, g.id, g.sq, BADGE[g.id] || g.icon)}>
               {POSTERS.has(g.id)
                 ? <img className="gc-img" src={posterUrl(g.id)} alt="" draggable={false} />

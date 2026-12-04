@@ -1,9 +1,10 @@
 /* 🎨 LE DEVINEUR de « Devine mon dessin » (8/10, le père : « DEVINE MON
    DESSIN ! ») : le chat de la ferme regarde le dessin et dit ce qu'il y voit.
-   C'est Claude (l'API d'Anthropic) qui regarde : le dessin, réduit, sans prénom,
-   sans voix, sans photo (première exception à la règle 3, choisie par le père
-   le 8/10). Anthropic efface ce qu'on lui envoie sous 30 jours et ne s'en sert
-   pas pour entraîner ses modèles.
+   C'est Claude (l'API d'Anthropic) qui regarde : le SEUL endroit de l'app
+   où quelque chose quitte la tablette — le dessin, réduit, sans prénom, sans
+   voix, sans photo (exception à la règle 3 choisie par le père le 8/10).
+   Anthropic efface ce qu'on lui envoie sous 30 jours et ne s'en sert pas
+   pour entraîner ses modèles.
 
    - Le jeu envoie le dessin à NOTRE Worker (`/api/devine`, derrière le code
      d'accès de l'app) ; c'est lui qui appelle Claude avec la clé du père,

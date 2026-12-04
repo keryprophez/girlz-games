@@ -64,14 +64,14 @@ const browser = await chromium.launch({
   ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH }
     : existsSync(local) ? { executablePath: local }
     : { channel: 'chrome' }),
-  args: ['--no-sandbox', '--mute-audio', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
+  args: ['--no-sandbox', '--use-gl=swiftshader', '--enable-unsafe-swiftshader',
     '--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', `--use-file-for-fake-audio-capture=${FAKE_VOICE}`]
 })
 const ctx = await browser.newContext({
   viewport: { width: 900, height: 640 },
   serviceWorkers: 'block' // sa maj auto recharge la page en plein test (piège connu)
 })
-await ctx.addInitScript(() => { window.__BOT = true; try { window.speechSynthesis.speak = () => {} } catch { /* */ } })
+await ctx.addInitScript(() => { window.__BOT = true })
 const page = await ctx.newPage()
 // THROTTLE=4 npm run test:play → processeur ralenti ×4, pour jouer comme sur
 // le serveur d'intégration (plus lent que la session : pilotes à éprouver)
@@ -2531,21 +2531,6 @@ await scenario('coiffure', async () => {
   await page.waitForTimeout(800)
   await page.evaluate(() => window.__cf.dbg.etapeA('raie'))
   await jusqua('rassembler')
-  // Le miroir + le salon libre + une barrette posée et sauvegardée
-  await page.locator('#cfMirror').click({ force: true })
-  await page.waitForFunction(() => window.__cf.mirror, null, { timeout: 5000 })
-  await page.locator('#cfLibre').click({ force: true })
-  await page.waitForFunction(() => window.__cf.phase === 'salon', null, { timeout: 5000 })
-  await page.waitForTimeout(500)
-  const posed = await page.evaluate(() => {
-    const p = window.__cf.dbg.proj(0, 2)
-    return window.__cf.placePin('etoile', p.x, p.y)
-  })
-  if (!posed || (await page.evaluate(() => window.__cf.pins)) !== 1) throw new Error('la barrette ne se pose pas sur les cheveux')
-  // Un simple tap sur une barrette la pose aussi sur la tête
-  await page.locator('.cf-pin[data-pin="fleur"]').click({ force: true })
-  await page.waitForFunction(() => window.__cf.pins === 2, null, { timeout: 5000 })
-  if ((await page.evaluate(() => window.__cf.saved.pins?.length ?? 0)) !== 2) throw new Error('les barrettes ne sont pas sauvegardées')
 })
 
 await scenario('cache-cache-jour', () => cacheCache('easy', 'Tout le monde est trouvé'))
@@ -2811,54 +2796,6 @@ await scenario('courrier-lettre', async () => {
   await page.locator('#coSouv').click()
   await page.waitForFunction(() => window.__co.ecran === 'souvenirs' && document.querySelectorAll('.co-sou-l').length === 1, null, { timeout: 8000 })
     .catch(() => { throw new Error('la lettre gardée n’est pas dans les Souvenirs') })
-})
-
-await scenario('gouter-complet', async () => {
-  await openGame('Le Goûter', '__gt', 'easy')
-  // Vérifie le vrai geste de découpe au doigt sur la première manche partage
-  const firstPhase = await page.evaluate(() => window.__gt?.phase)
-  if (firstPhase === 'cut') {
-    const box = await page.locator('.gt3-scene canvas').boundingBox()
-    await page.mouse.move(box.x + box.width * 0.36, box.y + box.height * 0.62)
-    await page.mouse.down()
-    await page.mouse.move(box.x + box.width * 0.64, box.y + box.height * 0.62, { steps: 10 })
-    await page.mouse.up()
-    await page.waitForTimeout(260)
-    const afterSlash = await page.evaluate(() => window.__gt?.slices ?? 0)
-    if (afterSlash < 2) throw new Error(`trancher au doigt ne coupe pas le gâteau (${afterSlash} part)`)
-  }
-  for (let i = 0; i < 16; i++) {
-    if (await page.locator('#result.show').isVisible()) break
-    await page.waitForFunction(() => !window.__gt || window.__gt.phase !== 'celebrate', null, { timeout: 15000 })
-    if (await page.evaluate(() => !window.__gt || window.__gt.phase === 'done')) break
-    const ok = await page.evaluate(() => window.__gt?.solve())
-    if (!ok) break
-    await page.waitForTimeout(1800)
-  }
-  await page.waitForSelector('#result.show', { timeout: 15000 })
-})
-
-await scenario('dominos-cascade', async () => {
-  await openGame('Cascade de Dominos', '__dm')
-  await page.waitForSelector('.dm-card[data-who="jade"]', { state: 'visible', timeout: 10000 })
-  await page.locator('.dm-card[data-who="jade"]').click()
-  await page.waitForFunction(() => window.__dm.phase === 'build' && window.__dm.count >= 20, null, { timeout: 10000 })
-  // Efface la table (2 touchers) et vérifie que tracer AU DOIGT pose vraiment des dominos qui tombent !
-  await page.locator('#dmTrash').click({ force: true })
-  await page.locator('#dmTrash').click({ force: true })
-  await page.waitForFunction(() => window.__dm.count === 0, null, { timeout: 5000 })
-  const box = await page.locator('.dm-scene canvas').boundingBox()
-  await page.mouse.move(box.x + box.width * 0.24, box.y + box.height * 0.56)
-  await page.mouse.down()
-  for (let i = 1; i <= 18; i++) {
-    await page.mouse.move(box.x + box.width * (0.24 + i * 0.028), box.y + box.height * (0.56 + Math.sin(i * 0.35) * 0.08))
-  }
-  await page.mouse.up()
-  await page.waitForFunction(() => window.__dm.count >= 10, null, { timeout: 5000 })
-  await page.locator('#dmPlay').click()
-  await page.waitForFunction(() => window.__dm.fallen >= 10, null, { timeout: 35000, polling: 300 })
-  await page.locator('#dmReset').click()
-  await page.waitForFunction(() => window.__dm.phase === 'build', null, { timeout: 5000 })
 })
 
 await browser.close()

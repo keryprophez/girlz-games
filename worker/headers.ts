@@ -6,8 +6,8 @@
 // requêtes du compte.
 //
 // Pas de Content-Security-Policy ni de Permissions-Policy (contrairement à
-// food-coach) : l'app se sert du micro (l'Animal qui répète, le Courrier),
-// d'images en `data:` et `blob:`, de sons en `blob:` — et le smoke
+// food-coach) : l'app se sert du micro (l'Animal qui répète, les bougies de la
+// Pâtisserie), d'images en `data:` et `blob:`, de sons en `blob:` — et le smoke
 // et les bots tournent sous `vite preview`, sans ces en-têtes : une règle trop
 // stricte casserait un jeu sans qu'aucun test ne le voie.
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {

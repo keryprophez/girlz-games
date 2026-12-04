@@ -440,7 +440,7 @@ export function beadPot(T: T3, hex: number, o: { radius: number; bead: number; c
     new T.Vector2(R, H * 0.92), new T.Vector2(R - wall * 0.2, H), new T.Vector2(R - wall, H * 0.95),
     new T.Vector2(R - wall * 1.4, H * 0.3), new T.Vector2(R * 0.72, wall), new T.Vector2(0, wall)
   ]
-  const bowlGeo = new T.LatheGeometry(prof, 28)
+  const bowlGeo = new T.LatheGeometry(prof, 40)
   const bowlMat = new T.MeshPhysicalMaterial({ color: 0xF4F1EC, roughness: 0.25, clearcoat: 0.5, side: T.DoubleSide })
   const bowl = new T.Mesh(bowlGeo, bowlMat)
   bowl.castShadow = true
@@ -476,12 +476,11 @@ export function beadPot(T: T3, hex: number, o: { radius: number; bead: number; c
     m4.compose(pp, qq, ss)
     heap.setMatrixAt(j, m4)
   })
-  // Le bol projette déjà l'ombre du pot : inutile de rastériser 70 perles en vrac dans la shadow map
-  heap.castShadow = false
+  heap.castShadow = true
   heap.receiveShadow = true
   lift.add(heap)
   // L'anneau de la couleur choisie : il brille autour de la lèvre
-  const ringGeo = new T.TorusGeometry(R * 1.08, R * 0.065, 10, 40)
+  const ringGeo = new T.TorusGeometry(R * 1.08, R * 0.065, 10, 56)
   ringGeo.rotateX(Math.PI / 2)
   const ringMat = new T.MeshStandardMaterial({ color: 0xF59A1B, emissive: 0xF08A00, emissiveIntensity: 0.8, roughness: 0.4, transparent: true, opacity: 0 })
   const ring = new T.Mesh(ringGeo, ringMat)

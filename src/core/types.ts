@@ -103,10 +103,3 @@ export interface GameDef {
   /** Monte le jeu dans root et renvoie une fonction de nettoyage idempotente. */
   mount(ctx: GameContext): () => void
 }
-
-/** Entrée légère du catalogue (`src/games/index.ts`) : tout ce qu'il faut pour
-    l'accueil et l'ouverture du jeu, sans charger le module du jeu ni ses
-    moteurs 3D avant qu'il ne soit ouvert. */
-export type GameEntry = Omit<GameDef, 'hand' | 'mount'> & {
-  load(): Promise<GameDef>
-}

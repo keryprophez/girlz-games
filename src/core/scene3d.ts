@@ -39,98 +39,34 @@ export interface DecorItem {
   tint?: number
 }
 
-/** Pose une liste de modèles dans la scène ; renvoie le groupe (déjà ajouté).
-    Tout modèle posé deux fois ou plus (même kit/teinte) est automatiquement
-    instancié (`InstancedMesh`) : 60 sapins ne coûtent plus que quelques appels
-    de dessin sur tablette. */
+/** Pose une liste de modèles dans la scène ; renvoie le groupe (déjà ajouté). */
 export async function decor(stage: Stage, items: DecorItem[]): Promise<import('three').Group> {
   const { T, scene } = stage
   const group = new T.Group()
-  const buckets = new Map<string, DecorItem[]>()
-  for (const it of items) {
-    const key = `${it.model}|${it.shade ?? ''}|${it.tint ?? ''}`
-    let list = buckets.get(key)
-    if (!list) buckets.set(key, list = [])
-    list.push(it)
-  }
-  const applyTint = (g: import('three').Object3D, shade?: number, tintHex?: number) => {
-    if ((shade === undefined || shade === 1) && tintHex === undefined) return
-    const tint = tintHex !== undefined ? new T.Color(tintHex) : null
-    g.traverse((o: import('three').Object3D) => {
-      const m = o as import('three').Mesh
-      if (!m.isMesh) return
-      const mats = Array.isArray(m.material) ? m.material : [m.material]
-      const next = mats.map(src => {
-        const mat = (src as import('three').MeshStandardMaterial).clone()
-        if (shade !== undefined) mat.color.multiplyScalar(shade)
+  const loaded = await Promise.all(items.map(async it => {
+    const [kit, name] = it.model.split('/')
+    const g = await loadModel(kit, name)
+    fitModel(T, g, it.size)
+    if ((it.shade !== undefined && it.shade !== 1) || it.tint !== undefined) {
+      // Les matériaux sont partagés avec le prototype en cache : on les clone
+      const tint = it.tint !== undefined ? new T.Color(it.tint) : null
+      g.traverse((o: import('three').Object3D) => {
+        const m = o as import('three').Mesh
+        if (!m.isMesh) return
+        const mat = (m.material as import('three').MeshStandardMaterial).clone()
+        if (it.shade !== undefined) mat.color.multiplyScalar(it.shade)
         if (tint) mat.color.multiply(tint)
-        return mat
+        m.material = mat
       })
-      m.material = Array.isArray(m.material) ? next : next[0]
-    })
-  }
-  const built = await Promise.all([...buckets.values()].map(async list => {
-    const first = list[0]
-    const [kit, name] = first.model.split('/')
-    const proto = await loadModel(kit, name)
-    applyTint(proto, first.shade, first.tint)
-    if (list.length === 1) {
-      fitModel(T, proto, first.size)
-      const box = new T.Box3().setFromObject(proto)
-      proto.position.set(first.x, -box.min.y, first.z)
-      proto.rotation.y = first.rot ?? Math.random() * Math.PI * 2
-      return [proto as import('three').Object3D]
     }
-    proto.updateWorldMatrix(true, true)
-    const box = new T.Box3().setFromObject(proto)
-    const sz = box.getSize(new T.Vector3())
-    const maxDim = Math.max(sz.x, sz.y, sz.z) || 1
-    const minY = box.min.y
-    const parts: { mesh: import('three').Mesh; rel: import('three').Matrix4 }[] = []
-    proto.traverse(o => {
-      const m = o as import('three').Mesh
-      if (m.isMesh && m.geometry && !Array.isArray(m.material)) {
-        parts.push({ mesh: m, rel: m.matrixWorld.clone() })
-      }
-    })
-    // Repli si un modèle a un tableau multi-matériaux
-    if (!parts.length) {
-      const out: import('three').Object3D[] = []
-      for (const it of list) {
-        const g = proto.clone(true)
-        fitModel(T, g, it.size)
-        const b = new T.Box3().setFromObject(g)
-        g.position.set(it.x, -b.min.y, it.z)
-        g.rotation.y = it.rot ?? Math.random() * Math.PI * 2
-        out.push(g)
-      }
-      return out
-    }
-    const itemM = new T.Matrix4(), instM = new T.Matrix4()
-    const pos = new T.Vector3(), quat = new T.Quaternion(), scl = new T.Vector3(), eul = new T.Euler()
-    const itemMats = list.map(it => {
-      const k = it.size / maxDim
-      pos.set(it.x, -minY * k, it.z)
-      eul.set(0, it.rot ?? Math.random() * Math.PI * 2, 0)
-      quat.setFromEuler(eul)
-      scl.setScalar(k)
-      return itemM.compose(pos, quat, scl).clone()
-    })
-    return parts.map(({ mesh, rel }) => {
-      const im = new T.InstancedMesh(mesh.geometry, mesh.material as import('three').Material, list.length)
-      for (let i = 0; i < list.length; i++) {
-        instM.multiplyMatrices(itemMats[i], rel)
-        im.setMatrixAt(i, instM)
-      }
-      im.instanceMatrix.needsUpdate = true
-      im.castShadow = mesh.castShadow
-      im.receiveShadow = mesh.receiveShadow
-      stage.keep({ dispose: () => im.dispose() })
-      return im as import('three').Object3D
-    })
+    // Posé au sol : le point le plus bas du modèle à y = 0
+    const box = new T.Box3().setFromObject(g)
+    g.position.set(it.x, -box.min.y, it.z)
+    g.rotation.y = it.rot ?? Math.random() * Math.PI * 2
+    return g
   }))
   if (!stage.alive) return group
-  for (const objs of built) for (const o of objs) group.add(o)
+  loaded.forEach(g => group.add(g))
   scene.add(group)
   return group
 }

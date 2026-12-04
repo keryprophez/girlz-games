@@ -1,6 +1,6 @@
 /* @version 2026-12-02 10:00 */
 import type { Who } from './mine'
-import type { Lettre, Objet, Photo, Prefs, Vocal } from './courrier'
+import type { Lettre, Objet, Prefs, Vocal } from './courrier'
 import type { Coffre } from './courrierdb'
 import { cleDe, lireLettre, lirePrefs, type LettreFil, type ObjetFil, type PrefsFil } from './courrierfil'
 import { posteeIci } from './facteur'
@@ -51,14 +51,12 @@ const vide = (p: Prefs) => !p.envois && !p.env && !p.faits.length
 const versLettre = (f: LettreFil): Lettre => {
   const objets: Objet[] = f.objets.map(o => (o.k === 'voix'
     ? { k: 'voix', x: o.x, y: o.y, s: o.s, r: o.r, pics: [...o.pics], duree: o.duree, cle: o.cle, audio: new Blob([], { type: 'audio/webm' }) }
-    : o.k === 'photo'
-      ? { k: 'photo', x: o.x, y: o.y, s: o.s, r: o.r, cle: o.cle, ...(o.legende ? { legende: o.legende } : {}), image: new Blob([], { type: 'image/webp' }) }
-      : { ...o }))
+    : { ...o }))
   const l: Lettre = {
     id: f.id, de: f.de, a: f.a, etat: f.etat, cree: f.cree, postee: f.postee, tour: f.tour, papier: f.papier,
     env: f.env && { ...f.env }, objets, peinture: null, peintureCle: f.peinture, version: f.version
   }
-  if (f.peinture || f.objets.some(o => o.k === 'voix' || o.k === 'photo')) l.aCharger = true
+  if (f.peinture || f.objets.some(o => o.k === 'voix')) l.aCharger = true
   return l
 }
 
@@ -144,13 +142,7 @@ export function coffreEnLigne(local: Coffre, o: { fetch?: Fetch; marque?: Marque
       const pose = { x: ob.x, y: ob.y, s: ob.s, r: ob.r }
       if (ob.k === 'texte') objets.push({ k: 'texte', t: ob.t, couleur: ob.couleur, police: ob.police, taille: ob.taille, ...pose })
       else if (ob.k === 'gomme') objets.push({ k: 'gomme', src: ob.src, ...pose })
-      else if (ob.k === 'photo') {
-        const type = ob.image.type === 'image/png' || ob.image.type === 'image/jpeg' || ob.image.type === 'image/webp' ? ob.image.type : 'image/webp'
-        const ext = type === 'image/png' ? 'png' : type === 'image/jpeg' ? 'jpg' : 'webp'
-        const k = ob.cle?.startsWith(cleDe(l.id, '')) ? ob.cle : await fichier(l.id, ob.image, () => `photo-${hasard()}.${ext}`, type)
-        if (estIssue(k)) return k
-        objets.push({ k: 'photo', cle: k, ...(ob.legende ? { legende: ob.legende } : {}), ...pose })
-      } else {
+      else {
         const k = ob.cle?.startsWith(cleDe(l.id, '')) ? ob.cle : await fichier(l.id, ob.audio, () => `voix-${hasard()}.webm`, ob.audio.type || 'audio/webm')
         if (estIssue(k)) return k
         objets.push({ k: 'voix', cle: k, pics: [...ob.pics], duree: ob.duree, ...pose })
@@ -255,17 +247,10 @@ export function coffreEnLigne(local: Coffre, o: { fetch?: Fetch; marque?: Marque
         if (!peinture) manque = true
       }
       const objets = await Promise.all(l.objets.map(async (ob): Promise<Objet> => {
-        if (ob.k === 'voix' && ob.cle) {
-          const audio = await recevoir(ob.cle)
-          if (!audio) { manque = true; return ob }
-          return { ...ob, audio } satisfies Vocal
-        }
-        if (ob.k === 'photo' && ob.cle) {
-          const image = await recevoir(ob.cle)
-          if (!image) { manque = true; return ob }
-          return { ...ob, image } satisfies Photo
-        }
-        return ob
+        if (ob.k !== 'voix' || !ob.cle) return ob
+        const audio = await recevoir(ob.cle)
+        if (!audio) { manque = true; return ob }
+        return { ...ob, audio } satisfies Vocal
       }))
       // Un brouillon sans son dessin : la sauvegarde suivante l'effacerait
       if (manque && l.etat === 'brouillon') return null
