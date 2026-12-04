@@ -198,7 +198,8 @@ le timbre), la boîte aux lettres de sa sœur, son drapeau. Conception et plan :
    pâlies) ; collée, la photo devient un polaroïd de la lettre (4 au plus) ;
    chez sa sœur, un toucher l'ouvre en grand. Conception et plan :
    `docs/superpowers/`. À voir sur la tablette : rien ne se sent en quittant
-   une création, ses photos arrivent dans R2 ; l'onglet, coller, ouvrir en
+   une création, même quand la 3D a ralenti (la photo remonte alors la
+   densité : 46 ms au lieu de 20 sur le PC), ses photos arrivent dans R2 ; l'onglet, coller, ouvrir en
    grand ; hors ligne, le cadre vide d'une photo pas venue ; dans les
    Monuments, un drapeau qu'on vient de poser se reprend-il d'un toucher
    rapide (le bot le ratait pendant son apparition, sur un vrai GPU).

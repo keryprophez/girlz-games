@@ -1,9 +1,9 @@
-/* @version 2026-12-04 14:38 */
+/* @version 2026-12-04 19:12 */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // `mine.ts` joue un son quand la poubelle s'arme : pas de son ici
 vi.mock('./sfx', () => ({ sfx: () => undefined }))
-const { mine, calm, twoTaps, WHO, apresPrise } = await import('./mine')
+const { mine, calm, twoTaps, WHO, apresPrise, largeurGrande } = await import('./mine')
 type AlbumEnLigne = import('./creationsenligne').AlbumEnLigne
 
 /** Un stockage en mémoire, comme `localStorage`. */
@@ -145,6 +145,24 @@ describe('calm : le second toucher d’un double toucher', () => {
     expect(q.quiet()).toBe(true)
     now += 200
     expect(q.quiet()).toBe(false)
+  })
+})
+
+describe('la prise double : la grande', () => {
+  it("1920 px de large au plus (l'écran de la tablette) ; plus étroite, telle quelle", () => {
+    expect(largeurGrande(3840)).toBe(1920)
+    expect(largeurGrande(1920)).toBe(1920)
+    expect(largeurGrande(1199.6)).toBe(1200)
+  })
+
+  it('son rendu est un travail prévu : la qualité adaptative ne le compte pas (`settle`), la densité est remise', () => {
+    const pr: number[] = []
+    const r = { getPixelRatio: () => 0.75, setPixelRatio: (x: number) => { pr.push(x) }, render: vi.fn(), domElement: { width: 960, height: 600 } }
+    const stage = { renderer: r, scene: {}, camera: {}, settle: vi.fn() }
+    mine('aquarium').snap(stage as unknown as Parameters<ReturnType<typeof mine>['snap']>[0], 'jade', { vide: true })
+    expect(r.render).toHaveBeenCalled()
+    expect(pr.at(-1)).toBe(0.75)
+    expect(stage.settle).toHaveBeenCalled()
   })
 })
 

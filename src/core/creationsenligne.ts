@@ -1,7 +1,8 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-04 19:12 */
 import type { Who } from './mine'
 import { albumIDB, type Album, type Fiche } from './creationsdb'
-import { CREATIONS, estWebp, lireCreations, type CreationFil } from './creationsfil'
+import { CREATIONS, estWebp, lireCreations, MAX_GRANDE_OCTETS, type CreationFil } from './creationsfil'
+import { cleSauvegarde, creationVide } from './creationsvides'
 
 /* L'ALBUM EN LIGNE (4/12, la troisième exception de la règle 3 élargie aux
    PHOTOS des créations, choisie par le père) : chaque photo d'une création
@@ -20,7 +21,8 @@ import { CREATIONS, estWebp, lireCreations, type CreationFil } from './creations
      création est des deux côtés ; hors ligne, celles de l'appareil. Les
      fichiers reçus restent en mémoire le temps de la partie.
    - La première fois (`MARQUE_ALBUM`), les petites photos des cartes déjà
-     gardées partent aussi (prise 1 : elles ne remplacent jamais une vraie).
+     gardées partent aussi (prise 1 : elles ne remplacent jamais une vraie),
+     sauf celles des créations vides (core/creationsvides.ts).
    - Chaque appel a un délai, tenu même si `fetch` ignore le signal (comme
      core/courrierenligne.ts). */
 
@@ -41,11 +43,11 @@ export interface AlbumEnLigne {
   effacer(qui: Who, id: string, prise: number): Promise<void>
   /** Ce qui attend dans la boîte d'envoi part. */
   viderBoite(): Promise<void>
-  /** Une fois : les petites photos des cartes déjà gardées partent. */
-  migrer(st: Pick<Storage, 'getItem' | 'setItem'>): Promise<void>
+  /** Une fois : les petites photos des cartes déjà gardées partent, sauf celles que `vide` écarte. */
+  migrer(st: Pick<Storage, 'getItem' | 'setItem'>, vide?: (qui: Who, id: string) => boolean): Promise<void>
   /** Ses créations, en ligne et ici, dans l'ordre des jeux. */
   liste(qui: Who): Promise<PhotoCreation[]>
-  /** La grande photo d'une création, sinon sa petite ; null si rien ne vient. */
+  /** La grande photo d'une création (si une lettre peut la porter), sinon sa petite ; null si rien ne vient. */
   image(qui: Who, id: string): Promise<Blob | null>
   /** La dernière liste n'a pas pu être lue en ligne. */
   horsLigne(): boolean
@@ -169,7 +171,7 @@ export function albumEnLigne(local: Album, o: { fetch?: Fetch; delai?: number } 
 
     viderBoite,
 
-    async migrer(st) {
+    async migrer(st, vide = () => false) {
       try { if (st.getItem(MARQUE_ALBUM)) return } catch { return }
       for (const qui of QUI) {
         const ici = await local.fiches(qui)
@@ -177,7 +179,7 @@ export function albumEnLigne(local: Album, o: { fetch?: Fetch; delai?: number } 
           let url: string | null = null
           try { url = st.getItem(clePhoto(qui, id)) } catch { /* stockage refusé */ }
           const petite = depuisDataURL(url)
-          if (!petite) continue
+          if (!petite || vide(qui, id)) continue
           // Une vraie photo (ou celle-ci, déjà partie) : rien à faire
           const deja = ici.find(y => y.id === id)
           if (deja && (deja.prise > 1 || deja.enLigne)) continue
@@ -209,9 +211,11 @@ export function albumEnLigne(local: Album, o: { fetch?: Fetch; delai?: number } 
 
     async image(qui, id) {
       const a = (await local.fiches(qui)).find(y => y.id === id), b = loin.get(`${qui}/${id}`)
-      if (a && (!b || a.prise >= b.prise)) return a.grande ?? a.petite
+      // Une grande vide, ou trop lourde pour une lettre (la lettre ne partirait jamais) : la petite
+      const grande = a?.grande && a.grande.size && a.grande.size <= MAX_GRANDE_OCTETS ? a.grande : null
+      if (a && (!b || a.prise >= b.prise)) return grande ?? a.petite
       if (!b) return null
-      return (await recevoir(qui, b, 'grande')) ?? (await recevoir(qui, b, 'petite')) ?? a?.grande ?? a?.petite ?? null
+      return (await recevoir(qui, b, 'grande')) ?? (await recevoir(qui, b, 'petite')) ?? grande ?? a?.petite ?? null
     },
 
     horsLigne: () => hors
@@ -243,7 +247,8 @@ export function demarrerAlbum(): () => void {
     void a.viderBoite().then(() => {
       let st: Storage | null = null
       try { st = localStorage } catch { /* stockage refusé */ }
-      return st ? a.migrer(st) : undefined
+      const vide = (qui: Who, id: string) => { try { return creationVide(id, st!.getItem(cleSauvegarde(qui, id))) } catch { return false } }
+      return st ? a.migrer(st, vide) : undefined
     })
   }
   // Rien à arrêter : les envois en cours finissent seuls, dans leur délai

@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:38 */
+/* @version 2026-12-04 19:12 */
 import type { GameContext } from './types'
 import type { Stage } from './three3d'
 import { sfx } from './sfx'
@@ -161,12 +161,16 @@ export function snapScene(stage: Stage, w: number, crop43 = false): string | nul
     mesure ; sur `window.__prise` quand l'adresse contient `mesure`. */
 export const dernierePrise = { ms: 0, petite: 0, grande: 0 }
 
-/** Une copie 2D du canvas WebGL : `w` px de large (null : sans réduction), le milieu en 4:3 si `crop43`. */
+/** La largeur de la grande : celle du rendu, 1920 px au plus (l'écran de la tablette) ; un plus
+    grand écran ne fait pas une photo trop lourde pour une lettre (`MAX_CREATION_OCTETS`). */
+export const largeurGrande = (sw: number) => Math.min(1920, Math.round(sw))
+
+/** Une copie 2D du canvas WebGL : `w` px de large (null : la grande, `largeurGrande`), le milieu en 4:3 si `crop43`. */
 function copie(cv: HTMLCanvasElement, w: number | null, crop43: boolean): HTMLCanvasElement {
   const c2 = document.createElement('canvas')
   const sw = crop43 ? Math.min(cv.width, cv.height * 4 / 3) : cv.width
   const sh = crop43 ? sw * 3 / 4 : cv.height
-  c2.width = Math.max(1, w ?? Math.round(sw))
+  c2.width = Math.max(1, w ?? largeurGrande(sw))
   c2.height = Math.max(1, Math.round(c2.width * sh / Math.max(1, sw)))
   c2.getContext('2d')!.drawImage(cv, (cv.width - sw) / 2, (cv.height - sh) / 2, sw, sh, 0, 0, c2.width, c2.height)
   return c2
@@ -191,6 +195,8 @@ function prisePhotos(stage: Stage, w: number, crop43: boolean): { url: string; p
     } finally {
       // Remis, et l'image d'avant redessinée (la scène reste à l'écran pendant une sortie)
       if (monte) { r.setPixelRatio(pr); r.render(stage.scene, stage.camera) }
+      // Un travail prévu : la qualité adaptative ne compte pas cette image (core/three3d.ts)
+      stage.settle()
     }
     const url = petite.toDataURL('image/webp', 0.8)
     dernierePrise.ms = Math.round(performance.now() - t0)

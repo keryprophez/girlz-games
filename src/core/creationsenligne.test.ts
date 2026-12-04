@@ -1,8 +1,8 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-04 19:12 */
 import { describe, expect, it } from 'vitest'
 import { albumMemoire, type Album, type Fiche } from './creationsdb'
 import { albumEnLigne, MARQUE_ALBUM } from './creationsenligne'
-import { CREATIONS, estWebp } from './creationsfil'
+import { CREATIONS, estWebp, MAX_GRANDE_OCTETS } from './creationsfil'
 
 /* Un FAUX SERVEUR en mémoire qui suit le contrat de worker/creations.ts : la
    plus récente gagne (409), la poubelle laisse sa marque, la liste n'annonce
@@ -189,6 +189,14 @@ describe("l'album en ligne : la liste et les images", () => {
     expect(a.horsLigne()).toBe(true)
   })
 
+  it("l'image : une grande trop lourde pour une lettre, ou vide, laisse la place à la petite", async () => {
+    const { local, a } = banc()
+    await local.garder({ ...fiche({ id: 'aquarium', grande: new Blob([new Uint8Array(MAX_GRANDE_OCTETS + 1)], { type: 'image/webp' }) }), enLigne: true })
+    await local.garder({ ...fiche({ id: 'chateau', grande: new Blob([], { type: 'image/webp' }) }), enLigne: true })
+    expect(await texte(await a.image('jade', 'aquarium'))).toBe('p')
+    expect(await texte(await a.image('jade', 'chateau'))).toBe('p')
+  })
+
   it("l'image : la grande, sinon la petite ; celle d'en ligne quand elle est plus récente ; null sur un 404", async () => {
     const { serveur, local, a } = await prepare()
     await local.garder({ ...fiche({ id: 'construire', prise: 1, petite: webp('construire petite'), grande: null }), enLigne: true })
@@ -242,6 +250,18 @@ describe("l'album en ligne : les photos d'avant", () => {
     await a.migrer(st)
     expect(st.m.get(MARQUE_ALBUM)).toBe('1')
     expect(serveur.fichiers.get('jade/construire/petite')?.prise).toBe(1)
+  })
+
+  it("la photo d'une création vide ne part pas ; la marque est posée quand même", async () => {
+    const { serveur, local, a } = banc()
+    const st = stockage()
+    const vues: string[] = []
+    await a.migrer(st, (qui, id) => { vues.push(`${qui}/${id}`); return id === 'construire' })
+    expect(await etat(local, 'jade')).toEqual([])
+    expect(await etat(local, 'joyce')).toEqual(['monuments-eiffel@1:en ligne'])
+    expect(serveur.appels.some(x => x.includes('construire'))).toBe(false)
+    expect(vues).toEqual(['jade/construire', 'joyce/monuments-eiffel'])
+    expect(st.m.get(MARQUE_ALBUM)).toBe('1')
   })
 
   it('une vraie photo déjà là : la petite d\'avant ne la remplace pas', async () => {
