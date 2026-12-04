@@ -1,6 +1,6 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 15:39 */
 import { describe, expect, it } from 'vitest'
-import { cleDe, fichiersDe, KRAFT, lireArrivee, lireLettre, lirePrefs, MAX_OBJETS, MAX_VOIX, nomFichier, rang, texteDe, ETATS } from './courrierfil'
+import { cleDe, fichiersDe, KRAFT, lireArrivee, lireLettre, lirePrefs, MAX_CREATIONS, MAX_OBJETS, MAX_VOIX, nomFichier, rang, texteDe, ETATS } from './courrierfil'
 import * as C from './courrier'
 
 const L = (plus: Record<string, unknown> = {}) => ({
@@ -11,6 +11,7 @@ const pose = { x: 10, y: 20, s: 1, r: 0 }
 const texte = (t: string, y: number) => ({ k: 'texte', t, couleur: '#1C64C8', police: 'Gochi Hand', taille: 92, ...pose, y })
 const voix = (cle: string) => ({ k: 'voix', cle, pics: [0.2, 0.5], duree: 2, ...pose })
 const gomme = { k: 'gomme', src: 'emoji:🐱', ...pose }
+const creation = (cle: string) => ({ k: 'creation', cle, ...pose })
 
 describe('le fil : une lettre', () => {
   it('une lettre bien formée passe, les champs inconnus tombent', () => {
@@ -61,6 +62,16 @@ describe('le fil : une lettre', () => {
     expect(lireLettre(L({ objets: [voix('lettres/abc-1/voix-1.mp3')] }), 'abc-1')).toBeNull()
     expect(lireLettre(L({ objets: [voix('lettres/abc-1/peinture.png')] }), 'abc-1')).toBeNull()
   })
+  it(`une création : une image WebP de SA lettre, ${MAX_CREATIONS} au plus`, () => {
+    expect(lireLettre(L({ objets: [{ ...creation('lettres/abc-1/creation-k3f9.webp'), en: 'plus' }] }), 'abc-1')?.objets)
+      .toEqual([creation('lettres/abc-1/creation-k3f9.webp')])
+    expect(lireLettre(L({ objets: [creation('lettres/zzz/creation-k3f9.webp')] }), 'abc-1')).toBeNull()
+    expect(lireLettre(L({ objets: [creation('lettres/abc-1/creation-X.png')] }), 'abc-1')).toBeNull()
+    expect(lireLettre(L({ objets: [creation('lettres/abc-1/voix-a.webm')] }), 'abc-1')).toBeNull()
+    const c = (n: number) => Array.from({ length: n }, (_, i) => creation(`lettres/abc-1/creation-c${i}.webp`))
+    expect(lireLettre(L({ objets: c(MAX_CREATIONS) }), 'abc-1')).not.toBeNull()
+    expect(lireLettre(L({ objets: c(MAX_CREATIONS + 1) }), 'abc-1')).toBeNull()
+  })
   it('peinture : null ou la clé de la lettre', () => {
     expect(lireLettre(L({ peinture: 'lettres/abc-1/peinture.png' }), 'abc-1')?.peinture).toBe('lettres/abc-1/peinture.png')
     expect(lireLettre(L({ peinture: 'lettres/abc-1/x.png' }), 'abc-1')).toBeNull()
@@ -72,11 +83,13 @@ describe('le fil : les fichiers et le texte', () => {
   it('nomFichier', () => {
     expect(['peinture.png', 'voix-a1.webm', 'voix-.webm', '../peinture.png', 'voix-A1.webm', 'voix-a1.webm/x'].map(nomFichier))
       .toEqual(['peinture', 'voix', null, null, null, null])
+    expect(['creation-a1.webp', 'creation-.webp', 'creation-a1.png', 'creation-A1.webp', 'creation-' + 'a'.repeat(17) + '.webp'].map(nomFichier))
+      .toEqual(['creation', null, null, null, null])
   })
   it('cleDe', () => expect(cleDe('abc-1', 'peinture.png')).toBe('lettres/abc-1/peinture.png'))
-  it('fichiersDe : le dessin et chaque voix', () => {
-    const l = lireLettre(L({ peinture: 'lettres/abc-1/peinture.png', objets: [gomme, voix('lettres/abc-1/voix-a.webm'), voix('lettres/abc-1/voix-b.webm')] }), 'abc-1')!
-    expect(fichiersDe(l)).toEqual(['lettres/abc-1/peinture.png', 'lettres/abc-1/voix-a.webm', 'lettres/abc-1/voix-b.webm'])
+  it('fichiersDe : le dessin, chaque voix et chaque création', () => {
+    const l = lireLettre(L({ peinture: 'lettres/abc-1/peinture.png', objets: [gomme, voix('lettres/abc-1/voix-a.webm'), creation('lettres/abc-1/creation-c.webp'), voix('lettres/abc-1/voix-b.webm')] }), 'abc-1')!
+    expect(fichiersDe(l)).toEqual(['lettres/abc-1/peinture.png', 'lettres/abc-1/voix-a.webm', 'lettres/abc-1/creation-c.webp', 'lettres/abc-1/voix-b.webm'])
     expect(fichiersDe(lireLettre(L(), 'abc-1')!)).toEqual([])
   })
   it('texteDe : les textes de haut en bas, émojis gardés', () => {
@@ -88,7 +101,7 @@ describe('le fil : les fichiers et le texte', () => {
     expect(rang('brouillon')).toBeLessThan(rang('gardee'))
   })
   it('les mêmes limites que le jeu', () => {
-    expect([MAX_OBJETS, MAX_VOIX]).toEqual([C.MAX_OBJETS, C.MAX_VOIX])
+    expect([MAX_OBJETS, MAX_VOIX, MAX_CREATIONS]).toEqual([C.MAX_OBJETS, C.MAX_VOIX, C.MAX_CREATIONS])
   })
 })
 

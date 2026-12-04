@@ -1,14 +1,19 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 15:39 */
 /* LE FIL du Courrier en ligne : la forme d'une lettre et des réglages tels
    qu'ils passent entre l'app et le Worker (JSON), leurs limites, les clés de
    leurs fichiers dans R2, et le texte que le père lit dans D1.
 
-   AUCUN IMPORT : le Worker le lit aussi (`tsc -p worker`, sans DOM).
+   UN SEUL IMPORT, pur lui aussi (`creationsfil.ts`, sans import) : le Worker
+   le lit aussi (`tsc -p worker`, sans DOM).
 
    `lireLettre` et `lirePrefs` rendent une COPIE PROPRE (les champs inconnus
    tombent) ou `null` au moindre écart : le Worker n'écrit rien qu'ils
    n'aient relu, l'app ne montre rien qu'ils n'aient relu. Un fichier de
-   lettre a une clé fixe, `lettres/<id>/<nom>` : réécrire remplace. */
+   lettre a une clé fixe, `lettres/<id>/<nom>` : réécrire remplace. Une
+   création collée (4/12) est une COPIE de sa photo, un fichier de la lettre
+   comme une voix (`creation-<hasard>.webp`) : la lettre ne dépend pas de
+   l'album. */
+import { MAX_GRANDE_OCTETS } from './creationsfil'
 
 export type QuiFil = 'jade' | 'joyce'
 export type EtatFil = 'brouillon' | 'cachetee' | 'postee' | 'ouverte' | 'gardee'
@@ -21,6 +26,7 @@ export type ObjetFil =
   | (PoseFil & { k: 'texte'; t: string; couleur: string; police: string; taille: number })
   | (PoseFil & { k: 'gomme'; src: string })
   | (PoseFil & { k: 'voix'; cle: string; pics: number[]; duree: number })
+  | (PoseFil & { k: 'creation'; cle: string })
 export interface EnveloppeFil { couleur: string; cachet: string; timbre: string }
 export interface LettreFil {
   id: string
@@ -43,18 +49,23 @@ export interface PrefsFil { envois: number; env: EnveloppeFil | null; faits: str
 /** Les mêmes que `core/courrier.ts` (un test le vérifie). */
 export const MAX_OBJETS = 40
 export const MAX_VOIX = 5
+export const MAX_CREATIONS = 4
 /** Le pire PNG de 1500 × 1000 (du bruit pur) fait 6 Mo. */
 export const MAX_PEINTURE = 8 * 1024 * 1024
 export const MAX_VOIX_OCTETS = 2 * 1024 * 1024
+/** Une création collée : la grande photo de l'album, copiée. */
+export const MAX_CREATION_OCTETS = MAX_GRANDE_OCTETS
 export const MAX_LETTRE_OCTETS = 128 * 1024
 
 export const ID = /^[a-z0-9-]{1,64}$/
 const QUI: readonly string[] = ['jade', 'joyce']
 const VOIX = /^voix-[a-z0-9]{1,16}\.webm$/
+const CREATION = /^creation-[a-z0-9]{1,16}\.webp$/
 
 export const cleDe = (id: string, nom: string) => `lettres/${id}/${nom}`
-export function nomFichier(nom: string): 'peinture' | 'voix' | null {
+export function nomFichier(nom: string): 'peinture' | 'voix' | 'creation' | null {
   if (nom === 'peinture.png') return 'peinture'
+  if (CREATION.test(nom)) return 'creation'
   return VOIX.test(nom) ? 'voix' : null
 }
 
@@ -85,6 +96,11 @@ function lireObjet(x: unknown, id: string): ObjetFil | null {
     if (!fini(x.duree) || x.duree < 0 || x.duree > 30) return null
     return { k: 'voix', cle: x.cle, pics: [...x.pics], duree: x.duree, ...pose }
   }
+  if (x.k === 'creation') {
+    const nom = typeof x.cle === 'string' ? x.cle.slice(cleDe(id, '').length) : ''
+    if (x.cle !== cleDe(id, nom) || nomFichier(nom) !== 'creation') return null
+    return { k: 'creation', cle: x.cle, ...pose }
+  }
   return null
 }
 
@@ -108,6 +124,7 @@ export function lireLettre(x: unknown, id: string): LettreFil | null {
     objets.push(lu)
   }
   if (objets.filter(o => o.k === 'voix').length > MAX_VOIX) return null
+  if (objets.filter(o => o.k === 'creation').length > MAX_CREATIONS) return null
   return {
     id, de: de as QuiFil, a: a as QuiFil, etat: etat as EtatFil, cree: x.cree, postee: x.postee, tour: x.tour,
     papier: x.papier, env, objets, peinture: x.peinture, version: x.version as number
@@ -142,10 +159,10 @@ export function lireArrivee(x: unknown): ArriveeFil | null {
   return { id: x.id, de: de as QuiFil, a: a as QuiFil, couleur, cachet }
 }
 
-/** Les clés R2 que la lettre désigne : son dessin, puis chaque voix. */
+/** Les clés R2 que la lettre désigne : son dessin, puis chaque voix et chaque création. */
 export const fichiersDe = (l: LettreFil): string[] => [
   ...(l.peinture ? [l.peinture] : []),
-  ...l.objets.flatMap(o => (o.k === 'voix' ? [o.cle] : []))
+  ...l.objets.flatMap(o => (o.k === 'voix' || o.k === 'creation' ? [o.cle] : []))
 ]
 
 /** Ce que le père lit dans D1 : les textes de haut en bas, émojis compris. */

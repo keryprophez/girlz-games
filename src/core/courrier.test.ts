@@ -1,9 +1,9 @@
-/* @version 2026-11-26 09:42 */
+/* @version 2026-12-04 15:39 */
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./sfx', () => ({ sfx: () => {} }))
 vi.mock('./music', () => ({ playMusic: () => {}, stopMusic: () => {} }))
-import type { Lettre, Prefs, Texte, Vocal } from './courrier'
+import type { Creation, Lettre, Prefs, Texte, Vocal } from './courrier'
 const C = await import('./courrier')
 const { neuve, cacheter, timbrer, poster, ouvrir, reposer, garder, boite, drapeau, souvenirs, brouillon, aPoster, raccourci, apresEnvoi, aLire, vierge, pincer, borner, autre } = C
 
@@ -96,6 +96,8 @@ describe('le texte à lire et la feuille vierge', () => {
     expect(vierge(l, true)).toBe(false)
     const v: Vocal = { k: 'voix', x: 1, y: 1, s: 1, r: 0, audio: new Blob(['x']), pics: [1], duree: 1 }
     expect(vierge({ ...l, objets: [v] }, false)).toBe(false)
+    const c: Creation = { k: 'creation', x: 1, y: 1, s: 1, r: 0, image: new Blob(['x'], { type: 'image/webp' }) }
+    expect(vierge({ ...l, objets: [c] }, false)).toBe(false)
   })
 })
 

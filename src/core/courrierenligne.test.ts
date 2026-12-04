@@ -1,7 +1,7 @@
-/* @version 2026-12-02 10:00 */
+/* @version 2026-12-04 15:39 */
 import { describe, expect, it, vi } from 'vitest'
 import type { Coffre } from './courrierdb'
-import type { Lettre, Vocal } from './courrier'
+import type { Creation, Lettre, Vocal } from './courrier'
 import { fichiersDe, lireLettre, lirePrefs, rang, type LettreFil, type PrefsFil } from './courrierfil'
 
 vi.mock('./sfx', () => ({ sfx: () => {} }))
@@ -317,6 +317,59 @@ describe('le coffre en ligne : compléter', () => {
     s.echecFichier.add(p)
     const [x] = await c.lettres()
     expect(await c.completer(x)).toBeNull()
+  })
+})
+
+describe('le coffre en ligne : les créations collées', () => {
+  const webp = () => new Blob([new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 9])], { type: 'image/webp' })
+  const creation = (image = webp()): Creation => ({ k: 'creation', x: 10, y: 10, s: 1, r: 0, image })
+  /** Une lettre déjà en ligne avec une création collée. */
+  function semerCreation(s: Serveur, id: string, plus: Partial<LettreFil> = {}) {
+    const k = `lettres/${id}/creation-abc.webp`
+    s.fichiers.set(k, webp())
+    s.lettres.set(id, fil(id, { objets: [{ k: 'creation', cle: k, x: 1, y: 1, s: 1, r: 0 }], ...plus }))
+    return k
+  }
+
+  it("l'image part avant la lettre (creation-<hasard>.webp, en WebP) ; renvoyée, elle ne repart pas", async () => {
+    const { s, c } = monter()
+    const l: Lettre = { ...neuve('jade', 1000), objets: [creation()] }
+    expect(await c.garderLettre(l)).toBe(true)
+    expect(s.appels).toHaveLength(2)
+    expect(s.appels[0]).toMatch(/^PUT fichiers\/lettres\/[^/]+\/creation-[a-z0-9]{1,16}\.webp$/)
+    expect(s.appels[0]).toContain(`/${l.id}/`)
+    expect(s.appels[1]).toBe(`PUT lettres/${l.id}`)
+    const cle = (s.lettres.get(l.id)!.objets[0] as { cle: string }).cle
+    expect(s.fichiers.get(cle)?.type).toBe('image/webp')
+    expect(await c.garderLettre(cacheter(l, ENV))).toBe(true)
+    expect(posesDeFichiers(s)).toHaveLength(1)
+  })
+
+  it("la liste : l'image vide, à charger ; compléter va la chercher", async () => {
+    const { s, c } = monter()
+    const k = semerCreation(s, 'k-1', RECUE)
+    const [x] = await c.lettres()
+    expect(x.aCharger).toBe(true)
+    const cx = x.objets[0] as Creation
+    expect([cx.cle, cx.image.size]).toEqual([k, 0])
+    const y = (await c.completer(x))!
+    expect((y.objets[0] as Creation).image.size).toBe(13)
+  })
+
+  it("une image qui ne vient pas : la lettre reçue s'ouvre sans elle, et reposée garde sa clé ; un brouillon : null", async () => {
+    const { s, c } = monter()
+    const k = semerCreation(s, 'k-2', { ...RECUE, etat: 'ouverte' })
+    s.echecFichier.add(k)
+    const [x] = await c.lettres()
+    const y = (await c.completer(x))!
+    expect([(y.objets[0] as Creation).image.size, (y.objets[0] as Creation).cle]).toEqual([0, k])
+    s.appels.length = 0
+    expect(await c.garderLettre(reposer(y, 99))).toBe(true)
+    expect(posesDeFichiers(s)).toEqual([])
+    const b = monter()
+    b.s.echecFichier.add(semerCreation(b.s, 'k-3', { de: 'jade', a: 'joyce' }))
+    const [z] = await b.c.lettres()
+    expect(await b.c.completer(z)).toBeNull()
   })
 })
 

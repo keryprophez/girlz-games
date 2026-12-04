@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-04 15:39 */
 // Les routes du Courrier en ligne, sur une VRAIE base D1 et un VRAI
 // compartiment R2, locaux et en mémoire (getPlatformProxy de wrangler,
 // `worker/banc.jsonc`). La migration est celle que la CI applique.
@@ -162,6 +162,26 @@ describe('le Courrier en ligne : les fichiers', () => {
     expect((await fichier('gros-1', 'voix-1.mp3')).status).toBe(400)
     expect((await fichier('GROS', 'peinture.png')).status).toBe(400)
     expect((await req('GET', '/api/courrier/fichiers/lettres/gros-1/voix-zz.webm')).status).toBe(404)
+  })
+})
+
+describe('le Courrier en ligne : une création collée', () => {
+  /** Le début d'un vrai WebP (RIFF … WEBP), puis un octet. */
+  const WEBP = new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 7])
+  const creation = (id: string, nom: string): ObjetFil => ({ k: 'creation', cle: `lettres/${id}/${nom}`, y: 300, ...pose })
+  it('un vrai WebP est gardé et relu ; la lettre qui le désigne passe', async () => {
+    expect((await fichier('cre-1', 'creation-a1.webp', WEBP, 'image/webp')).status).toBe(200)
+    expect((await ecrire(lettre('cre-1', { objets: [creation('cre-1', 'creation-a1.webp')] }))).status).toBe(200)
+    const f = await req('GET', '/api/courrier/fichiers/lettres/cre-1/creation-a1.webp')
+    expect(f.headers.get('content-type')).toBe('image/webp')
+    expect(new Uint8Array(await f.arrayBuffer())).toEqual(WEBP)
+  })
+  it('un faux WebP, un PNG : 415', async () => {
+    expect((await fichier('cre-1', 'creation-b2.webp', new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]), 'image/webp')).status).toBe(415)
+    expect((await fichier('cre-1', 'creation-b2.webp', PNG, 'image/png')).status).toBe(415)
+  })
+  it('une lettre qui désigne une création absente : 422', async () => {
+    expect((await ecrire(lettre('cre-2', { objets: [creation('cre-2', 'creation-zz.webp')] }))).status).toBe(422)
   })
 })
 

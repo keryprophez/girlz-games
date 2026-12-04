@@ -1,4 +1,4 @@
-/* @version 2026-11-26 17:47 */
+/* @version 2026-12-04 15:39 */
 import { sfx } from '../core/sfx'
 import { FARM, FARM_MORE } from '../core/critters'
 import { critterPortraits } from '../core/portraits'
@@ -80,7 +80,8 @@ export function habiller(el: HTMLElement, o: Objet, couleur: string, curseur: nu
     el.style.fontFamily = pile(o.police)
     el.style.fontSize = o.taille / FW * 100 + 'cqw'
     el.innerHTML = lettresHTML(o.t, curseur)
-  } else el.innerHTML = barresHTML(o, couleur)
+  } else if (o.k === 'creation') el.innerHTML = '<span class="co-pola"></span>'
+  else el.innerHTML = barresHTML(o, couleur)
   poser(el, o)
 }
 /** Une voix touchée : elle joue (ou se tait), ses barres s'allument. */
@@ -603,6 +604,8 @@ export async function aplatir(l: Lettre, largeur = 1080): Promise<string> {
       g.shadowColor = 'transparent'
       g.fillStyle = whoOf(l.de).color; g.beginPath(); g.arc(-148, 0, 46, 0, 6.3); g.fill()
       ob.pics.forEach((p, i) => { const hh = p * 74; g.beginPath(); g.roundRect(-84 + i * 250 / ob.pics.length, -hh / 2, 6, hh, 3); g.fill() })
+    } else if (ob.k === 'creation') {
+      g.fillStyle = '#fff'; g.fillRect(-210, -230, 420, 460)
     } else if (ob.k === 'gomme') {
       const [kind, v, col] = ob.src.split(':')
       if (kind === 'emoji') { g.font = '170px system-ui,sans-serif'; g.fillText(v, 0, 10) }

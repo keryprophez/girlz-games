@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-04 15:39 */
 // LE COURRIER EN LIGNE (26/11, choisi par le père : troisième exception de la
 // règle 3) : les lettres que Jade et Joyce s'envoient, gardées sur le compte
 // Cloudflare `tld83` — le texte dans D1 (`girlz-games-courrier`, lisible dans
@@ -14,16 +14,18 @@
 //   fichier absent de R2 est refusée (422). Un fichier ne s'écrit que pour une
 //   lettre absente ou encore brouillon : une lettre postée ne change plus.
 //   Un dessin doit être un VRAI PNG (sa signature de 8 octets), pas seulement
-//   s'annoncer `image/png` (415) ; un fichier lu part en flux depuis R2.
+//   s'annoncer `image/png` (415) ; une création collée (4/12), un VRAI WebP
+//   (`RIFF` … `WEBP`) annoncé `image/webp` ; un fichier lu part en flux depuis R2.
 // - Jeter cache la lettre aux filles ; le père la garde. Rien n'est effacé.
 // - Les ARRIVÉES (2/12) : les lettres postées et pas encore ouvertes, sans
 //   leur contenu, que chaque appareil ouvert demande toutes les 15 s (la carte
 //   « Nouveau message de… », src/core/facteur.ts). Un index (migration 0002)
 //   leur fait lire ces quelques lignes, jamais toute la table.
 import {
-  cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
+  cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_CREATION_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
   rang, texteDe, type EtatFil
 } from '../src/core/courrierfil'
+import { estWebp } from '../src/core/creationsfil'
 
 /** Les liaisons de wrangler.jsonc ; sans elles (pas encore branchées), 503. */
 export type CourrierEnv = { DB?: D1Database; COURRIER?: R2Bucket }
@@ -135,12 +137,13 @@ async function poserFichier(request: Request, db: D1Database, r2: R2Bucket, id: 
   const genre = nomFichier(nom)
   if (!ID.test(id) || !genre) return vide(400)
   const type = request.headers.get('content-type') ?? ''
-  if (genre === 'peinture' ? type !== 'image/png' : !type.startsWith('audio/')) return vide(415)
+  if (genre === 'peinture' ? type !== 'image/png' : genre === 'creation' ? type !== 'image/webp' : !type.startsWith('audio/')) return vide(415)
   const avant = await db.prepare('SELECT etat, jetee FROM lettres WHERE id = ?1').bind(id).first<{ etat: string; jetee: number }>()
   if (avant && (avant.jetee || avant.etat !== 'brouillon')) return refus('fige')
-  const corps = await lireCorps(request, genre === 'peinture' ? MAX_PEINTURE : MAX_VOIX_OCTETS)
+  const corps = await lireCorps(request, genre === 'peinture' ? MAX_PEINTURE : genre === 'creation' ? MAX_CREATION_OCTETS : MAX_VOIX_OCTETS)
   if (corps instanceof Response) return corps
   if (genre === 'peinture' && !estPng(corps)) return vide(415)
+  if (genre === 'creation' && !estWebp(corps)) return vide(415)
   await r2.put(cleDe(id, nom), corps, { httpMetadata: { contentType: type } })
   return json({ ok: true })
 }

@@ -1,4 +1,4 @@
-/* @version 2026-11-26 16:58 */
+/* @version 2026-12-04 15:39 */
 import type { Who } from './mine'
 import type { Son } from './vocal'
 import { sansEmojis, vide } from './saisie'
@@ -20,6 +20,8 @@ export const FW = 1500
 export const FH = 1000
 export const MAX_OBJETS = 40
 export const MAX_VOIX = 5
+/** Les créations collées dans une lettre (4/12). */
+export const MAX_CREATIONS = 4
 
 export type Etat = 'brouillon' | 'cachetee' | 'postee' | 'ouverte' | 'gardee'
 export interface XY { x: number; y: number }
@@ -29,7 +31,10 @@ export interface Texte extends Pose { k: 'texte'; t: string; couleur: string; po
 export interface Gomme extends Pose { k: 'gomme'; src: string }
 /** `cle` : sa clé R2, posée par le coffre en ligne (une voix qui l'a n'est jamais renvoyée). */
 export interface Vocal extends Pose, Son { k: 'voix'; cle?: string }
-export type Objet = Texte | Gomme | Vocal
+/** Une création collée (4/12) : la COPIE de sa photo (la grande de l'album, sinon la petite) ;
+    `cle` : sa clé R2, posée par le coffre en ligne. Une image vide : elle n'est pas venue. */
+export interface Creation extends Pose { k: 'creation'; image: Blob; cle?: string }
+export type Objet = Texte | Gomme | Vocal | Creation
 
 /** `timbre` : '' tant qu'il n'est pas collé. */
 export interface Enveloppe { couleur: string; cachet: string; timbre: string }
