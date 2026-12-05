@@ -240,6 +240,16 @@ paysage, jamais essayé sur une vraie tablette ; 16° d'inclinaison donnent
 la pleine pente). Le seuil de la qualité automatique (30 ms) est à
 confirmer. Les jeux qui rament sont à nommer par le père, un par un.
 
+Perles Miroir, mesuré sur le PC (processeur ralenti ×4) : en partie, rien à
+gagner sans changer l'image (les perles sont déjà une seule instance ; 39
+appels de dessin, 181 000 triangles). Ses à-coups venaient des shaders
+recompilés : ils se préparent pendant l'écran d'attente, le fer sert toute
+la partie, pots et ficelle neufs reprennent les shaders des anciens.
+Première image 1,3 à 2 s → 0,15 s ; premier fer 0,15 à 0,25 s → moins de
+0,05 s ; nouvelle manche 0,1 à 0,2 s → 0,04 à 0,12 s. Sur la tablette :
+regarder la sortie de l'écran d'attente, le premier fer et le changement de
+manche.
+
 À essayer pour de vrai : le micro de l'Animal qui répète (volume, écho), la
 voix sur la tablette, le premier vrai dessin de Devine mon dessin et de Mon
 dessin prend vie (puis régler les consignes sur de vrais dessins).
