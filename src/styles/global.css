@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:05 */
+/* @version 2026-12-05 14:11 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -2745,3 +2745,15 @@ body.playing .po-card{max-width:880px;}
 .dm-me{right:18px;top:84px;}
 .dm-reset{right:18px;top:176px;}
 .dm-wrap[data-who=""] .dm-tools,.dm-wrap[data-who=""] .dm-pal,.dm-wrap[data-who=""] .dm-tiroir,.dm-wrap[data-who=""] .dm-me,.dm-wrap[data-who=""] .dm-reset{display:none;}
+/* Pousser, puis Relever dès que la vague est partie ; pendant la vague, plus d'outils */
+.dm-big{position:absolute;right:22px;bottom:18px;z-index:6;transition:opacity .4s;}
+.dm-big .sn-tool{width:clamp(84px,8.2vw,104px);height:clamp(84px,8.2vw,104px);}
+.dm-go{background:linear-gradient(135deg,#5EC97B,#3BAA5E)!important;}
+.dm-rel{background:linear-gradient(135deg,#FFA94D,#FF7B6B)!important;}
+.dm-wrap[data-vide="1"] .dm-go{opacity:.45;}
+.dm-rel.pulse{animation:dmPulse 1.1s ease-in-out infinite;}
+@keyframes dmPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
+.dm-wrap[data-who=""] .dm-big{display:none;}
+.dm-wrap:not([data-phase="make"]) .dm-tools,.dm-wrap:not([data-phase="make"]) .dm-pal,.dm-wrap:not([data-phase="make"]) .dm-tiroir,
+.dm-wrap:not([data-phase="make"]) .dm-me,.dm-wrap:not([data-phase="make"]) .dm-reset{opacity:0;pointer-events:none;}
+.dm-wrap[data-phase="relever"] .dm-big{opacity:.5;pointer-events:none;}

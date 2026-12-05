@@ -1,6 +1,6 @@
-/* @version 2026-12-05 14:05 */
+/* @version 2026-12-05 14:11 */
 import type { GameDef, GameContext } from '../core/types'
-import { createStage, loader, type Stage, type T3 } from '../core/three3d'
+import { createStage, fixedStep, loader, loadPhysics, type Stage, type T3 } from '../core/three3d'
 import { toScreen } from '../core/scene3d'
 import { sfx, preloadSfx, cry, preloadCries, CRY, type AnimalVoice } from '../core/sfx'
 import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
@@ -8,10 +8,15 @@ import { BADGE } from '../core/badges'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { Fingers, Spinner, perWidth, coast, turned, type Spin } from '../core/touchcam'
 import { critterPortraits, portraitImg } from '../core/portraits'
+import { impact, force } from '../core/impact'
+import { playNote } from '../core/music'
+import { getCtx } from '../core/audio'
+import { confetti } from '../core/fx'
 import {
-  ANIMAUX, COULEURS, DOM, MAX_DOMINOS, MOTIFS, TABLE_R, Historique, Traceur, clochette, ecrire, estVide, gommer, lire,
-  poserBete, poserMotif, premier, tracerMotif, type Animal, type Cascade, type Motif, type Pinceau
+  ANIMAUX, COULEURS, DOM, MAX_DOMINOS, MOTIFS, RELEVER_UN_S, TABLE_R, Historique, Traceur, clochette, delaisRelever, ecrire, estVide,
+  gommer, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, type Animal, type Cascade, type Motif, type Pinceau
 } from '../core/dominos'
+import { chute, PHYS, type Chute, type Evt } from '../core/dominosphys'
 import { plateau, type Plateau } from '../core/dominos3d'
 
 /* 🁢 LA CASCADE DE DOMINOS (5/12, choisie par le père « telle que sur les
@@ -39,6 +44,12 @@ const MOTIF_NOM: Record<Motif, string> = { spirale: 'Spirale', coeur: 'Cœur', v
 const TOUCHER_PX = 12
 /** Un second doigt arrivé si tôt après le premier défait son tracé (il voulait tourner). */
 const TROP_TOT_MS = 250
+/** Un toucher à moins de ça (px) du premier domino le pousse (avec Tracer). */
+const SUR_LE_PREMIER_PX = 40
+/** Le bond d'une bête bousculée (s). */
+const SAUT_S = 0.6
+/** La vue de construction : toute la table, d'en haut. */
+const VUE = { pos: [0, 12.2, 11.4] as [number, number, number], look: [0, 0, 0] as [number, number, number] }
 
 /* ---------- La sauvegarde : une table par fille ---------- */
 const box = mine('dominos', { delay: 600 })
@@ -61,6 +72,21 @@ interface State {
   pinceau: Pinceau
   spin: Spin
   phase: 'make' | 'chute' | 'fin' | 'relever'
+  C: typeof import('cannon-es')
+  /** La chute en cours (de Pousser à la fin de Relever). */
+  ch: Chute | null
+  step: ReturnType<typeof fixedStep>
+  /** La note de la prochaine clochette, les bêtes touchées, leurs bonds en cours. */
+  note: number
+  touchees: number
+  sauts: { k: number; t: number }[]
+  /** Le sens de la vague (l'angle du dernier domino tombé, repère de la table). */
+  sens: number
+  dernierTac: number
+  /** Le film à l'envers : depuis quand, quand chacun repart, d'où. */
+  rel: { t: number; delais: number[]; de: { p: import('three').Vector3; q: import('three').Quaternion }[]; fin: number } | null
+  /** La caméra (lissée) : où elle est, ce qu'elle regarde. */
+  vue: { pos: import('three').Vector3; look: import('three').Vector3 }
   ray: import('three').Raycaster
   plan: import('three').Plane
   ndc: import('three').Vector2
@@ -131,14 +157,89 @@ async function build(c: GameContext, arena: HTMLElement, cascade: Cascade): Prom
   })
   if (!c.alive()) { stage.dispose(); return null }
   const T = stage.T
+  const [, C] = await loadPhysics()
   const pl = await plateau(stage, T)
   if (!c.alive()) { stage.dispose(); return null }
   pl.poser(cascade)
   return {
     stage, T, pl, c: cascade, hist: new Historique(), tool: 'tracer', bete: 'cow', motif: 'spirale', pinceau: 'arc',
     spin: { rot: 0, vRot: 0 }, phase: 'make',
+    C, ch: null, step: fixedStep(PHYS.PAS_S, 8), note: 0, touchees: 0, sauts: [], sens: 0, dernierTac: 0, rel: null,
+    vue: { pos: new T.Vector3(...VUE.pos), look: new T.Vector3(...VUE.look) },
     ray: new T.Raycaster(), plan: new T.Plane(new T.Vector3(0, 1, 0), 0), ndc: new T.Vector2(), v: new T.Vector3()
   }
+}
+
+/* ---------- La vague ---------- */
+
+/** Ce qui arrive pendant un pas : le « tac » du bois, la note d'une clochette, la bête qui saute et crie. */
+function evenement(s: State, e: Evt) {
+  if (e.t === 'chute') {
+    const d = s.c.d[e.i]
+    if (d) s.sens = d.a
+    const now = performance.now()
+    if (now - s.dernierTac >= 30) {
+      s.dernierTac = now
+      impact(Math.max(0.15, force(e.v) * 0.75), { matter: 'bois', noShake: true })
+    }
+    if (d?.g) { const ac = getCtx(); if (ac) playNote('bell', noteClochette(s.note++), ac.currentTime, 0.8, 0.35) }
+    return
+  }
+  s.touchees++
+  s.sauts.push({ k: e.k, t: 0 })
+  const b = s.c.a[e.k], v = b && CRY[b.k]
+  if (v) cry(v, { vol: 0.8, max: 2 })
+}
+
+/** Les dominos là où la physique les met. */
+function copier(s: State, ch: Chute) {
+  ch.corps.forEach((b, i) => s.pl.bouger(i, b.position, b.quaternion))
+  s.pl.fin()
+}
+
+/** Doux au départ, un rien au-delà, puis posé (le domino qui se redresse). */
+const easeOutBack = (u: number) => { const c1 = 1, c3 = c1 + 1; return 1 + c3 * (u - 1) ** 3 + c1 * (u - 1) ** 2 }
+
+/** Le film à l'envers : chaque domino repart de sa pose vers sa place debout ; true quand c'est fini. */
+function releve(s: State, dt: number): boolean {
+  const r = s.rel
+  if (!r) return true
+  r.t += dt
+  const T = s.T, p = new T.Vector3(), q = new T.Quaternion(), debout = new T.Quaternion(), y = new T.Vector3(0, 1, 0)
+  s.c.d.forEach((d, i) => {
+    const de = r.de[i]
+    if (!de) return
+    const e = easeOutBack(Math.max(0, Math.min(1, (r.t - r.delais[i]) / RELEVER_UN_S)))
+    p.set(d.x, DOM.H / 2, d.z).sub(de.p).multiplyScalar(e).add(de.p)
+    debout.setFromAxisAngle(y, -d.a)
+    q.slerpQuaternions(de.q, debout, e)
+    s.pl.bouger(i, p, q)
+  })
+  s.pl.fin()
+  return r.t >= r.fin
+}
+
+/** La caméra : sur la table pour construire ; pendant la vague, de côté et un peu derrière son front (la maquette). */
+function camera(s: State, dt: number) {
+  const T = s.T, cam = s.stage.camera
+  const pos = new T.Vector3(...VUE.pos), look = new T.Vector3(...VUE.look)
+  const f = s.phase === 'chute' ? s.ch?.front() : null
+  if (f) {
+    s.pl.groupe.updateMatrixWorld()
+    const w = s.pl.groupe.localToWorld(new T.Vector3(f.x, 0, f.z))
+    // Le sens de la vague dans le monde (la table a tourné)
+    const a = s.sens - s.spin.rot, dx = Math.cos(a), dz = Math.sin(a)
+    // De côté, du côté où la caméra est déjà (elle ne passe pas d'un bord à l'autre)
+    let px = -dz, pz = dx
+    if (px * (cam.position.x - w.x) + pz * (cam.position.z - w.z) < 0) { px = -px; pz = -pz }
+    pos.set(w.x - dx * 2.2 + px * 3.6, 4.4, w.z - dz * 2.2 + pz * 3.6)
+    look.set(w.x + dx * 0.6, 0.2, w.z + dz * 0.6)
+  }
+  const k = 1 - Math.exp(-3 * dt)
+  s.vue.pos.lerp(pos, k)
+  s.vue.look.lerp(look, k)
+  cam.position.copy(s.vue.pos)
+  cam.lookAt(s.vue.look)
 }
 
 /* ---------- Les icônes (celles de la maquette) ---------- */
@@ -153,6 +254,8 @@ const ICO: Record<Outil | 'annuler' | 'arcenciel', string> = {
   annuler: I('<path d="M18 14 8 23l10 9" fill="none" stroke="#45362A" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M9 23h18c7 0 12 4.5 12 10s-4.5 9-11 9h-5" fill="none" stroke="#45362A" stroke-width="4.5" stroke-linecap="round"/>'),
   arcenciel: I('<path d="M7 34a17 17 0 0 1 34 0" fill="none" stroke="#FF6B81" stroke-width="5"/><path d="M12 34a12 12 0 0 1 24 0" fill="none" stroke="#FFD43B" stroke-width="5"/><path d="M17 34a7 7 0 0 1 14 0" fill="none" stroke="#4FB8E7" stroke-width="5"/>', 32)
 }
+const POUSSER = I('<rect x="25" y="9" width="8" height="28" rx="2" fill="#fff" transform="rotate(18 29 37)"/><path d="M6 27h9l3-4c1.5-2 4.5-1 4 1.5l-1 3h4a2.5 2.5 0 0 1 0 5h-1a2.5 2.5 0 0 1-1 4.5h-2a2.4 2.4 0 0 1-2 3.5H8z" fill="#FFE2C8" stroke="#2F6B3F" stroke-width="2" stroke-linejoin="round"/>', 52)
+const RELEVER = I('<path d="M37 26a13 13 0 1 1-4-10" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M36 8v10H26" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><rect x="21" y="18" width="6" height="15" rx="1.5" fill="#FFD43B"/>', 52)
 /** Un motif dessiné d'après son vrai chemin (le haut de l'écran vers -z), en petits dominos de couleur. */
 function motifIcone(m: Motif): string {
   const ls = tracerMotif(m), all = ls.flat()
@@ -178,7 +281,7 @@ export const dominos: GameDef = {
   mount(c) {
     let dead = false
     c.root.innerHTML = `
-      <div class="arena g3-arena dm-wrap" id="dmWrap" data-who="" data-phase="make" data-tiroir="0">
+      <div class="arena g3-arena dm-wrap" id="dmWrap" data-who="" data-phase="make" data-tiroir="0" data-vide="1">
         ${whoCards('dm')}
         <div class="dm-tools">
           ${OUTILS.map(outilHtml).join('')}
@@ -187,6 +290,7 @@ export const dominos: GameDef = {
         ${meButton('dmMe', 'dm-me', 'Changer')}
         ${trashButton('dmReset', 'dm-reset', 'Tout effacer')}
         <div class="dm-tiroir" id="dmTiroir"></div>
+        <span class="tool-item dm-big"><button class="sn-tool dm-go" id="dmGo" aria-label="Pousser">${POUSSER}</button><i class="tool-cap">Pousser</i></span>
         <div class="dm-pal" id="dmPal">
           <button class="dm-c dm-arc sel" data-c="arc" aria-label="Arc-en-ciel">${ICO.arcenciel}</button>
           <span class="dm-sep"></span>
@@ -234,6 +338,52 @@ export const dominos: GameDef = {
       c.after(600, () => pal.classList.remove('plein'))
     }
     const save = (s: State) => box.save(who, () => ecrire(s.c))
+
+    /* ---------- Pousser, la fin, Relever ---------- */
+    const go = c.root.querySelector<HTMLElement>('#dmGo')!
+    const setPhase = (s: State, ph: State['phase']) => {
+      s.phase = ph
+      arena.setAttribute('data-phase', ph)
+      const rel = ph !== 'make'
+      go.classList.toggle('dm-go', !rel)
+      go.classList.toggle('dm-rel', rel)
+      go.classList.remove('pulse')
+      go.innerHTML = rel ? RELEVER : POUSSER
+      go.setAttribute('aria-label', rel ? 'Relever' : 'Pousser')
+      go.nextElementSibling!.textContent = rel ? 'Relever' : 'Pousser'
+      handNow()
+    }
+    /** Le premier domino bascule dans le sens de sa ligne : la vraie physique, sans aide. */
+    const pousser = (s: State) => {
+      const p = premier(s.c)
+      if (s.phase !== 'make' || p < 0) return
+      trash.disarm()
+      geste = null
+      s.ch = chute(s.C, s.c)
+      s.ch.pousser(p)
+      s.step = fixedStep(PHYS.PAS_S, 8)
+      s.note = 0; s.touchees = 0; s.sauts = []; s.sens = s.c.d[p].a
+      setPhase(s, 'chute')
+      sfx('whoosh', { vol: 0.4, rate: 1.1 })
+    }
+    /** Plus rien ne bascule : la physique s'arrête, la caméra remonte ; tout est tombé : la fête. */
+    const finir = (s: State) => {
+      setPhase(s, 'fin')
+      go.classList.add('pulse')
+      if (s.ch?.toutTombe()) { confetti(); sfx('confirm', { vol: 0.5 }) }
+    }
+    /** Le film à l'envers (pendant la vague aussi : elle s'arrête). */
+    const relever = (s: State) => {
+      const ch = s.ch
+      if (!ch || (s.phase !== 'chute' && s.phase !== 'fin')) return
+      const T = s.T, delais = delaisRelever(ch.chute)
+      s.rel = {
+        t: 0, delais, fin: Math.max(0, ...delais) + RELEVER_UN_S,
+        de: ch.corps.map(b => ({ p: new T.Vector3(b.position.x, b.position.y, b.position.z), q: new T.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w) }))
+      }
+      setPhase(s, 'relever')
+      sfx('whoosh', { vol: 0.5, rate: 1.4 })
+    }
     /** Un geste a changé la cascade : l'état d'avant est gardé (Annuler), la table redessinée, la création gardée. */
     const fait = (s: State, avant: Cascade) => { s.hist.avant(avant); s.pl.poser(s.c); save(s) }
 
@@ -268,13 +418,18 @@ export const dominos: GameDef = {
       hideLoader()
       if (!s || dead) { if (s) s.stage.dispose(); else if (!dead) c.toast('La 3D n\'est pas disponible ici'); return }
       me = s
+      setPhase(s, 'make')
       setOutil('tracer')
       setPinceau('arc')
       s.stage.start(dt => { if (me === s) frame(s, dt) })
     }
     /** On quitte sa table (pour l'autre, ou pour sortir) : gardée debout, photographiée. */
     const leave = (s: State) => {
+      // Quittée en pleine chute : la photo et la sauvegarde sont la cascade debout, vue d'en haut
+      s.ch = null; s.rel = null; s.sauts = []
       s.pl.poser(s.c)
+      s.stage.camera.position.set(...VUE.pos)
+      s.stage.camera.lookAt(...VUE.look)
       save(s)
       box.flush()
       box.snap(s.stage, who, { vide: estVide(s.c) })
@@ -287,7 +442,23 @@ export const dominos: GameDef = {
     const frame = (s: State, dt: number) => {
       if (!pts.values().some(f => f.kind === 'tourner')) coast(s.spin, dt, 0.08)
       s.pl.groupe.rotation.y = s.spin.rot
+      const ch = s.ch
+      if (ch && s.phase === 'chute') {
+        s.step(dt, () => { for (const e of ch.pas()) evenement(s, e) })
+        copier(s, ch)
+        if (ch.calme()) finir(s)
+      }
+      if (s.phase === 'relever' && releve(s, dt)) {
+        s.rel = null; s.ch = null
+        s.pl.poser(s.c)
+        setPhase(s, 'make')
+      }
+      for (const j of s.sauts) { j.t += dt; s.pl.sauter(j.k, j.t / SAUT_S) }
+      if (s.sauts.length) s.sauts = s.sauts.filter(j => j.t < SAUT_S)
+      camera(s, dt)
       s.pl.anime(dt)
+      const vide = premier(s.c) < 0 ? '1' : '0'
+      if (arena.dataset.vide !== vide) arena.dataset.vide = vide
     }
 
     const onClick = (e: MouseEvent) => {
@@ -295,7 +466,9 @@ export const dominos: GameDef = {
       const card = t.closest<HTMLElement>('.dm-card')
       if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
-      if (!s || s.phase !== 'make') return
+      if (!s) return
+      if (t.closest('#dmGo')) { if (s.phase === 'make') pousser(s); else relever(s); return }
+      if (s.phase !== 'make') return
       if (!t.closest('#dmReset')) trash.disarm()
       if (t.closest('#dmMe')) {
         leave(s)
@@ -398,6 +571,11 @@ export const dominos: GameDef = {
       const g = geste && geste.pid === e.pointerId ? geste : null
       if (g) {
         geste = null
+        if (g.tr && !g.change && f.moved < TOUCHER_PX && e.type !== 'pointercancel') {
+          const p = premier(s.c)
+          const q = p >= 0 ? aEcran(s, s.c.d[p].x, DOM.H / 2, s.c.d[p].z) : null
+          if (q && Math.hypot(q.x - e.clientX, q.y - e.clientY) < SUR_LE_PREMIER_PX) { pousser(s); return }
+        }
         if (g.tr && e.type !== 'pointercancel') {
           const tap = f.moved < TOUCHER_PX
           if (g.tr.fin(tap, faceCamera(s))) { g.change = true; tac() }
@@ -452,6 +630,9 @@ export const dominos: GameDef = {
         pt(x: number, z: number) { return me ? aEcran(me, x, 0, z) : null },
         /** Le milieu du domino i à l'écran (là où un doigt le touche). */
         dom(i: number) { const s = me, d = s?.c.d[i]; return s && d ? aEcran(s, d.x, DOM.H / 2, d.z) : null },
+        /** Les dominos couchés (pendant la chute et à la fin). */
+        get tombes() { const s = me, ch = s?.ch; return s && ch ? s.c.d.filter((_, i) => ch.tombe(i)).length : 0 },
+        get touchees() { return me?.touchees ?? 0 },
         speed(k: number) { if (me) me.stage.timeScale = k }
       }
     }

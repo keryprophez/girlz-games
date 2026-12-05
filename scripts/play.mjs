@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:05 */
+/* @version 2026-12-05 14:11 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2507,7 +2507,7 @@ await scenario('dominos', async () => {
     await page.locator(`.dm-card[data-who="${qui}"]`).click({ force: true })
   }
   const pret = () => page.waitForFunction(() => window.__dm.ready, null, { timeout: 120000, polling: 300 })
-  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__dm.phase, t: window.__dm.tool, n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches, w: window.__dm.who }))
+  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__dm.phase, t: window.__dm.tool, n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches, w: window.__dm.who, tb: window.__dm.tombes, to: window.__dm.touchees }))
   const ecran = ([x, z]) => page.evaluate(([x, z]) => window.__dm.pt(x, z), [x, z])
   const toucher = async (x, z) => { const q = await ecran([x, z]); await page.mouse.click(q.x, q.y) }
   const glisse = async (a, b, n = 30) => {
@@ -2574,6 +2574,45 @@ await scenario('dominos', async () => {
   await pret()
   const revu = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
   if (JSON.stringify(revu) !== JSON.stringify(garde)) throw new Error(`la table de Joyce n'est pas gardée (${JSON.stringify(revu)} au lieu de ${JSON.stringify(garde)})`)
+  // Pousser : la ligne tombe pour de vrai, jusqu'à la vache qui saute
+  await page.evaluate(() => window.__dm.speed(3))
+  await page.locator('#dmGo').click({ force: true })
+  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`Pousser ne fait rien (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.phase === 'fin', null, { timeout: 120000, polling: 300 })
+    .catch(async () => { throw new Error(`la cascade ne finit pas (${await etat()})`) })
+  const fin = await page.evaluate(() => ({ t: window.__dm.tombes, v: window.__dm.touchees }))
+  if (fin.t < 12 || fin.v !== 1) throw new Error(`la ligne ne tombe pas jusqu'à la vache (${JSON.stringify(fin)})`)
+  // Relever : le film à l'envers, puis tout est debout
+  await page.locator('#dmGo').click({ force: true })
+  if (await page.evaluate(() => window.__dm.phase) !== 'relever') throw new Error(`Relever ne fait rien (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.phase === 'make' && window.__dm.tombes === 0, null, { timeout: 60000, polling: 200 })
+    .catch(async () => { throw new Error(`les dominos ne se relèvent pas (${await etat()})`) })
+  // Un toucher sur le premier (le fanion) le pousse aussi ; la maison en pleine chute : la table est gardée debout
+  q = await page.evaluate(() => window.__dm.dom(0))
+  await page.mouse.click(q.x, q.y)
+  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`un toucher sur le premier ne le pousse pas (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.tombes >= 3, null, { timeout: 60000, polling: 100 })
+  await page.locator('.pbtn[aria-label="Menu"]').click()
+  await creationDe('joyce', 'dominos')
+  await openGame('La Cascade de Dominos', '__dm')
+  await page.waitForFunction(() => window.__dm.cards && document.querySelector('.dm-card[data-who="joyce"].last img'), null, { timeout: 60000, polling: 300 })
+    .catch(() => { throw new Error('la carte de Joyce n\'a pas sa photo, ou n\'est pas bordée') })
+  await carte('joyce')
+  await pret()
+  const debout = await page.evaluate(() => ({ n: window.__dm.n, t: window.__dm.tombes }))
+  if (debout.n !== garde.n || debout.t !== 0) throw new Error(`la table quittée en pleine chute n'est pas gardée debout (${JSON.stringify(debout)})`)
+  // La poubelle : un toucher l'arme, le second vide la table
+  const arme = await page.evaluate(() => {
+    const b = document.querySelector('#dmReset')
+    b.click()
+    const r = { arm: b.classList.contains('arm'), n: window.__dm.n }
+    b.click()
+    return r
+  })
+  if (!arme.arm || arme.n !== garde.n) throw new Error(`le premier toucher n'arme pas la poubelle, ou efface déjà (${JSON.stringify(arme)})`)
+  await page.waitForFunction(() => window.__dm.n === 0 && window.__dm.betes === 0, null, { timeout: 20000, polling: 200 })
+    .catch(async () => { throw new Error(`la poubelle ne vide pas la table (${await etat()})`) })
+  await sansCreation('joyce', 'dominos')
 })
 
 /* 💇 Le Salon de coiffure (25/11) : Jade choisit la tresse et suit les gestes
