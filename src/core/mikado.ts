@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:59 */
+/* @version 2026-12-05 15:03 */
 /* Le Mikado (5/12) — la logique du tas, sans physique ni 3D : testée sous
    Node (mikado.test.ts).
 
@@ -151,12 +151,12 @@ export function aPrendre(a: ReturnType<typeof analyser>, segs: (Seg | null)[]): 
 export const deplacement = (avant: Seg, apres: Seg): number => Math.max(dist(avant[0], apres[0]), dist(avant[1], apres[1]))
 
 /** La voisine qui a le plus bougé depuis le début de la prise. */
-export function pireVoisine(avant: Seg[], apres: (Seg | null)[], voisines: number[]): { j: number; d: number } {
+export function pireVoisine(avant: (Seg | null)[], apres: (Seg | null)[], voisines: number[]): { j: number; d: number } {
   let j = -1, d = 0
   for (const k of voisines) {
-    const s = apres[k]
-    if (!s) continue
-    const dk = deplacement(avant[k], s)
+    const a = avant[k], s = apres[k]
+    if (!a || !s) continue
+    const dk = deplacement(a, s)
     if (dk > d) { d = dk; j = k }
   }
   return { j, d }
