@@ -13,12 +13,12 @@ jeu par itération, livré, joué, capturé.
 
 ---
 
-## Le catalogue — 39 jeux
+## Le catalogue — 40 jeux
 
 | Univers | Jeux |
 |---|---|
 | **Jouer** (12) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille |
-| **Apprendre** (12) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Les Échecs |
+| **Apprendre** (13) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Le Tri des déchets · Les Échecs |
 | **Créer** (15) — pas de note | Habille-toi · Les Bijoux · Petit Piano · Feu d'Artifice · L'Atelier · La Cuisine (pizza ou gâteau) · L'Animal qui répète · La Ferme à construire · Mon cartable · Les Monuments · La Poterie · Le Château de sable · L'Aquarium · Le Salon de coiffure · Le Courrier |
 
 **Archivés** (le code, l'affiche et le bot sont gardés, plus aucune tuile ;
@@ -26,7 +26,7 @@ les filles n'aiment pas) : Le Flipper · 1, 2, 3… Soleil !
 
 Jeux en vraie 3D : la Tour, Cache-Cache, Labyrinthe, Puzzle,
 Memory, le Chœur, Perles Miroir, les Différences, la Bille, l'Espace,
-Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, les Échecs, Habille-toi, les
+Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, le Tri des déchets, les Échecs, Habille-toi, les
 Bijoux, la Cuisine, l'Animal qui répète, la Ferme à construire, Mon cartable,
 les Monuments, la Poterie, le Château de sable, l'Aquarium.
 

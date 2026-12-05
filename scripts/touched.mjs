@@ -1,4 +1,4 @@
-/* @version 2026-11-26 17:23 */
+/* @version 2026-12-05 20:47 */
 /* Les bots à faire jouer : ceux des jeux TOUCHÉS, et eux seuls (2/10).
 
    Le père, le 2/10 : « on ne valide via bot que les jeux que l'on touche
@@ -62,6 +62,7 @@ const OWN = {
   'coiffure': ['src/games/coiffure.ts', 'src/core/salon.ts', 'src/core/salon3d.ts', 'src/core/salonobj3d.ts', 'src/core/bust3d.ts', 'src/core/hair.ts', 'src/core/hair3d.ts', 'src/core/braid3d.ts'],
   'tracteur': ['src/games/tracteur.ts', 'src/core/tracteur.ts'],
   'geoplan': ['src/games/geoplan.ts', 'src/core/geoplan.ts'],
+  'tri-dechets': ['src/games/tri.ts', 'src/core/tri.ts', 'src/core/tri3d.ts'],
   'echecs': ['src/games/echecs.ts', 'src/core/chess.ts', 'src/core/chess3d.ts'],
   'soleil': ['src/games/soleil.ts', 'src/core/soleil.ts'],
   'differences': ['src/games/differences.ts', 'src/core/differences.ts'],

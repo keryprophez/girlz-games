@@ -165,6 +165,7 @@ La liste fait foi dans `public/assets/photos/CREDITS.json`.
 - **arbre** (`tree.jpg`) — *Usamljeni jasen - panoramio (cropped).jpg*, menergo, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Usamljeni_jasen_-_panoramio_(cropped).jpg>
 - **arc-en-ciel** (`rainbow.jpg`) — *Double-alaskan-rainbow.jpg*, Eric Rolph at English Wikipedia, CC BY-SA 2.5 — <https://commons.wikimedia.org/wiki/File:Double-alaskan-rainbow.jpg>
 - **assiette** (`plate.jpg`) — *Botanical plate with spray of fruiting Indian Bean Tree MET DP-1687-038 (cropped).jpg*, Chelsea porcelain factory, CC0 — <https://commons.wikimedia.org/wiki/File:Botanical_plate_with_spray_of_fruiting_Indian_Bean_Tree_MET_DP-1687-038_(cropped).jpg>
+- **assiette cassée** (`brokenplate.jpg`) — *Broken Plate 2*, ProjectManhattan, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Broken_Plate_2.jpg>
 - **astéroïde** (`asteroid.jpg`) — *Bennu mosaic OSIRIS-REx (square).png*, NASA/Goddard/University of Arizona, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Bennu_mosaic_OSIRIS-REx_(square).png>
 - **astronaute** (`astronaut.jpg`) — *Bruce McCandless II during EVA in 1984.jpg*, NASA, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Bruce_McCandless_II_during_EVA_in_1984.jpg>
 - **aubergine** (`eggplant.jpg`) — *Des aubergines violettes.jpg*, BeraDigle, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Des_aubergines_violettes.jpg>
@@ -175,19 +176,26 @@ La liste fait foi dans `public/assets/photos/CREDITS.json`.
 - **banane** (`banana.jpg`) — *20150627-FFAS-LSC-0107*, USDAgov, PDM — <https://www.flickr.com/photos/41284017@N08/19047618349>
 - **baobab** (`baobab.jpg`) — *Adansonia grandidieri04.jpg*, Bernard Gagnon, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Adansonia_grandidieri04.jpg>
 - **barbe à papa** (`cottoncandy.jpg`) — *Cotton candy Μαλλί της γριάς.JPG*, FocalPoint, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Cotton_candy_%CE%9C%CE%B1%CE%BB%CE%BB%CE%AF_%CF%84%CE%B7%CF%82_%CE%B3%CF%81%CE%B9%CE%AC%CF%82.JPG>
+- **barquette** (`tray.jpg`) — *Empty punnets*, Beatrice Murch, CC BY-SA 2.0 — <https://commons.wikimedia.org/wiki/File:Empty_punnets.jpg>
 - **beignet** (`donut.jpg`) — *Glazed-Donut.jpg*, Evan-Amos, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Glazed-Donut.jpg>
 - **béluga** (`beluga.jpg`) — *Beluga (Delphinapterus leucas)*, Fundación Caja Mediterráneo, CC-BY-NC-ND — <https://www.inaturalist.org/photos/66927701>
 - **bernard-l'ermite** (`hermitcrab.jpg`) — *Common Hermit Crab (Pagurus bernhardus)*, Stefan, CC-BY-NC — <https://www.inaturalist.org/photos/13213119>
 - **biscuit** (`cookie.jpg`) — *5-25-2025 Earl grey cookies with extra orange rind - 003.jpg*, Wheeler Cowperthwaite, CC BY 2.0 — <https://commons.wikimedia.org/wiki/File:5-25-2025_Earl_grey_cookies_with_extra_orange_rind_-_003.jpg>
 - **bison** (`bison.jpg`) — *Bovids (Bovidae)*, Sean Brady, CC-BY-NC-ND — <https://www.inaturalist.org/photos/7642>
 - **blaireau** (`badger.jpg`) — *European Badger (Meles meles)*, Paul Bowyer, CC-BY-NC — <https://www.inaturalist.org/photos/53653140>
+- **bocal** (`jar.jpg`) — *Augurken*, Iijjccoo at Dutch Wikipedia, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Augurken.JPG>
+- **boîte de conserve** (`tincan.jpg`) — *Empty tin can2009-01-19*, Sun Ladder, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Empty_tin_can2009-01-19.jpg>
 - **bonbon** (`candy.jpg`) — *Candy in Damascus.jpg*, Elisa  Azzali, CC BY 2.0 — <https://commons.wikimedia.org/wiki/File:Candy_in_Damascus.jpg>
 - **bonhomme de neige** (`snowman.jpg`) — *Snowman in Indiana 2014.jpg*, GutMaze, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Snowman_in_Indiana_2014.jpg>
 - **bouquetin** (`ibex.jpg`) — *Alpine Ibex (Capra ibex)*, Jérémy Calvo, CC-BY-NC — <https://www.inaturalist.org/photos/373820446>
 - **bourdon** (`bumblebee.jpg`) — *Buff-tailed Bumble Bee (Bombus terrestris)*, Bill Lucas, CC-BY-NC — <https://www.inaturalist.org/photos/43060997>
+- **bouteille en plastique** (`plasticbottle.jpg`) — *Plastic Water Bottle*, Kykywinks, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Plastic_Water_Bottle.jpg>
+- **bouteille en verre** (`winebottle.jpg`) — *Achterzijde fles bordeauxwijn met illustratie 'Deerlijks drie groten' 02*, LTK, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Achterzijde_fles_bordeauxwijn_met_illustratie_%27Deerlijks_drie_groten%27_02.jpg>
 - **brioche** (`brioche.jpg`) — *Brioche.jpg*, inconnu, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Brioche.jpg>
+- **brique de lait** (`milkcarton.jpg`) — *-2022-02-09 A 2 Litre carton of skimmed milk, Trimingham, Norfolk (1)*, Kolforn, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:-2022-02-09_A_2_Litre_carton_of_skimmed_milk,_Trimingham,_Norfolk_(1).JPG>
 - **brocoli** (`broccoli.jpg`) — *-2018-12-10 Broccoli, Trimingham (1).JPG*, Kolforn (Kolforn)
 I'd appreciate if you could mail me (Kolforn@gmail.com) if you, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:-2018-12-10_Broccoli,_Trimingham_(1).JPG>
+- **brosse à dents** (`toothbrush.jpg`) — *Toothbrush 20050716 004*, Jonas Bergsten, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Toothbrush_20050716_004.jpg>
 - **buffle** (`buffalo.jpg`) — *African Buffalo (Syncerus caffer)*, Michael Jansen, CC-BY-ND — <https://www.inaturalist.org/photos/97834193>
 - **cacatoès** (`cockatoo.jpg`) — *Sulphur-crested Cockatoo (Cacatua galerita)*, Hyme852052, CC-BY-SA — <https://www.inaturalist.org/photos/248913955>
 - **cactus** (`cactus.jpg`) — *Carnegiea gigantea in Saguaro National Park near Tucson, Arizona during November (58).jpg*, WClarke, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Carnegiea_gigantea_in_Saguaro_National_Park_near_Tucson,_Arizona_during_November_(58).jpg>
@@ -196,8 +204,11 @@ I'd appreciate if you could mail me (Kolforn@gmail.com) if you, CC BY-SA 4.0 —
 - **caméléon** (`chameleon.jpg`) — *Veiled Chameleon (Chamaeleo calyptratus)*, Bobby Bok, CC-BY-NC — <https://www.inaturalist.org/photos/473857256>
 - **canard** (`duck.jpg`) — *Mallard (Anas platyrhynchos)*, anonymous, CC-BY-SA — <https://www.inaturalist.org/photos/95268822>
 - **canari** (`canary.jpg`) — *GelbA.JPG*, NEWSchr, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:GelbA.JPG>
+- **canette** (`can.jpg`) — *Northern Neck Ginger Ale*, Schützenpanzer, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Northern_Neck_Ginger_Ale.jpg>
+- **capsule de café** (`coffeepod.jpg`) — *Lidl Bellarom Nespresso Classico cup*, Amin, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Lidl_Bellarom_Nespresso_Classico_cup.jpg>
 - **capybara** (`capybara.jpg`) — *Capybara (Hydrochoerus hydrochaeris)*, Carlos Sanchez, CC-BY-NC — <https://www.inaturalist.org/photos/91546944>
 - **carotte** (`carrot.jpg`) — *13-08-31-wien-redaktionstreffen-EuT-by-Bi-frie-035.jpg*, Bi-frie (talk), CC BY 3.0 — <https://commons.wikimedia.org/wiki/File:13-08-31-wien-redaktionstreffen-EuT-by-Bi-frie-035.jpg>
+- **carton** (`cardboard.jpg`) — *Box.agr*, ArnoldReinhold, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Box.agr.jpg>
 - **cascade** (`waterfall.jpg`) — *Cascada Dynjandi, Vestfirðir, Islandia, 2014-08-14, DD 136-138 HDR.JPG*, Diego Delso, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Cascada_Dynjandi,_Vestfir%C3%B0ir,_Islandia,_2014-08-14,_DD_136-138_HDR.JPG>
 - **casserole** (`pot.jpg`) — *2014-04-27 IMG 7338 최광모.JPG*, 최광모 (Choe Kwangmo), CC0 — <https://commons.wikimedia.org/wiki/File:2014-04-27_IMG_7338_%EC%B5%9C%EA%B4%91%EB%AA%A8.JPG>
 - **castor** (`beaver.jpg`) — *Eurasian Beaver (Castor fiber)*, no rights reserved, CC0 — <https://www.inaturalist.org/photos/120665558>
@@ -233,8 +244,10 @@ Steven Lek, PD — <https://www.inaturalist.org/photos/267631414>
 - **concombre** (`cucumber.jpg`) — *0106 komkommer sealed.jpg*, Frits weet het, CC BY 3.0 — <https://commons.wikimedia.org/wiki/File:0106_komkommer_sealed.jpg>
 - **coq** (`rooster.jpg`) — *101C9183.JPG*, Au Domaine Des 3 Coqs, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:101C9183.JPG>
 - **coquelicot** (`poppy.jpg`) — *common poppy (Papaver rhoeas)*, David Neale, CC-BY-NC — <https://www.inaturalist.org/photos/234132991>
+- **coquille d'œuf** (`eggshell.jpg`) — *Eggshell 001*, H. Zell, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Eggshell_001.jpg>
 - **corail** (`coral.jpg`) — *Acropora coral ffs.jpg*, Andy Collins, NOAA, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Acropora_coral_ffs.jpg>
 - **corbeau** (`crow.jpg`) — *Common Raven (Corvus corax)*, Tim Healy, CC-BY-NC — <https://www.inaturalist.org/photos/651411222>
+- **couche** (`diaper.jpg`) — *Couche culotte Couche-culotte Jetable Diaper Nappy Disposable Windel Einweg Pañal Desechables bébé baby bebé 01*, Ip19216811, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Couche_culotte_Couche-culotte_Jetable_Diaper_Nappy_Disposable_Windel_Einweg_Pa%C3%B1al_Desechables_b%C3%A9b%C3%A9_baby_beb%C3%A9_01.jpg>
 - **crabe** (`crab.jpg`) — *Sally Lightfoot Crab (Grapsus grapsus)*, John Sullivan, CC-BY-NC — <https://www.inaturalist.org/photos/110627975>
 - **cratère** (`crater.jpg`) — *Tycho LRO.png*, NASA, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Tycho_LRO.png>
 - **crêpe** (`crepe.jpg`) — *Crepes dsc07085.jpg*, David Monniaux, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Crepes_dsc07085.jpg>
@@ -253,6 +266,9 @@ Steven Lek, PD — <https://www.inaturalist.org/photos/267631414>
 - **écureuil** (`squirrel.jpg`) — *Eurasian Red Squirrel (Sciurus vulgaris)*, Rhododendrites, CC-BY-SA — <https://www.inaturalist.org/photos/462357539>
 - **élan** (`moose.jpg`) — *True Moose (Alces)*, Declan Troy, CC-BY-NC — <https://www.inaturalist.org/photos/335160686>
 - **éléphant** (`elephant.jpg`) — *African Savanna Elephant (Loxodonta africana)*, eslone, CC-BY-NC — <https://www.inaturalist.org/photos/25191638>
+- **enveloppe** (`envelope.jpg`) — *Envelop Brouwerij Jooris - LEDE-106*, Erfgoedcel Denderland, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Envelop_Brouwerij_Jooris_-_LEDE-106.jpg>
+- **épluchures** (`peelings.jpg`) — *Kitchen food waste, vegetable peelings & coffee grounds in biodegradable bag*, Tek monde, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Kitchen_food_waste,_vegetable_peelings_%26_coffee_grounds_in_biodegradable_bag.jpg>
+- **éponge** (`sponge.jpg`) — *Small yellow green sponge*, Jiří Sedláček, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Small_yellow_green_sponge.jpg>
 - **épouvantail** (`scarecrow.jpg`) — *Kakashi2.jpg*, inconnu, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Kakashi2.jpg>
 - **escargot** (`snail.jpg`) — *Garden Snail (Cornu aspersum)*, Ferran Turmo Gort, CC-BY-NC-SA — <https://www.inaturalist.org/photos/16302570>
 - **étoile** (`star.jpg`) — *Pleiades large.jpg*, NASA, ESA, AURA/Caltech, Palomar Observatory
@@ -264,7 +280,9 @@ The science team consists of: D. S, PUBLIC DOMAIN — <https://commons.wikimedia
 - **faucon** (`falcon.jpg`) — *Peregrine Falcon (Falco peregrinus)*, Grigory Heaton, CC-BY-NC — <https://www.inaturalist.org/photos/330133179>
 - **fennec** (`fennec.jpg`) — *Fennec Fox (Vulpes zerda)*, Tarek Nagah, CC-BY-NC — <https://www.inaturalist.org/photos/178694522>
 - **feuille** (`leaf.jpg`) — *Lisc lipy.jpg*, Krzysztof P. Jasiutowicz, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Lisc_lipy.jpg>
+- **feuilles mortes** (`deadleaves.jpg`) — *Autumn leaves in Vienna*, Florian Prischl, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Autumn_leaves_in_Vienna.jpg>
 - **flamant rose** (`flamingo.jpg`) — *Greater Flamingo (Phoenicopterus roseus)*, Pierre-Marie Epiney, CC-BY-SA — <https://www.inaturalist.org/photos/346681268>
+- **fleurs fanées** (`wiltedflowers.jpg`) — *Poppies bouquet 2017 G1*, George Chernilevsky, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Poppies_bouquet_2017_G1.jpg>
 - **flocon** (`snowflake.jpg`) — *Snowflake (lumehelves).jpg*, Janek Lass, CC BY 4.0 — <https://commons.wikimedia.org/wiki/File:Snowflake_(lumehelves).jpg>
 - **forêt** (`forest.jpg`) — *- panoramio (4047).jpg*, tomyst, CC BY 3.0 — <https://commons.wikimedia.org/wiki/File:-_panoramio_(4047).jpg>
 - **fourmi** (`ant.jpg`) — *rufa-group Wood Ants (Formica rufa)*, no rights reserved, CC0 — <https://www.inaturalist.org/photos/284616242>
@@ -309,6 +327,7 @@ The science team consists of: D. S, PUBLIC DOMAIN — <https://commons.wikimedia
 - **iguane** (`iguana.jpg`) — *Green Iguana (Iguana iguana)*, Rainer Hungershausen, CC-BY-NC-ND — <https://www.inaturalist.org/photos/356025444>
 - **île** (`island.jpg`) — *500px photo (39601158).jpeg*, Jorge Cortell, CC BY 3.0 — <https://commons.wikimedia.org/wiki/File:500px_photo_(39601158).jpeg>
 - **jaguar** (`jaguar.jpg`) — *Jaguar (Panthera onca)*, rdwilcox51, CC-BY-NC — <https://www.inaturalist.org/photos/51015966>
+- **journal** (`newspaper.jpg`) — *Belarusian newspapers on the table - 2022 AD*, Pracar, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Belarusian_newspapers_on_the_table_-_2022_AD.jpg>
 - **Jupiter** (`jupiter.jpg`) — *Jupiter OPAL 2024.png*, NASA/STSCI (S.T.A.R.S), PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Jupiter_OPAL_2024.png>
 - **kangourou** (`kangaroo.jpg`) — *Red Kangaroo (Osphranter rufus)*, Dianne Clarke, CC-BY-NC — <https://www.inaturalist.org/photos/195432418>
 - **kiwi** (`kiwi.jpg`) — *Kiwi Kaleidoscope Nature's Circular Elegance by Raju C Reddy.jpg*, rajucreddy, CC0 — <https://commons.wikimedia.org/wiki/File:Kiwi_Kaleidoscope_Nature%27s_Circular_Elegance_by_Raju_C_Reddy.jpg>
@@ -338,6 +357,7 @@ The science team consists of: D. S, PUBLIC DOMAIN — <https://commons.wikimedia
 - **mangue** (`mango.jpg`) — *Mangos - single and halved.jpg*, Ivar Leidus, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Mangos_-_single_and_halved.jpg>
 - **mante religieuse** (`mantis.jpg`) — *European Mantis (Mantis religiosa)*, Charles J. Sharp
 , CC-BY-SA — <https://www.inaturalist.org/photos/264035768>
+- **marc de café** (`coffeegrounds.jpg`) — *Coarsely grounded coffee beans in white bowl with intact roasted bean*, Alorin, CC BY 4.0 — <https://commons.wikimedia.org/wiki/File:Coarsely_grounded_coffee_beans_in_white_bowl_with_intact_roasted_bean.png>
 - **marguerite** (`daisy.jpg`) — *Leucanthemum vulgare 'Filigran' Flower 2200px.jpg*, Photo by and (c)2008 Derek Ramsey (Ram-Man).  Co-attribution must be given to th, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Leucanthemum_vulgare_%27Filigran%27_Flower_2200px.jpg>
 - **marmotte** (`marmot.jpg`) — *Alpine Marmot (Marmota marmota)*, Marco Piga, CC-BY-NC — <https://www.inaturalist.org/photos/238850548>
 - **marron** (`chestnut.jpg`) — *Conker.jpg*, Sharonkcooper at English Wikipedia, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Conker.jpg>
@@ -357,6 +377,7 @@ Derivative work:Zacharie Grossen, CC BY-SA 3.0 — <https://commons.wikimedia.or
 - **morpho** (`morpho.jpg`) — *Morpho helenor peleides (Morpho helenor peleides)*, Ivo Antušek, CC-BY-NC — <https://www.inaturalist.org/photos/1589763>
 - **morse** (`walrus.jpg`) — *Walrus (Odobenus rosmarus)*, Charles Young, CC-BY-NC-ND — <https://www.inaturalist.org/photos/65857>
 - **mouche** (`fly.jpg`) — *Common House Fly (Musca domestica)*, no rights reserved, CC0 — <https://www.inaturalist.org/photos/79611144>
+- **mouchoir** (`tissue.jpg`) — *Crumpled tissue paper*, Uraniumneptuniumplutonium929394, CC0 — <https://commons.wikimedia.org/wiki/File:Crumpled_tissue_paper.jpg>
 - **mouette** (`seagull.jpg`) — *Black-headed Gull (Chroicocephalus ridibundus)*, Sam Hambly, CC-BY-NC — <https://www.inaturalist.org/photos/248819610>
 - **moule** (`mussel.jpg`) — *Blue Mussels (Mytilus edulis)*, Christine Morrow, CC-BY-NC — <https://www.inaturalist.org/photos/73540771>
 - **moustique** (`mosquito.jpg`) — *House Mosquito Complex (Culex pipiens)*, gernotkunz, CC-BY-NC — <https://www.inaturalist.org/photos/80260716>
@@ -392,12 +413,15 @@ I'd appreciate if you could mail me (Kolforn@gmail.com) if you, CC BY-SA 4.0 —
 - **paon** (`peacock.jpg`) — *Indian Peafowl (Pavo cristatus)*, Cloudtail the Snow Leopard, CC-BY-NC-ND — <https://www.inaturalist.org/photos/165318600>
 - **paon-du-jour** (`peacockbutterfly.jpg`) — *European Peacock Butterfly (Aglais io)*, S. Rae, CC-BY — <https://www.inaturalist.org/photos/4710619>
 - **papillon** (`butterfly.jpg`) — *Old World Swallowtail (Papilio machaon)*, Marcello Consolo, CC-BY-NC-SA — <https://www.inaturalist.org/photos/1317606>
+- **paquet de chips** (`chipsbag.jpg`) — *Burts Sea Salt and Malt Vinegar Crisps*, Partonez, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Burts_Sea_Salt_and_Malt_Vinegar_Crisps.jpg>
 - **paresseux** (`sloth.jpg`) — *Brown-throated Three-toed Sloth (Bradypus variegatus)*, Dean Thompson, CC-BY-NC — <https://www.inaturalist.org/photos/224996933>
 - **pastèque** (`watermelon.jpg`) — *Watermelon001.jpg*, Don miraj, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Watermelon001.jpg>
+- **peau de banane** (`bananapeel.jpg`) — *Banane-A-05 cropped*, Priwo, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Banane-A-05_cropped.jpg>
 - **pêche** (`peach.jpg`) — *20160624-AMS-LSC-9001 (55-seconds) (27524696944).jpg*, U.S. Department of Agriculture, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:20160624-AMS-LSC-9001_(55-seconds)_(27524696944).jpg>
 - **pélican** (`pelican.jpg`) — *Great White Pelican (Pelecanus onocrotalus)*, David Kidwell, CC-BY-NC-SA — <https://www.inaturalist.org/photos/407844113>
 - **perroquet** (`parrot.jpg`) — *Blue-and-yellow Macaw (Ara ararauna)*, Jorge Ralston, CC-BY-NC — <https://www.inaturalist.org/photos/77485182>
 - **perruche** (`budgie.jpg`) — *Budgerigar (Melopsittacus undulatus)*, Joseph j7uy5, CC-BY-NC-SA — <https://www.inaturalist.org/photos/66388650>
+- **petit pot** (`babyjar.jpg`) — *Gerber Strained Peas*, Andrew Filer, CC BY-SA 2.0 — <https://commons.wikimedia.org/wiki/File:Gerber_Strained_Peas.jpg>
 - **phacochère** (`warthog.jpg`) — *Common Warthog (Phacochoerus africanus)*, Bernard DUPONT, CC-BY-SA — <https://www.inaturalist.org/photos/251735512>
 - **phasme** (`stickinsect.jpg`) — *Indian Walking Stick (Carausius morosus)*, Christian Schwarz, CC-BY-NC — <https://www.inaturalist.org/photos/2402554>
 - **phoque** (`seal.jpg`) — *Harbor Seal (Phoca vitulina)*, Dan Roach, CC-BY-NC — <https://www.inaturalist.org/photos/65060962>
@@ -424,6 +448,8 @@ Lance Chueng/Visual Information Specialist/USDA, PUBLIC DOMAIN — <https://comm
 - **poney** (`pony.jpg`) — *IcelandicHorseInWinter.jpg*, Andreas Tille, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:IcelandicHorseInWinter.jpg>
 - **pop-corn** (`popcorn.jpg`) — *104 365 Popcorn (3520531694).jpg*, jon collier from waltham, ma, usa, CC BY-SA 2.0 — <https://commons.wikimedia.org/wiki/File:104_365_Popcorn_(3520531694).jpg>
 - **porc-épic** (`porcupine.jpg`) — *Crested Porcupine (Hystrix cristata)*, Howard Chalkley, CC-BY-NC-ND — <https://www.inaturalist.org/photos/113319357>
+- **pot de confiture** (`jamjar.jpg`) — *Jam Kruipbraam*, User:pdreijnders, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:Jam_Kruipbraam.jpeg>
+- **pot de yaourt** (`yogurtpot.jpg`) — *BananaYogurt*, Arthurfan828, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:BananaYogurt.jpg>
 - **poule** (`chicken.jpg`) — *Domestic Chicken (Gallus gallus domesticus)*, Svklimkin, CC-BY-SA — <https://www.inaturalist.org/photos/274681663>
 - **poussin** (`chick.jpg`) — *California Quail Chick*, Sharon out hiking:), BY-NC-SA 2.0 — <https://www.flickr.com/photos/119714073@N07/54578488119>
 - **prune** (`plum.jpg`) — *100227 ciruelas.JPG*, Luisfi, CC BY-SA 3.0 — <https://commons.wikimedia.org/wiki/File:100227_ciruelas.JPG>
@@ -474,6 +500,8 @@ Lance Chueng/Visual Information Specialist/USDA, PUBLIC DOMAIN — <https://comm
 - **tortue de mer** (`seaturtle.jpg`) — *Green Sea Turtle (Chelonia mydas)*, Andresvilla92, CC-BY-SA — <https://www.inaturalist.org/photos/464187430>
 - **toucan** (`toucan.jpg`) — *Toco Toucan (Ramphastos toco)*, Paul Steeves, CC-BY-NC — <https://www.inaturalist.org/photos/63281117>
 - **tournesol** (`sunflower.jpg`) — *Common Sunflower (Helianthus annuus)*, Emily Scherer, CC-BY-NC — <https://www.inaturalist.org/photos/323768723>
+- **trognon de pomme** (`applecore.jpg`) — *2020-03-14 23 59 12 A single Nature's Promise Organic Red Delicious Apple core in the Franklin Farm section of Oak Hill, Fairfax County, Virginia*, Famartin, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:2020-03-14_23_59_12_A_single_Nature%27s_Promise_Organic_Red_Delicious_Apple_core_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg>
+- **tube de dentifrice** (`toothpaste.jpg`) — *2023 Pasta do zębów Meridol*, Jacek Halicki, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:2023_Pasta_do_z%C4%99b%C3%B3w_Meridol.jpg>
 - **tulipe** (`tulip.jpg`) — *Garden Tulip (Tulipa gesneriana)*, sustainablemanny, CC-BY-NC — <https://www.inaturalist.org/photos/282813232>
 - **œuf** (`egg.jpg`) — *2 Huevos de distintas especies de gallinas.jpg*, MONUMENTA, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:2_Huevos_de_distintas_especies_de_gallinas.jpg>
 - **Uranus** (`uranus.jpg`) — *Uranus as seen by NASA Voyager 2*, NASA/JPL-Caltech, DOMAINE PUBLIC (NASA) — <https://images.nasa.gov/details/PIA18182>
@@ -483,6 +511,7 @@ Lance Chueng/Visual Information Specialist/USDA, PUBLIC DOMAIN — <https://comm
 - **Vénus** (`venus.jpg`) — *Venus from Mariner 10.jpg*, NASA/JPL-Caltech, PUBLIC DOMAIN — <https://commons.wikimedia.org/wiki/File:Venus_from_Mariner_10.jpg>
 - **ver de terre** (`earthworm.jpg`) — *Nightcrawler (Lumbricus terrestris)*, tiskolin, CC-BY-NC — <https://www.inaturalist.org/photos/2746352>
 - **verre** (`glass.jpg`) — *Bagare-med-varmt-vatten.jpeg*, Mehinger, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Bagare-med-varmt-vatten.jpeg>
+- **verre à boire** (`drinkingglass.jpg`) — *Bohemian Glass 08*, Kritzolina, CC BY-SA 4.0 — <https://commons.wikimedia.org/wiki/File:Bohemian_Glass_08.jpg>
 - **volcan** (`volcano.jpg`) — *Augustine volcano Jan 24 2006 - Cyrus Read.jpg*, Cyrus Read
 Geophysicist
 USGS, Alaska Volcano Observatory

@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-05 20:47 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -291,6 +291,19 @@ const STAGE = {
       }
     },
     after: 1500, cx: 0.5
+  },
+  // Le Tri des déchets : la carte glissée au-dessus de sa poubelle, qui s'entrouvre
+  tri: {
+    tier: 'med', ready: () => window.__tri && window.__tri.phase === 'wait', wait: 1200,
+    act: async p => {
+      const A = await p.evaluate(() => window.__tri.card())
+      const f = await p.evaluate(() => window.__tri.flux())
+      const B = await p.evaluate(k => window.__tri.at(k), f)
+      const C = { x: B.x + (A.x - B.x) * 0.1, y: B.y - 70 }
+      await p.mouse.move(A.x, A.y); await p.mouse.down()
+      for (let i = 1; i <= 8; i++) await p.mouse.move(A.x + (C.x - A.x) * i / 8, A.y + (C.y - A.y) * i / 8)
+    },
+    after: 700
   },
   // Les Échecs : le plateau presque rangé, les dernières pièces blanches attendent sur le côté
   echecs: {

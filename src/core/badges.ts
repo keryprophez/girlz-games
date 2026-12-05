@@ -1,4 +1,4 @@
-/* @version 2026-11-26 11:23 */
+/* @version 2026-12-05 20:47 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -349,6 +349,16 @@ export const BADGE: Record<string, string> = {
     <path d="M11 19l13-10 13 10" fill="none" stroke="${C.mango}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="M19 35v-8h8v8" fill="none" stroke="${C.meadowDark}" stroke-width="3" stroke-linejoin="round"/>
     <circle cx="24" cy="9" r="2" fill="${C.skyDark}"/>`),
+  // Le Tri des déchets : le bac jaune, couvercle entrouvert, une bouteille qui y entre
+  tri: svg(`
+    <ellipse cx="24" cy="44.5" rx="15" ry="2.5" fill="${C.ink}" opacity=".12"/>
+    <path d="M11.5 19h25l-2.6 22.5H14.1z" fill="${C.mangoDark}"/>
+    <path d="M11.5 19h22.4l-2.4 22.5H14.1z" fill="${C.sun}"/>
+    <circle cx="16.5" cy="42.5" r="3" fill="${C.ink}"/><circle cx="31.5" cy="42.5" r="3" fill="${C.ink}"/>
+    <rect x="9" y="12.5" width="28" height="5.5" rx="2.4" fill="${C.mango}" transform="rotate(-14 9 18)"/>
+    <circle cx="23.5" cy="30" r="6.6" fill="${C.white}"/>
+    <rect x="20.6" y="26.4" width="5.8" height="8.6" rx="2.2" fill="${C.sky}"/><rect x="22.1" y="24.4" width="2.8" height="2.6" rx="1" fill="${C.skyDark}"/>
+    <g transform="rotate(32 33 9)"><rect x="29.5" y="4" width="7" height="12" rx="2.8" fill="${C.meadow}"/><rect x="31.3" y="1.6" width="3.4" height="3" rx="1" fill="${C.meadowDark}"/></g>`),
 
   /* Une plaque à picots vue de dessus : un cœur en perles à repasser, la
      moitié gauche posée, la droite en cours, l'axe lumineux entre les deux. */

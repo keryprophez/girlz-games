@@ -1,4 +1,4 @@
-/* @version 2026-12-04 18:03 */
+/* @version 2026-12-05 20:47 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -1130,6 +1130,61 @@ const geoplan = async (tier, manches) => {
 }
 await scenario('geoplan-fleur', () => geoplan('easy', 5))
 await scenario('geoplan-flamme', () => geoplan('exp', 6))
+
+/* ♻️ Le Tri des déchets (5/12) : à la fleur, la première carte touchée
+   (elle reste, la voix la redit), jetée deux fois dans une mauvaise
+   poubelle (elle revient ; au 2ᵉ raté la bonne luit), puis glissée au doigt
+   dans la bonne ; l'objet raté revient trois objets plus loin. Les autres
+   cartes : un toucher sur la bonne poubelle. À la flamme, douze objets. */
+const triDechets = async (tier, n) => {
+  await openGame('Le Tri des déchets', '__tri', tier)
+  const tri = (f, ...a) => page.evaluate(([k, args]) => { const v = window.__tri[k]; return typeof v === 'function' ? v(...args) : v }, [f, a])
+  const etat = () => page.evaluate(() => JSON.stringify({ objet: window.__tri.round, phase: window.__tri.phase, cle: window.__tri.key(), premiers: window.__tri.premiers, lueur: window.__tri.glow }))
+  const pret = r => page.waitForFunction(k => window.__tri.round === k && window.__tri.phase === 'wait', r, { timeout: 120000, polling: 200 })
+    .catch(async () => { throw new Error(`objet ${r + 1} jamais prêt (${await etat()})`) })
+  const total = await tri('total')
+  if (total !== n) throw new Error(`${total} objets au lieu de ${n}`)
+  const FLUX = ['jaune', 'verre', 'compost', 'gris']
+  let rate = null
+  for (let r = 0; r < total; r++) {
+    await pret(r)
+    const bon = await tri('flux')
+    if (r === 0 && tier === 'easy') {
+      // La carte touchée sans glisser : elle reste là
+      const c = await tri('card')
+      await page.mouse.click(c.x, c.y)
+      await page.waitForTimeout(400)
+      if ((await tri('round')) !== 0 || (await tri('phase')) !== 'wait') throw new Error(`la carte touchée part toute seule (${await etat()})`)
+      // Deux fois dans une mauvaise poubelle : elle revient, puis la bonne luit
+      rate = await tri('key')
+      const faux = FLUX.find(f => f !== bon)
+      for (const fois of [1, 2]) {
+        const p = await tri('at', faux)
+        await page.mouse.click(p.x, p.y)
+        await page.waitForFunction(() => window.__tri.phase === 'fly', null, { timeout: 5000, polling: 50 }).catch(() => {})
+        await pret(0)
+        const lueur = await tri('glow')
+        if (fois === 1 && lueur !== -1) throw new Error(`une poubelle luit dès le premier raté (${await etat()})`)
+        if (fois === 2 && lueur !== FLUX.indexOf(bon)) throw new Error(`la bonne poubelle ne luit pas au 2e raté (${await etat()})`)
+      }
+      // Glissée au doigt sur la bonne
+      const A = await tri('card'), B = await tri('at', bon)
+      await page.mouse.move(A.x, A.y); await page.mouse.down()
+      for (let i = 1; i <= 8; i++) await page.mouse.move(A.x + (B.x - A.x) * i / 8, A.y + (B.y - A.y) * i / 8)
+      await page.mouse.up()
+    } else {
+      if (r === 3 && rate && (await tri('key')) !== rate) throw new Error(`l'objet raté ne revient pas trois objets plus loin (${await etat()}, attendu ${rate})`)
+      const p = await tri('at', bon)
+      await page.mouse.click(p.x, p.y)
+    }
+    await page.waitForFunction(k => window.__tri.round > k, r, { timeout: 30000, polling: 200 })
+      .catch(async () => { throw new Error(`objet ${r + 1} : la bonne poubelle ne l'avale pas (${await etat()})`) })
+  }
+  if (tier === 'easy' && (await tri('premiers')) !== total - 1) throw new Error(`premiers coups mal comptés (${await etat()})`)
+  await finDe('Tout est trié', 60000)
+}
+await scenario('tri-dechets-fleur', () => triDechets('easy', 8))
+await scenario('tri-dechets-flamme', () => triDechets('exp', 12))
 
 /* ♟️ Les Échecs (21/11) : huit exercices jusqu'à l'écran de fin. Le jeu dit
    le bon coup (`next`) ; le bot le joue au doigt — un toucher sur la pièce

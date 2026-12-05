@@ -52,7 +52,10 @@ phrase avec le bon signe, et le point s'imprime tout seul), le Tracteur à
 programmer (une file de flèches pour aller chercher l'animal sur le pré
 quadrillé, comme le Bee-Bot de l'école ; à la flamme, la boucle « ×2 »),
 le Géoplan (des élastiques tendus d'un picot à l'autre pour reproduire une
-figure ; à la flamme, agrandie, tournée ou en miroir) et les Échecs (pas une
+figure ; à la flamme, agrandie, tournée ou en miroir), le Tri des déchets
+(des objets en photo à jeter dans la bonne des quatre poubelles de la ferme :
+le bac jaune, la colonne à verre, le composteur, le bac gris ; les consignes
+françaises d'aujourd'hui, et à la flamme les pièges) et les Échecs (pas une
 partie : ranger les pièces, les bouger, prendre, sortir d'un échec, faire
 mat, le roque — huit petits exercices sur un échiquier de bois).
 
