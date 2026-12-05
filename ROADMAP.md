@@ -233,9 +233,12 @@ pièces, le Feu d'artifice pendant le bouquet, Cache-Cache la nuit
 et sur la carte ×4, la Ferme à construire pleine (36 pièces, 20 animaux), la
 Cuisine (gâteau plein, la pizza), Mon cartable à paillettes, la Tour Eiffel
 des Monuments, les Bijoux (plaque pleine, douze pots), Perles Miroir (144
-perles), et les sept du 27/10 encore là — surtout le Jeu des différences (deux fermes,
-environ 450 appels de dessin pendant une rotation, une ombre en 2048 : sinon
-la ramener à 1024) et le Labyrinthe à bille (le sens du gyroscope en
+perles), et les sept du 27/10 encore là — surtout le Jeu des différences (deux fermes ;
+ce qu'elles ont d'identique est dessiné une fois en double et l'ombre est
+cadrée sur elles : 318 appels de dessin pendant une rotation au lieu de 462,
+la même image, mais sur le PC le temps d'une image n'a presque pas bougé —
+regarder sur la tablette une rotation au doigt et le changement de manche)
+et le Labyrinthe à bille (le sens du gyroscope en
 paysage, jamais essayé sur une vraie tablette ; 16° d'inclinaison donnent
 la pleine pente). Le seuil de la qualité automatique (30 ms) est à
 confirmer. Les jeux qui rament sont à nommer par le père, un par un.
