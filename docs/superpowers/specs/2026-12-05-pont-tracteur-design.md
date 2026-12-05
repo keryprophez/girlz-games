@@ -58,7 +58,10 @@ Un cœur par pont cassé [décidé], plutôt que des essais illimités : l'enjeu
   grincent ; le pont plie.
 - **Ça tient** : l'animal saute de joie, rivière suivante.
 - **Le « presque »** : pic de force ≥ 90 % sans casser (le tablier seul de 2, à 85 %, n'en est pas un ; celui de 3, à 97 %, en est un) [décidé : « ≈ 85 % », réglé à 90 % sur les mesures] → « Ouf ! » (les
-  planches rouges clignotent en blanc, un soupir de soulagement), compté.
+  planches rouges clignotent en blanc, deux grosses gouttes de sueur jaillissent
+  de la tête de l'animal, un soupir de soulagement, puis la joie), compté.
+  Jamais un cœur [décidé : « Change le Ouf »] : les cœurs du haut sont les vies,
+  une enfant croirait en avoir gagné une.
 - **Ça casse** : crac (la cheville saute), plouf au ralenti, un cœur de moins ;
   le tracteur et le pont reviennent tels qu'ils étaient construits, on renforce.
 - **Rampe** : traversée du premier coup → la rivière suivante a une planche de

@@ -1,4 +1,4 @@
-/* @version 2026-12-05 15:16 */
+/* @version 2026-12-05 23:03 */
 import type { GameContext, GameDef } from '../core/types'
 import { createStage, fixedStep, loader, loadPhysics, woodTex, type Stage, type T3, type Cannon } from '../core/three3d'
 import { particles, camShake, toScreen, type Particles, type CamShake } from '../core/scene3d'
@@ -29,7 +29,10 @@ import {
    Six rivières ; une traversée du premier coup élargit la suivante d'une
    planche. Un pont qui casse coûte un cœur : le tracteur et le pont reviennent
    tels qu'ils étaient construits, on renforce. Le « presque » : le pont a
-   tenu, mais de justesse (pic ≥ `NEAR`) — les planches rouges clignotent, ouf.
+   tenu, mais de justesse (pic ≥ `NEAR`) — les planches rouges clignotent,
+   l'animal sue à grosses gouttes (deux gouttes bleues qui jaillissent de sa
+   tête, un soupir), puis saute de joie. Jamais un cœur : les cœurs du haut
+   sont les vies (le père, 5/12).
    Conception : docs/superpowers/specs/2026-12-05-pont-tracteur-design.md. */
 
 type G3 = import('three').Group
@@ -47,6 +50,9 @@ const SIZE: Partial<Record<CritterKind, number>> = {
 const PLANK_ICON = `<svg viewBox="0 0 20 64" aria-hidden="true"><rect x="2" y="1" width="16" height="62" rx="4" fill="#C99A5F" stroke="#7A5232" stroke-width="2"/><path d="M7 8v48M13 12v40" stroke="#A97A48" stroke-width="1.6" stroke-linecap="round"/><circle cx="10" cy="7" r="2.2" fill="#4A4F57"/><circle cx="10" cy="57" r="2.2" fill="#4A4F57"/></svg>`
 
 interface View { span: Span; g: G3; mat: Mat; s: number; max: number; wet: boolean }
+/** Une goutte de sueur du « Ouf ! » : elle jaillit de la tête de l'animal, retombe et fond. */
+interface Drop { m: M3; vx: number; vy: number; t: number }
+const DROP_LIFE = 1.0
 interface Drag { id: number; from: Peg; to: Peg | null; x: number; y: number }
 /** Un doigt posé sur une planche : elle se retire au lâcher, s'il n'a pas glissé. */
 interface Tap { id: number; i: number; x: number; y: number; near: Peg | null }
@@ -85,6 +91,8 @@ interface Me {
   animal: Critter | null
   kind: CritterKind | null
   hop: number
+  sweat: { geo: import('three').BufferGeometry; mat: import('three').Material; shineGeo: import('three').BufferGeometry; shine: import('three').Material }
+  drops: Drop[]
   sim: Sim | null
   step: (dt: number, tick: () => void) => void
   drive: boolean
@@ -584,15 +592,22 @@ function passed(me: Me) {
   me.crossed++
   me.game.hit(1, { perfect: me.firstTry && !ouf })
   paintDots(me)
-  me.hop = 1.6
-  if (me.kind) { const v = CRY[me.kind]; if (v) cry(v, { vol: 0.8 }) }
-  const a = me.animal?.obj.position
-  if (a) me.fx.burst({ x: a.x, y: a.y + 0.8, z: a.z }, { count: 60, color: [0xFFD34D, 0xFF6B81, 0x6EDB8A, 0x7CC8FF], speed: 3.2, life: 1.4, size: 0.16, gravity: 5 })
-  if (ouf) {
-    me.oufT = 1.4
-    me.game.flash(ICON.heart, 'near')
-    sfx('whoosh', { rate: 0.55, vol: 0.5 })
+  // L'animal saute de joie et appelle
+  const joy = () => {
+    if (me_ !== me) return
+    me.hop = 1.6
+    if (me.kind) { const v = CRY[me.kind]; if (v) cry(v, { vol: 0.8 }) }
+    const a = me.animal?.obj.position
+    if (a) me.fx.burst({ x: a.x, y: a.y + 0.8, z: a.z }, { count: 60, color: [0xFFD34D, 0xFF6B81, 0x6EDB8A, 0x7CC8FF], speed: 3.2, life: 1.4, size: 0.16, gravity: 5 })
   }
+  if (ouf) {
+    // Ouf ! D'abord la sueur et le soupir, la joie ensuite
+    me.oufT = 1.4
+    sweat(me)
+    sfx('whoosh', { rate: 0.55, vol: 0.5 })
+    sfx('drop', { rate: 1.9, vol: 0.35 })
+    me.c.after(800, joy)
+  } else joy()
   if (me.crossed >= RIVERS) {
     me.phase = 'over'
     sWin()
@@ -608,6 +623,44 @@ function passed(me: Me) {
   }
   const next = nextWidth(me.rule, me.n, me.firstTry)
   me.c.after(2600, () => newRiver(me, next))
+}
+
+/** Deux grosses gouttes de sueur jaillissent des côtés de la tête de l'animal
+    (le visage : le milieu de ses yeux), et retombent le long de ses joues. */
+function sweat(me: Me) {
+  const a = me.animal
+  if (!a || !a.eyes.length) return
+  a.obj.updateMatrixWorld(true)
+  const v = new me.T.Vector3(), face = new me.T.Vector3()
+  let x0 = Infinity, x1 = -Infinity
+  for (const e of a.eyes) { e.getWorldPosition(v); face.add(v); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x) }
+  face.divideScalar(a.eyes.length)
+  const half = Math.max(0.15, (x1 - x0) / 2 + 0.12)
+  for (const side of [-1, 1]) {
+    const m = new me.T.Mesh(me.sweat.geo, me.sweat.mat)
+    const shine = new me.T.Mesh(me.sweat.shineGeo, me.sweat.shine)
+    shine.position.set(-0.04, -0.045, 0.1)
+    m.add(shine)
+    m.position.set(face.x + side * half, face.y + 0.08, face.z + 0.15)
+    m.scale.setScalar(0.001)
+    me.stage.scene.add(m)
+    me.drops.push({ m, vx: side * 0.4, vy: 1.1, t: 0 })
+  }
+}
+
+function moveDrops(me: Me, dt: number) {
+  for (let i = me.drops.length - 1; i >= 0; i--) {
+    const d = me.drops[i]
+    d.t += dt
+    if (d.t >= DROP_LIFE) { me.stage.scene.remove(d.m); me.drops.splice(i, 1); continue }
+    d.vy -= 3.4 * dt
+    d.m.position.x += d.vx * dt
+    d.m.position.y += d.vy * dt
+    d.m.rotation.z = Math.atan2(d.vx, -d.vy)      // la pointe derrière, vers d'où elle vient
+    const k = d.t < 0.15 ? 1.15 * Math.sin((d.t / 0.15) * Math.PI / 2)
+      : d.t > DROP_LIFE - 0.25 ? (DROP_LIFE - d.t) / 0.25 : 1
+    d.m.scale.setScalar(Math.max(0.001, k))
+  }
 }
 
 function fell(me: Me) {
@@ -654,7 +707,7 @@ function pickAnimal(me: Me): CritterKind {
   return kinds[Math.floor(Math.random() * kinds.length)]
 }
 
-function newRiver(me: Me, n: number) {
+function newRiver(me: Me, n: number, kind?: CritterKind) {
   me.sim = null
   me.falling = false
   me.stage.timeScale = 1
@@ -670,9 +723,11 @@ function newRiver(me: Me, n: number) {
   rebuildViews(me)
   // L'animal qui attend de l'autre côté
   if (me.animal) me.stage.scene.remove(me.animal.obj)
-  me.kind = pickAnimal(me)
-  me.animal = me.crit.make(me.kind, SIZE[me.kind] ?? 0.8)
-  me.animal.obj.position.set(n * L + 3.1, H / 2, -0.5)
+  me.kind = kind ?? pickAnimal(me)
+  const size = SIZE[me.kind] ?? 0.8
+  me.animal = me.crit.make(me.kind, size)
+  // Un gros animal (vache, cheval) recule : le godet du tracteur ne lui touche pas le nez
+  me.animal.obj.position.set(n * L + 3.1 + Math.max(0, size - 0.62) * 0.9, H / 2, -0.5)
   me.animal.obj.rotation.y = -0.9
   me.stage.scene.add(me.animal.obj)
   me.hop = 0
@@ -728,6 +783,7 @@ function update(me: Me, dt: number) {
       me.animal.obj.position.y = H / 2 + Math.abs(Math.sin(me.hop * 9)) * 0.35 * Math.min(1, me.hop)
     }
   }
+  if (me.drops.length) moveDrops(me, dt)
   frame(me, dt)
   me.fx.update(dt)
 }
@@ -806,6 +862,17 @@ export const pont: GameDef = {
         beam: stage.keep(new T.BoxGeometry(L * 0.96, 0.1, 0.12)),
         pin: pinGeo
       }
+      // La goutte de sueur du « Ouf ! » : ronde en bas, pointue en haut, un reflet blanc
+      const tear = Array.from({ length: 17 }, (_, i) => {
+        const a = Math.PI * (1 - i / 16)
+        return new T.Vector2(Math.max(0.0005, 0.16 * Math.sin(a) * Math.sin(a / 2)), 0.16 * Math.cos(a))
+      })
+      const sweat: Me['sweat'] = {
+        geo: stage.keep(new T.LatheGeometry(tear, 24)),
+        mat: keepMat(new T.MeshStandardMaterial({ color: 0x5BB8F5, emissive: 0x1F6FB0, emissiveIntensity: 0.45, roughness: 0.2 })),
+        shineGeo: stage.keep(new T.SphereGeometry(0.035, 12, 8)),
+        shine: keepMat(new T.MeshBasicMaterial({ color: 0xFFFFFF }))
+      }
 
       // Le pré au loin et ses collines (le même pour toutes les rivières)
       const far = new T.Mesh(new T.PlaneGeometry(200, 120), keepMat(new T.MeshStandardMaterial({ color: 0x6FAE45, roughness: 1 })))
@@ -863,7 +930,7 @@ export const pont: GameDef = {
         c, root: c.root, arena, stage, T, C, game, fx: particles(stage, 500), shake: camShake(stage), crit, wood, geo, mats,
         rule, n: rule.start, lat: lattice(rule.start), spans: [], budget: 0, crossed: 0, firstTry: true, phase: 'load',
         river: null, dots: new Map(), cands, glow, ghost, views: [], pins: new Map(), decor, tractor,
-        animal: null, kind: null, hop: 0, sim: null, step: fixedStep(DT, 8), drive: false, gain: GAIN,
+        animal: null, kind: null, hop: 0, sweat, drops: [], sim: null, step: fixedStep(DT, 8), drive: false, gain: GAIN,
         fallT: 0, falling: false, splashed: false, splashT: 0, creakT: 0, oufT: 0, t: 0, drag: null, tap: null, removedAt: -1, pullBack: 0, camReady: false
       }
       const m = me
@@ -889,10 +956,11 @@ export const pont: GameDef = {
           get used() { return m.spans.length },
           get crossed() { return m.crossed },
           get lives() { return m.game.s.lives },
+          get drops() { return m.drops.length },
           get tractorX() { return m.sim ? m.sim.chassis.position.x : TRACTOR.X0 },
           pegScreen(r: number, k: number) { return scr(m, [r, k]) },
-          /** Les affiches : une rivière de `n` d'emblée, avec `extra` planches de plus. */
-          river(n: number, extra = 0) { newRiver(m, n); m.budget += extra; paintBuild(m) },
+          /** Les affiches : une rivière de `n` d'emblée, avec `extra` planches de plus (et l'animal voulu). */
+          river(n: number, extra = 0, kind?: CritterKind) { newRiver(m, n, kind); m.budget += extra; paintBuild(m) },
           reference() { return reference(m.n) },
           build(spans: Span[]) {
             if (m.phase !== 'build') return false

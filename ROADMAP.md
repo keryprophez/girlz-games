@@ -235,7 +235,8 @@ rivière sur un pont posé planche par planche (conception et plan dans
    tenue vers une voisine, un toucher rend la planche), la vraie physique
    (cannon-es : goupilles, ressorts de flexion, rupture progressive) ; six
    rivières de plus en plus larges, la pile comptée en images, un cœur par
-   pont cassé (le pont revient tel qu'il était), le « presque », l'outro,
+   pont cassé (le pont revient tel qu'il était), le « presque » (l'animal
+   sue à grosses gouttes ; jamais un cœur, ce sont les vies), l'outro,
    les trois niveaux ; vignette, affiche, main, bot.
 2. ⬜ **Lot 2** (sur demande du père) : un rocher au milieu pour les rivières
    de 6 à 8 planches, les cordes, la charrette chargée (plus lourde), la
