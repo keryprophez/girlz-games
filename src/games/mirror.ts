@@ -1,3 +1,4 @@
+/* @version 2026-12-05 15:57 */
 import type { GameContext, GameDef } from '../core/types'
 import { sfx, preloadSfx } from '../core/sfx'
 import { sSteam, sWin } from '../core/audio'
@@ -191,7 +192,12 @@ function startRound(me: State) {
   me.state = new Array(rd.n * rd.n).fill(null)
   me.strokes.clear()
   // La plaque de la bonne taille (elle change de taille d'un niveau à l'autre)
+  let fresh = false
   if (!me.board || me.board.cols !== rd.n) {
+    fresh = true
+    // Le fer vit dans la plaque : il part avec elle
+    me.iron?.dispose()
+    me.iron = null
     me.board?.dispose()
     const b = pegboard(T, { cols: rd.n, rows: rd.n })
     const k = PLATE / (rd.n + 1.02)
@@ -213,8 +219,9 @@ function startRound(me: State) {
   me.flagged.clear()
   board.piece.position.set(0, 0, 0)
   board.piece.rotation.set(0, 0, 0)
-  // L'axe (ou les deux) : une ficelle lumineuse
-  me.threads.forEach(t => t.dispose())
+  // L'axe (ou les deux) : une ficelle lumineuse. Les anciennes ficelles
+  // (et les anciens pots) ne sont jetées qu'une fois les neuves prêtes, plus bas
+  const oldThreads = me.threads
   me.threads = []
   if (rd.axis !== 'h') me.threads.push(axisThread(T, board, 'v'))
   if (rd.axis !== 'v') me.threads.push(axisThread(T, board, 'h'))
@@ -233,7 +240,8 @@ function startRound(me: State) {
     board.put(o.c, o.r, hex(wantAt(rd, o.c, o.r)!), { delay: 0.25 + k * 0.022, drop: 3 })
   })
   // Les pots : ceux du dessin, et parfois un de trop
-  me.pots.forEach(p => { p.pot.dispose(); p.el.remove() })
+  const oldPots = me.pots
+  oldPots.forEach(p => p.el.remove())
   me.pots = []
   const holder = $(me, '.pl-pots')
   const spots = potSpots(rd.pots.length)
@@ -251,6 +259,17 @@ function startRound(me: State) {
     holder.appendChild(el)
     me.pots.push({ id, pot, pos: new T.Vector3(x, POT_R * 0.35, z), el, btn })
   })
+  /* Les rendus (programmes de shader) des matières neuves sont pris AVANT de
+     jeter les anciennes, qui sont les mêmes : un rendu dont plus aucune
+     matière ne se sert est détruit, et il fallait le recompiler aussitôt —
+     six à chaque manche, une image de 190 ms (processeur ×4, mesuré le 5/12).
+     Rien ne se compile ici : les rendus existent, ils sont seulement repris. */
+  for (const g of [...me.threads.map(t => t.group), ...me.pots.map(p => p.pot.group)]) st.renderer.compile(g, st.camera, st.scene)
+  oldThreads.forEach(t => t.dispose())
+  oldPots.forEach(p => p.pot.dispose())
+  // Le fer de la plaque neuve, après les pots : three.js tire au hasard
+  // l'identifiant de chaque objet, et le tas de chaque pot aussi
+  if (fresh) me.iron = makeIron(me)
   // La couleur de départ : celle dont on aura le plus besoin
   const need = missing(rd, me.state).need
   const most = rd.colors.slice().sort((a, b) => need.filter(x => x.color === b).length - need.filter(x => x.color === a).length)[0]
@@ -337,11 +356,11 @@ function win(me: State) {
   }
 }
 
-function startIron(me: State) {
-  const T = me.T!, board = me.board!
-  me.phase = 'iron'
-  me.pt = 0
-  me.iron = ironing(T, board, {
+/** Le fer et son papier : UN par plaque, remis à zéro à chaque manche. Refait
+    à chaque manche, il reconstruisait ses formes et recompilait un rendu en
+    pleine partie, à l'instant où il arrive (60 à 250 ms, processeur ×4, 5/12). */
+function makeIron(me: State) {
+  return ironing(me.T!, me.board!, {
     steam: p => me.fx?.burst(p, { count: 2, color: [0xFFFFFF, 0xF2F6FA], speed: 1.4, spread: 0.5, life: 1.2, size: 3.2, gravity: -1.5 }),
     sizzle: () => sSteam(),
     land: () => sfx('metal', { vol: 0.25, rate: 0.9 }),
@@ -349,10 +368,14 @@ function startIron(me: State) {
   })
 }
 
+function startIron(me: State) {
+  me.phase = 'iron'
+  me.pt = 0
+  me.iron?.reset()
+}
+
 /** L'objet fondu se décolle et tourne dans les airs, sous les confettis. */
 function startFly(me: State) {
-  me.iron?.dispose()
-  me.iron = null
   me.phase = 'fly'
   me.pt = 0
   me.fly = { t: 0, burst: 0, finished: false }
@@ -551,8 +574,27 @@ export const mirror: GameDef = {
         }
       })
       stage.onResize = () => { frame(me); placePots(me) }
-      hideLoader()
       startRound(me)
+      /* Tous les rendus de la partie (programmes de shader : la table, la
+         plaque, les pots, les ficelles, le fer, les confettis) se préparent
+         pendant l'écran d'attente, en arrière-plan, sans rien dessiner : la
+         première image en compilait quinze d'un bloc (1,2 à 1,9 s au
+         processeur ×4), et le premier fer encore un, quand il arrive (5/12).
+         Sans l'extension qui compile en arrière-plan, ils se préparent à la
+         première image, comme avant. Quatre secondes au plus : au-delà, la
+         partie part, et le reste se prépare en jouant.
+         L'ombre « douce » (`PCFSoftShadowMap`, posée par createStage) est
+         dépréciée : three.js la remplace par `PCFShadowMap` à la première
+         ombre dessinée. Avant elle, les rendus se préparaient pour une autre
+         ombre (`BASIC`), et tout se recompilait à la première image. La même
+         ombre, posée d'avance. */
+      if (stage.renderer.shadowMap.type === T.PCFSoftShadowMap) stage.renderer.shadowMap.type = T.PCFShadowMap
+      await Promise.race([
+        stage.renderer.compileAsync(stage.scene, stage.camera),
+        new Promise<void>(ok => { c.after(4000, ok) })
+      ])
+      if (!me.running) return
+      hideLoader()
       stage.start(dt => { if (me_ === me && me.running) step(me, dt) })
       // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
       if ((window as unknown as { __BOT?: boolean }).__BOT) {
