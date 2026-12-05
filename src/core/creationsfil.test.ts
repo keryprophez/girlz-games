@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:25 */
+/* @version 2026-12-05 11:05 */
 import { describe, expect, it } from 'vitest'
 import { CREATIONS, cleCreation, estWebp, idCreation, lireCreations } from './creationsfil'
 import farmbuild from '../games/farmbuild.ts?raw'
@@ -16,6 +16,7 @@ const WEBP = octets(0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50)
 describe('le fil des créations', () => {
   it('idCreation : un jeu de création, ou un monument connu', () => {
     expect(idCreation('construire')).toBe('construire')
+    expect(idCreation('dominos')).toBe('dominos')
     expect(idCreation('monuments', 'moai')).toBe('monuments-moai')
     expect(idCreation('monuments', 'atlantide')).toBeNull()
     expect(idCreation('monuments')).toBeNull()
