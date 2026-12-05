@@ -1,3 +1,4 @@
+/* @version 2026-12-05 16:25 */
 import type { GameContext, GameDef } from '../core/types'
 import { isPaused, onPause } from '../core/session'
 import { $, pick } from '../core/utils'
@@ -159,6 +160,182 @@ function pool() {
 }
 type Pool = ReturnType<typeof pool>
 
+/* ---------- Les halos d'une image : un seul appel WebGL ---------- */
+
+/** Les halos d'une image (étincelles, têtes de fusée, et leurs reflets) :
+    jusqu'à 3 300 `drawImage` additifs par image pendant le bouquet, ~4,5 µs
+    chacun sur un processeur de tablette (mesuré le 5/12 : 36 à 42 ms par
+    image avec six grands dessins). Ils sont rendus ici d'un seul appel WebGL,
+    dans un canvas hors page de la taille du calque, puis posés d'un seul
+    `drawImage` additif, pixel pour pixel. Tout ce qui se dessine après le
+    fondu des traînées s'ajoute (`lighter`) : l'ordre ne compte pas, l'image
+    est la même. Sans WebGL 2, ou contexte perdu : `dot` dessine chaque halo
+    comme avant. */
+interface Halos {
+  cv: HTMLCanvasElement
+  gl: WebGL2RenderingContext
+  prog: WebGLProgram
+  vao: WebGLVertexArrayObject
+  corner: WebGLBuffer
+  inst: WebGLBuffer
+  tex: WebGLTexture
+  uRes: WebGLUniformLocation | null
+  /** Par halo : x, y, côté (px de l'écran), case de la planche (px), alpha */
+  data: Float32Array
+  n: number
+  dpr: number
+  /** La boîte des halos de l'image (px de l'écran) : seule elle est posée */
+  x0: number; y0: number; x1: number; y1: number
+}
+const HALO_F = 6
+/** Deux halos par étincelle (le reflet), et les fusées */
+const MAXH = (MAXP + 256) * 2
+
+const HALO_VS = `#version 300 es
+layout(location = 0) in vec2 corner;
+layout(location = 1) in vec3 rect;
+layout(location = 2) in vec3 cell;
+uniform vec2 res;
+uniform vec2 atl;
+out vec2 uv;
+flat out vec4 box;
+out float al;
+void main() {
+  vec2 p = rect.xy + corner * rect.z;
+  gl_Position = vec4(p.x / res.x * 2.0 - 1.0, 1.0 - p.y / res.y * 2.0, 0.0, 1.0);
+  uv = (cell.xy + corner * ${CELL}.0) / atl;
+  box = vec4(cell.xy + 0.5, cell.xy + ${CELL - 0.5}) / atl.xyxy;
+  // L'alpha arrondi au 1/255, comme la couleur d'un drawImage du canvas 2D
+  al = floor(cell.z * 255.0 + 0.5) / 255.0;
+}`
+// La case est lue sans déborder sur sa voisine, comme le `drawImage` d'une
+// partie d'image ; le halo (prémultiplié) est atténué par son alpha
+const HALO_FS = `#version 300 es
+precision highp float;
+uniform sampler2D atlas;
+in vec2 uv;
+flat in vec4 box;
+in float al;
+out vec4 color;
+void main() { color = texture(atlas, clamp(uv, box.xy, box.zw)) * al; }`
+
+function createHalos(dpr: number, onLost: () => void): Halos | null {
+  const cv = document.createElement('canvas')
+  let gl: WebGL2RenderingContext | null = null
+  try {
+    gl = cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, preserveDrawingBuffer: false })
+  } catch { gl = null }
+  if (!gl) return null
+  try {
+    const shader = (type: number, src: string) => {
+      const s = gl.createShader(type)
+      if (!s) throw new Error('shader')
+      gl.shaderSource(s, src); gl.compileShader(s)
+      return s
+    }
+    const vs = shader(gl.VERTEX_SHADER, HALO_VS), fs = shader(gl.FRAGMENT_SHADER, HALO_FS)
+    const prog = gl.createProgram()
+    if (!prog) throw new Error('programme')
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog)
+    gl.deleteShader(vs); gl.deleteShader(fs)
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog) || 'lien')
+    const vao = gl.createVertexArray(), corner = gl.createBuffer(), inst = gl.createBuffer(), tex = gl.createTexture()
+    if (!vao || !corner || !inst || !tex) throw new Error('ressources')
+    gl.useProgram(prog)
+    gl.bindVertexArray(vao)
+    gl.bindBuffer(gl.ARRAY_BUFFER, corner)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0)
+    gl.bindBuffer(gl.ARRAY_BUFFER, inst)
+    gl.bufferData(gl.ARRAY_BUFFER, MAXH * HALO_F * 4, gl.STREAM_DRAW)
+    gl.enableVertexAttribArray(1)
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, HALO_F * 4, 0)
+    gl.vertexAttribDivisor(1, 1)
+    gl.enableVertexAttribArray(2)
+    gl.vertexAttribPointer(2, 3, gl.FLOAT, false, HALO_F * 4, 12)
+    gl.vertexAttribDivisor(2, 1)
+    // La planche telle que le canvas la garde : prémultipliée, sans aller-retour
+    const A = atlas()
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, A)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE)
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+    gl.uniform1i(gl.getUniformLocation(prog, 'atlas'), 0)
+    gl.uniform2f(gl.getUniformLocation(prog, 'atl'), A.width, A.height)
+    // L'addition du calque : `lighter`, sur des couleurs prémultipliées
+    gl.enable(gl.BLEND)
+    gl.blendFunc(gl.ONE, gl.ONE)
+    gl.clearColor(0, 0, 0, 0)
+    cv.addEventListener('webglcontextlost', onLost)
+    return {
+      cv, gl, prog, vao, corner, inst, tex, uRes: gl.getUniformLocation(prog, 'res'),
+      data: new Float32Array(MAXH * HALO_F), n: 0, dpr, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity
+    }
+  } catch (err) {
+    console.warn("[fireworks] halos WebGL indisponibles, dessin un par un :", err)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    return null
+  }
+}
+
+/** Le canvas des halos suit la taille (en pixels) du calque */
+function sizeHalos(B: Halos, layer: HTMLCanvasElement) {
+  if (B.cv.width !== layer.width) B.cv.width = layer.width
+  if (B.cv.height !== layer.height) B.cv.height = layer.height
+}
+
+function disposeHalos(B: Halos) {
+  const gl = B.gl
+  if (!gl.isContextLost()) {
+    gl.deleteBuffer(B.corner); gl.deleteBuffer(B.inst)
+    gl.deleteVertexArray(B.vao); gl.deleteTexture(B.tex); gl.deleteProgram(B.prog)
+  }
+  gl.getExtension('WEBGL_lose_context')?.loseContext()
+  B.cv.width = B.cv.height = 1
+}
+
+/** Un halo de plus dans l'image (coordonnées du calque, px CSS) */
+function halo(B: Halos, x: number, y: number, S: number, sx: number, sy: number, a: number) {
+  if (B.n >= MAXH) return
+  const d = B.dpr, X = x * d, Y = y * d, Z = S * d
+  const o = B.n++ * HALO_F, D = B.data
+  D[o] = X; D[o + 1] = Y; D[o + 2] = Z; D[o + 3] = sx; D[o + 4] = sy; D[o + 5] = a
+  if (X < B.x0) B.x0 = X
+  if (Y < B.y0) B.y0 = Y
+  if (X + Z > B.x1) B.x1 = X + Z
+  if (Y + Z > B.y1) B.y1 = Y + Z
+}
+
+/** Les halos de l'image, d'un seul appel, puis posés d'un coup sur le calque */
+function flushHalos(B: Halos, c: CanvasRenderingContext2D) {
+  const n = B.n
+  if (!n) return
+  B.n = 0
+  const w = B.cv.width, h = B.cv.height
+  const x0 = Math.max(0, Math.floor(B.x0)), y0 = Math.max(0, Math.floor(B.y0))
+  const x1 = Math.min(w, Math.ceil(B.x1)), y1 = Math.min(h, Math.ceil(B.y1))
+  B.x0 = B.y0 = Infinity; B.x1 = B.y1 = -Infinity
+  const gl = B.gl
+  if (gl.isContextLost() || x1 <= x0 || y1 <= y0) return
+  gl.viewport(0, 0, w, h)
+  gl.uniform2f(B.uRes, w, h)
+  gl.clear(gl.COLOR_BUFFER_BIT)
+  // Un tampon neuf à chaque image (le pilote recycle) : jamais d'attente sur
+  // celui que le GPU lit encore
+  gl.bindBuffer(gl.ARRAY_BUFFER, B.inst)
+  gl.bufferData(gl.ARRAY_BUFFER, B.data, gl.STREAM_DRAW, 0, n * HALO_F)
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n)
+  c.setTransform(1, 0, 0, 1, 0, 0)
+  c.globalAlpha = 1
+  c.drawImage(B.cv, x0, y0, x1 - x0, y1 - y0, x0, y0, x1 - x0, y1 - y0)
+  c.setTransform(B.dpr, 0, 0, B.dpr, 0, 0)
+}
+
 /* ---------- Les dessins ---------- */
 
 /** Un trait au doigt : ses points (x, y à la suite) et la longueur cumulée de
@@ -234,6 +411,8 @@ interface State {
   fin: Finale | null
   running: boolean
   raf: number
+  /** Les halos en un appel WebGL (null : un `drawImage` par halo, comme avant) */
+  halos: Halos | null
 }
 
 let fw: State | null = null
@@ -475,6 +654,7 @@ function loop(me: State, now: number) {
   const c = me.c2d
   const P = me.p
   const A = atlas()
+  const B = me.halos
   const shore = me.shore, H = me.h, sq = me.squash, time = me.time
   // Traînées lumineuses : on efface doucement vers le transparent (le ciel
   // et le village sont sur leurs propres calques)
@@ -529,7 +709,7 @@ function loop(me: State, now: number) {
     const u = Math.min(1, r.t / r.dur)
     const x = r.x0 + (r.tx - r.x0) * u
     const y = r.y0 - (r.y0 - r.ty) * (1 - Math.pow(1 - u, 2))
-    dot(c, A, x, y, 2.8, SPARK, 1, shore, H, sq, time)
+    dot(B, c, A, x, y, 2.8, SPARK, 1, shore, H, sq, time)
     if (Math.random() < 0.8 * k) spawn(P, x + (Math.random() - 0.5) * 2, y + 4, (Math.random() - 0.5) * 0.4, 0.4, EMBER, 1.2, 0.07, false, 0.4)
     if (u >= 1) {
       me.rockets.splice(i, 1)
@@ -583,27 +763,35 @@ function loop(me: State, now: number) {
       a = P.tw[i] ? life * (0.35 + 0.65 * Math.abs(Math.sin(time * 17 + P.ph[i]))) : life
       sz = P.r[i] * life + 0.6
     }
-    dot(c, A, P.x[i], P.y[i], sz, P.col[i], Math.min(1, a), shore, H, sq, time)
+    dot(B, c, A, P.x[i], P.y[i], sz, P.col[i], Math.min(1, a), shore, H, sq, time)
   }
+  if (B) flushHalos(B, c)
   c.globalAlpha = 1
   c.globalCompositeOperation = 'source-over'
 }
 
 /** Un point lumineux (un halo de la planche) et son reflet dans le lac, qui
-    tremble sur l'eau */
-function dot(c: CanvasRenderingContext2D, A: HTMLCanvasElement, x: number, y: number, r: number, col: number, a: number,
+    tremble sur l'eau ; dans le lot WebGL de l'image quand il y en a un */
+function dot(B: Halos | null, c: CanvasRenderingContext2D, A: HTMLCanvasElement, x: number, y: number, r: number, col: number, a: number,
   shore: number, H: number, sq: number, time: number) {
   const sx = (col % PER_ROW) * CELL, sy = Math.floor(col / PER_ROW) * CELL
   const S = r * 5
-  c.globalAlpha = a
-  c.drawImage(A, sx, sy, CELL, CELL, x - S / 2, y - S / 2, S, S)
+  if (B) halo(B, x - S / 2, y - S / 2, S, sx, sy, a)
+  else {
+    c.globalAlpha = a
+    c.drawImage(A, sx, sy, CELL, CELL, x - S / 2, y - S / 2, S, S)
+  }
   // Le lac est plus court que le ciel : le reflet est tassé à sa hauteur
   if (y < shore && a > 0.08) {
     const ry = shore + (shore - y) * sq
     if (ry < H) {
-      c.globalAlpha = a * 0.32
       const S2 = S * 0.9
-      c.drawImage(A, sx, sy, CELL, CELL, x + Math.sin(ry * 0.09 + time * 7) * 4 - S2 / 2, ry - S2 / 2, S2, S2)
+      const rx = x + Math.sin(ry * 0.09 + time * 7) * 4 - S2 / 2
+      if (B) halo(B, rx, ry - S2 / 2, S2, sx, sy, a * 0.32)
+      else {
+        c.globalAlpha = a * 0.32
+        c.drawImage(A, sx, sy, CELL, CELL, rx, ry - S2 / 2, S2, S2)
+      }
     }
   }
 }
@@ -658,7 +846,8 @@ function sparkle(me: State, d: Draft, k: number) {
 function drawSky(c: CanvasRenderingContext2D, w: number, h: number, shore: number) {
   const g = c.createLinearGradient(0, 0, 0, shore)
   g.addColorStop(0, '#0B0A26'); g.addColorStop(0.6, '#1E1A4A'); g.addColorStop(1, '#3A2C5E')
-  c.fillStyle = g; c.fillRect(0, 0, w, h)
+  // Un pixel de plus : le calque est opaque, son dernier pixel ne doit pas rester noir
+  c.fillStyle = g; c.fillRect(0, 0, w + 1, h + 1)
   for (let i = 0; i < 160; i++) {
     const x = Math.random() * w, y = Math.random() * shore * 0.85
     c.globalAlpha = 0.3 + Math.random() * 0.7
@@ -685,7 +874,7 @@ function drawSky(c: CanvasRenderingContext2D, w: number, h: number, shore: numbe
   // Le lac : une eau sombre (les reflets passent par-dessus)
   const l = c.createLinearGradient(0, shore, 0, h)
   l.addColorStop(0, '#1C1840'); l.addColorStop(1, '#0B0A1E')
-  c.fillStyle = l; c.fillRect(0, shore, w, h - shore)
+  c.fillStyle = l; c.fillRect(0, shore, w + 1, h - shore + 1)
 }
 
 /** La ferme et le village en silhouette sur la rive (calque du devant) */
@@ -1015,30 +1204,43 @@ export const fireworks: GameDef = {
     const arena = $('fwArena')
     // Net sur tablette : les calques ont la densité de l'écran (plafonnée), le dessin reste en px CSS
     const dpr = Math.min(2, window.devicePixelRatio || 1)
-    const layer = (id: string, W: number, H: number) => {
+    /* Moins de pixels à composer à chaque image (5/12) : le ciel est un calque
+       OPAQUE (rien à mélanger, et l'arène dessous n'est plus peinte), la rive
+       ne garde que sa bande du bas (au-dessus, elle était transparente). Un
+       calque rogné commence à une ligne entière de ses pixels et garde la
+       mise à l'échelle d'un calque entier (H px CSS pour `full` lignes) :
+       chaque trait tombe sur les mêmes pixels qu'avant. */
+    const layer = (id: string, W: number, H: number, o: { opaque?: boolean; top?: number } = {}) => {
       const cv = $(id) as unknown as HTMLCanvasElement
-      cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr)
-      cv.style.width = W + 'px'; cv.style.height = H + 'px'
-      const g = cv.getContext('2d')!
-      g.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const full = Math.round(H * dpr), k = o.top ? Math.max(0, Math.floor(o.top * dpr)) : 0
+      cv.width = Math.round(W * dpr); cv.height = full - k
+      cv.style.width = W + 'px'; cv.style.height = (full - k) * H / full + 'px'
+      cv.style.top = k * H / full + 'px'
+      const g = cv.getContext('2d', { alpha: !o.opaque })!
+      g.setTransform(dpr, 0, 0, dpr, 0, -k)
       return g
     }
     const W0 = arena.clientWidth, H0 = arena.clientHeight
     const me: State = {
       c2d: layer('fwCanvas', W0, H0), dpr, w: W0, h: H0, shore: 0, squash: 0, time: 0, last: performance.now(),
       p: pool(), rockets: [], drafts: [], strokes: new Map(), drawings: [], ink: 0, need,
-      count: 0, drawn: 0, encore: 0, last2: null, sky: { t: 0, dur: 1, x: 0, y: 0, R: 0, a: 0 }, finale: false, fin: null, running: true, raf: 0
+      count: 0, drawn: 0, encore: 0, last2: null, sky: { t: 0, dur: 1, x: 0, y: 0, R: 0, a: 0 }, finale: false, fin: null, running: true, raf: 0,
+      halos: null
     }
     /** Le décor à la taille de l'arène (et encore si elle change : plein écran) */
     const layout = (W: number, H: number) => {
       me.w = W; me.h = H
       me.shore = Math.round(H * 0.78)
       me.squash = (H - me.shore) / me.shore
-      drawSky(layer('fwSky', W, H), W, H, me.shore)
-      drawShore(layer('fwShore', W, H), W, H, me.shore)
+      drawSky(layer('fwSky', W, H, { opaque: true }), W, H, me.shore)
+      // Le plus haut de la rive (les ailes du moulin) : 160 px au-dessus de l'eau
+      drawShore(layer('fwShore', W, H, { top: me.shore - 200 }), W, H, me.shore)
       me.c2d = layer('fwCanvas', W, H)
+      if (me.halos) sizeHalos(me.halos, me.c2d.canvas)
     }
     layout(W0, H0)
+    me.halos = createHalos(dpr, () => { me.halos = null })
+    if (me.halos) sizeHalos(me.halos, me.c2d.canvas)
     fw = me
     const ro = new ResizeObserver(() => {
       const W = arena.clientWidth, H = arena.clientHeight
@@ -1156,6 +1358,8 @@ export const fireworks: GameDef = {
         /** Le temps du jeu (s) : il ne court pas en pause, et ralentit avec la machine */
         get time() { return me.time },
         get last() { return me.last2 },
+        /** Les halos passent par WebGL (sinon un drawImage chacun) */
+        get webgl() { return !!me.halos },
         arena: () => { const r = arena.getBoundingClientRect(); return { x: r.left, y: r.top } }
       }
     }
@@ -1173,6 +1377,7 @@ export const fireworks: GameDef = {
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
       if (fw === me) fw = null
+      if (me.halos) { disposeHalos(me.halos); me.halos = null }
       const w = window as unknown as { __fw?: unknown }
       if (w.__fw) delete w.__fw
     }

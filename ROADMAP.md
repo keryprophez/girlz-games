@@ -274,6 +274,15 @@ Première image 1,3 à 2 s → 0,15 s ; premier fer 0,15 à 0,25 s → moins de
 regarder la sortie de l'écran d'attente, le premier fer et le changement de
 manche.
 
+Le Feu d'artifice, mesuré sur PC (1920 × 1200, processeur ralenti ×4) : son
+bouquet faisait jusqu'à 3 300 `drawImage` par image, deux par étincelle. Les
+halos partent maintenant d'un seul appel WebGL (l'ancien dessin sans WebGL),
+le ciel est un calque opaque et la rive est rognée. Pendant les formes, sur la
+carte graphique : 19,6 → 16,7 ms par image avec les formes du jeu, 29,1 → 16,7 ms
+avec six grands dessins (pire image 83 → 18 ms). En 3D logicielle (celle des
+bots), les dessins gagnent (171 → 103 ms) mais les formes du jeu perdent
+(53 → 87 ms). Reste la mesure sur la tablette.
+
 À essayer pour de vrai : le micro de l'Animal qui répète (volume, écho), la
 voix sur la tablette, le premier vrai dessin de Devine mon dessin et de Mon
 dessin prend vie (puis régler les consignes sur de vrais dessins).
