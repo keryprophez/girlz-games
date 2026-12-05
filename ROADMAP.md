@@ -13,11 +13,11 @@ jeu par itération, livré, joué, capturé.
 
 ---
 
-## Le catalogue — 39 jeux
+## Le catalogue — 40 jeux
 
 | Univers | Jeux |
 |---|---|
-| **Jouer** (12) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille |
+| **Jouer** (13) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille · Le Pont du tracteur |
 | **Apprendre** (12) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Les Échecs |
 | **Créer** (15) — pas de note | Habille-toi · Les Bijoux · Petit Piano · Feu d'Artifice · L'Atelier · La Cuisine (pizza ou gâteau) · L'Animal qui répète · La Ferme à construire · Mon cartable · Les Monuments · La Poterie · Le Château de sable · L'Aquarium · Le Salon de coiffure · Le Courrier |
 
@@ -25,7 +25,7 @@ jeu par itération, livré, joué, capturé.
 les filles n'aiment pas) : Le Flipper · 1, 2, 3… Soleil !
 
 Jeux en vraie 3D : la Tour, Cache-Cache, Labyrinthe, Puzzle,
-Memory, le Chœur, Perles Miroir, les Différences, la Bille, l'Espace,
+Memory, le Chœur, Perles Miroir, les Différences, la Bille, le Pont, l'Espace,
 Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, les Échecs, Habille-toi, les
 Bijoux, la Cuisine, l'Animal qui répète, la Ferme à construire, Mon cartable,
 les Monuments, la Poterie, le Château de sable, l'Aquarium.
@@ -224,6 +224,27 @@ et Découvre, on ne comprenait pas ce qu'on faisait.
 À voir sur la tablette : Joyce sur ses tables à l'éclair, deux ou trois
 parties de suite (la table qu'elle apprend doit revenir souvent, les autres
 en révision) ; Jade sur ses additions.
+
+## Le Pont du tracteur (Jouer) — plan validé : « Oui, lot 1 »
+
+Un vrai jeu de construction physique : le tracteur de la ferme traverse une
+rivière sur un pont posé planche par planche (conception et plan dans
+`docs/superpowers/`).
+
+1. ✅ **Lot 1** : le treillis en triangles, la pose au doigt (d'une cheville
+   tenue vers une voisine, un toucher rend la planche), la vraie physique
+   (cannon-es : goupilles, ressorts de flexion, rupture progressive) ; six
+   rivières de plus en plus larges, la pile comptée en images, un cœur par
+   pont cassé (le pont revient tel qu'il était), le « presque », l'outro,
+   les trois niveaux ; vignette, affiche, main, bot.
+2. ⬜ **Lot 2** (sur demande du père) : un rocher au milieu pour les rivières
+   de 6 à 8 planches, les cordes, la charrette chargée (plus lourde), la
+   courbure dessinée dans la planche.
+
+À voir sur la tablette : le geste au doigt (le rayon de prise d'une
+cheville, un tiers de planche ; un doigt qui la rate un peu et glisse en
+tire quand même la planche), la lisibilité des couleurs de force, la fluidité
+pendant une traversée de 16 planches.
 
 ## À mesurer sur la tablette (`?fps`)
 
