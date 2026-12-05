@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:11 */
+/* @version 2026-12-05 14:24 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, fixedStep, loader, loadPhysics, type Stage, type T3 } from '../core/three3d'
 import { toScreen } from '../core/scene3d'
@@ -87,6 +87,10 @@ interface State {
   rel: { t: number; delais: number[]; de: { p: import('three').Vector3; q: import('three').Quaternion }[]; fin: number } | null
   /** La caméra (lissée) : où elle est, ce qu'elle regarde. */
   vue: { pos: import('three').Vector3; look: import('three').Vector3 }
+  /** L'affiche : l'image se fige quand tant de dominos sont tombés (0 : jamais). */
+  figer: number
+  /** La mesure (sous les bots) : les pas de physique, leur total et le pire (ms). */
+  mesure: { pas: number; ms: number; pire: number }
   ray: import('three').Raycaster
   plan: import('three').Plane
   ndc: import('three').Vector2
@@ -94,6 +98,8 @@ interface State {
 }
 
 let me: State | null = null
+/** Poussée au moins une fois depuis l'ouverture (la main ne montre plus Pousser). */
+let poussee = false
 
 const copie = (c: Cascade): Cascade => ({ d: c.d.map(d => ({ ...d })), a: c.a.map(b => ({ ...b })) })
 
@@ -164,7 +170,8 @@ async function build(c: GameContext, arena: HTMLElement, cascade: Cascade): Prom
   return {
     stage, T, pl, c: cascade, hist: new Historique(), tool: 'tracer', bete: 'cow', motif: 'spirale', pinceau: 'arc',
     spin: { rot: 0, vRot: 0 }, phase: 'make',
-    C, ch: null, step: fixedStep(PHYS.PAS_S, 8), note: 0, touchees: 0, sauts: [], sens: 0, dernierTac: 0, rel: null,
+    C, ch: null, step: fixedStep(PHYS.PAS_S, 8), note: 0, touchees: 0, sauts: [], sens: 0, dernierTac: 0, rel: null, figer: 0,
+    mesure: { pas: 0, ms: 0, pire: 0 },
     vue: { pos: new T.Vector3(...VUE.pos), look: new T.Vector3(...VUE.look) },
     ray: new T.Raycaster(), plan: new T.Plane(new T.Vector3(0, 1, 0), 0), ndc: new T.Vector2(), v: new T.Vector3()
   }
@@ -274,12 +281,20 @@ const outilHtml = (t: Outil) =>
 export const dominos: GameDef = {
   id: 'dominos', name: 'La Cascade de Dominos', icon: '🁢', sq: 'sq-mint', cat: 'creatif', noTier: true,
   subtitle: 'Trace, pousse, regarde tout tomber',
+  // La main : choisir sa table ; tracer une ligne sur la table vide ; pousser ; relever
   hand: (root): HandMove | null => {
     if (root.querySelector('.dm-wrap[data-who=""]')) return { choose: visible(root, '.dm-card') }
+    const s = me
+    if (!s) return null
+    if (s.phase === 'fin') return { tap: visible(root, '#dmGo')[0] }
+    if (s.phase !== 'make') return null
+    if (!s.c.d.length && s.tool === 'tracer') return { trace: [[-3, 1], [-1, 1.6], [1, 1], [2.5, 0.4]].map(([x, z]) => aEcran(s, x, 0, z)) }
+    if (s.c.d.length >= 5 && !poussee) return { tap: visible(root, '#dmGo')[0] }
     return null
   },
   mount(c) {
     let dead = false
+    poussee = false
     c.root.innerHTML = `
       <div class="arena g3-arena dm-wrap" id="dmWrap" data-who="" data-phase="make" data-tiroir="0" data-vide="1">
         ${whoCards('dm')}
@@ -361,8 +376,10 @@ export const dominos: GameDef = {
       geste = null
       s.ch = chute(s.C, s.c)
       s.ch.pousser(p)
+      poussee = true
       s.step = fixedStep(PHYS.PAS_S, 8)
       s.note = 0; s.touchees = 0; s.sauts = []; s.sens = s.c.d[p].a
+      s.mesure = { pas: 0, ms: 0, pire: 0 }
       setPhase(s, 'chute')
       sfx('whoosh', { vol: 0.4, rate: 1.1 })
     }
@@ -444,8 +461,15 @@ export const dominos: GameDef = {
       s.pl.groupe.rotation.y = s.spin.rot
       const ch = s.ch
       if (ch && s.phase === 'chute') {
-        s.step(dt, () => { for (const e of ch.pas()) evenement(s, e) })
+        s.step(dt, () => {
+          const t0 = performance.now()
+          const evts = ch.pas()
+          const ms = performance.now() - t0
+          s.mesure.pas++; s.mesure.ms += ms; s.mesure.pire = Math.max(s.mesure.pire, ms)
+          for (const e of evts) evenement(s, e)
+        })
         copier(s, ch)
+        if (s.figer && s.c.d.filter((_, i) => ch.tombe(i)).length >= s.figer) { s.figer = 0; s.stage.timeScale = 0 }
         if (ch.calme()) finir(s)
       }
       if (s.phase === 'relever' && releve(s, dt)) {
@@ -633,6 +657,43 @@ export const dominos: GameDef = {
         /** Les dominos couchés (pendant la chute et à la fin). */
         get tombes() { const s = me, ch = s?.ch; return s && ch ? s.c.d.filter((_, i) => ch.tombe(i)).length : 0 },
         get touchees() { return me?.touchees ?? 0 },
+        /** L'image de l'affiche est figée. */
+        get fige() { return !!me && me.stage.timeScale === 0 },
+        /** La mesure des pas de physique depuis la dernière poussée : combien, la moyenne et le pire (ms). */
+        get mesure() { const m = me?.mesure; return m ? { pas: m.pas, moyen: m.pas ? m.ms / m.pas : 0, pire: m.pire } : null },
+        /** L'affiche : le serpentin de la maquette (une clochette sur neuf, la vache au bout), poussé, figé à mi-course. */
+        demo() {
+          const s = me
+          if (!s || s.phase !== 'make') return
+          const T = s.T
+          const ETAPES: [number, number][] = [[-4.9, 3.0], [-2.6, 4.3], [-0.2, 3.3], [1.2, 1.4], [0.2, -0.4], [-2.2, -0.6], [-3.8, -2.2], [-2.2, -4.2], [0.8, -4.4], [3.2, -3.2], [4.4, -1.0], [4.5, 1.2]]
+          const chemin = new T.CatmullRomCurve3(ETAPES.map(([x, z]) => new T.Vector3(x, 0, z)), false, 'centripetal').getSpacedPoints(1600)
+          s.c.d = []; s.c.a = []
+          const tr = new Traceur(s.c, chemin[0].x, chemin[0].z, 'arc', { neuf: true })
+          for (const p of chemin.slice(1)) tr.move(p.x, p.z)
+          tr.fin(false, 0)
+          s.c.d.forEach((d, i) => { d.g = i > 0 && i % 9 === 0 })
+          const f = s.c.d[s.c.d.length - 1]
+          if (f) poserBete(s.c, 'cow', f.x + Math.cos(f.a) * 1.55, f.z + Math.sin(f.a) * 1.55, 0.35)
+          s.hist.vider()
+          s.pl.poser(s.c)
+          s.figer = Math.ceil(s.c.d.length * 0.55)
+          pousser(s)
+        },
+        /** La table pleine pour la mesure : 200 dominos en spirale (le test de la physique), poussés. */
+        charge() {
+          const s = me
+          if (!s || s.phase !== 'make') return
+          s.c.d = []; s.c.a = []
+          const chemin: { x: number; z: number }[] = []
+          for (let th = 0; ; th += 0.01) { const r = 5.5 - 0.9 * th / (2 * Math.PI); if (r < 1) break; chemin.push({ x: r * Math.cos(th), z: r * Math.sin(th) }) }
+          const tr = new Traceur(s.c, chemin[0].x, chemin[0].z, 'arc', { neuf: true })
+          for (const p of chemin.slice(1)) tr.move(p.x, p.z)
+          tr.fin(false, 0)
+          s.hist.vider()
+          s.pl.poser(s.c)
+          pousser(s)
+        },
         speed(k: number) { if (me) me.stage.timeScale = k }
       }
     }
