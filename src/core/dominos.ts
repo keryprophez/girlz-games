@@ -1,4 +1,4 @@
-/* @version 2026-12-04 21:53 */
+/* @version 2026-12-05 10:59 */
 
 /* 🁢 LA CASCADE DE DOMINOS, DEBOUT — ce que le doigt pose sur la table ronde,
    sans three ni cannon (testé dans Node) : le tracé (un domino tous les
@@ -78,9 +78,9 @@ export class Traceur {
   /** La direction qui sort de la ligne continuée. */
   private sortie = 0
 
-  /** `neuf` : une ligne neuve même près d'un bout ; `tete` : la ligne part de ce domino (les branches du cœur). */
-  constructor(private readonly c: Cascade, x: number, z: number, private readonly p: Pinceau, o: { neuf?: boolean; tete?: number } = {}) {
-    const b = o.tete !== undefined && c.d[o.tete] ? { i: o.tete, a: c.d[o.tete].a, avant: null } : o.neuf ? null : bout(c, x, z)
+  /** `neuf` : une ligne neuve même près d'un bout (les lignes d'un motif). */
+  constructor(private readonly c: Cascade, x: number, z: number, private readonly p: Pinceau, o: { neuf?: boolean } = {}) {
+    const b = o.neuf ? null : bout(c, x, z)
     if (b) {
       this.ax = c.d[b.i].x; this.az = c.d[b.i].z
       this.dernier = b.i; this.avant = b.avant
@@ -179,19 +179,24 @@ export function tracerMotif(m: Motif): Pt[][] {
     // Amplitude 0,5 m, longueur d'onde 4 m, sur 10 m : le rayon le plus serré, 0,81 m (0,61 réduit à 0,75)
     return [Array.from({ length: 201 }, (_, k) => { const x = -5 + k * 0.05; return { x, z: 0.5 * Math.sin(2 * Math.PI * x / 4) } })]
   }
-  /* Le cœur : un carré tourné de 45° (la pointe en bas, l'encoche en haut) et
-     un demi-cercle sur chacun de ses côtés hauts. La tige monte du dedans jusqu'à
-     l'encoche ; chaque branche fait son lobe puis descend à la pointe. En
-     coordonnées de l'écran : x à droite, y vers le haut (z = -y). */
-  const a = 2.2, s2 = Math.SQRT2
-  const N = { x: 0, y: a * s2 }, R = { x: a / s2, y: a / s2 }, T = { x: 0, y: 0 }
-  const M = { x: a / (2 * s2), y: 3 * a / (2 * s2) }
-  const yz = (l: { x: number; y: number }[]) => l.map(p => ({ x: p.x, z: -p.y }))
-  const tige = yz(segment({ x: 0, z: N.y - 1.4 }, { x: 0, z: N.y }).map(p => ({ x: p.x, y: p.z })))
-  // Le lobe droit : de l'encoche N à R par l'extérieur (le centre M, le rayon a/2), puis la pointe
-  const a0 = Math.atan2(N.y - M.y, N.x - M.x)
-  const lobe = arc(M.x, M.y, a / 2, a0, a0 - Math.PI).map(p => ({ x: p.x, y: p.z }))
-  const droite = yz([...lobe, ...segment({ x: R.x, z: R.y }, { x: T.x, z: T.y }).slice(1).map(p => ({ x: p.x, y: p.z }))])
+  /* Le cœur, dessiné en coordonnées de l'écran (x à droite, y vers le haut,
+     puis z = -y). La tige monte du dedans jusqu'à sa tête, en (0 ; -0,45) ;
+     devant elle, deux dominos côte à côte à 0,4 m l'un de l'autre (la
+     fourche : la tête, large de 0,44, couvre chacun sur 24 cm et les pousse
+     tous les deux). Chaque branche part tout droit de son domino de fourche,
+     s'enroule en lobe (un cercle de rayon 1,1 qu'elle quitte par la tangente)
+     puis descend tout droit à la pointe, où les deux se rejoignent. */
+  const r = 1.1, T = { x: 0, y: -2.9 }
+  const yz = (l: Pt[]) => l.map(p => ({ x: p.x, z: -p.z }))
+  // La tige : un domino tous les 0,45 m jusqu'à la tête (2 cm de plus, pour que la tête soit bien posée)
+  const tige = yz(segment({ x: 0, z: -1.8 }, { x: 0, z: -0.43 }))
+  // La branche droite : le lobe autour de (0,2 + r ; 0), de sa gauche (la fourche) vers le bas à droite, puis la pointe
+  const cx = 0.2 + r, cy = 0
+  const phi = Math.atan2(cy - T.y, cx - T.x), D = Math.hypot(cx - T.x, cy - T.y)
+  const sortie = phi - Math.acos(-r / D)
+  const lobe = arc(cx, cy, r, Math.PI, sortie)
+  const q = lobe[lobe.length - 1]
+  const droite = yz([...lobe, ...segment(q, { x: T.x, z: T.y }).slice(1)])
   const gauche = droite.map(p => ({ x: -p.x, z: p.z }))
   return centre([tige, droite, gauche])
 }
@@ -207,15 +212,12 @@ export function poserMotif(c: Cascade, m: Motif, x: number, z: number, yaw: numb
   const co = Math.cos(yaw), si = Math.sin(yaw)
   const monde = (q: Pt) => ({ x: x + (q.x * co - q.z * si) * k, z: z + (q.x * si + q.z * co) * k })
   const avant = c.d.length
-  let tete = -1
-  ls.forEach((l, j) => {
+  for (const l of ls) {
     const w = l.map(monde)
-    const t = j > 0 && tete >= 0 ? new Traceur(c, w[0].x, w[0].z, p, { tete }) : new Traceur(c, w[0].x, w[0].z, p, { neuf: true })
+    const t = new Traceur(c, w[0].x, w[0].z, p, { neuf: true })
     for (const q of w.slice(1)) t.move(q.x, q.z)
     t.fin(false, 0)
-    // Le dernier de la tige : les branches partent de lui
-    if (j === 0 && c.d.length > avant) tete = c.d.length - 1
-  })
+  }
   return c.d.length - avant
 }
 

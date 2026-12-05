@@ -1,4 +1,4 @@
-/* @version 2026-12-04 21:53 */
+/* @version 2026-12-05 10:59 */
 import { describe, expect, it } from 'vitest'
 import { BORD, ECART, MAX_ANIMAUX, MAX_DOMINOS, MOTIFS, PAS, RELEVER_S, RELEVER_UN_S, Historique, Traceur, bout, clochette, delaisRelever, ecrire, estVide, gommer, libre, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, vide, type Cascade } from './dominos'
 
