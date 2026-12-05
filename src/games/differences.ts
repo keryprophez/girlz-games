@@ -1,3 +1,4 @@
+/* @version 2026-12-05 14:52 */
 import type { GameContext, GameDef } from '../core/types'
 import { $ } from '../core/utils'
 import { arcade, type Arcade } from '../core/arcade'
@@ -34,13 +35,25 @@ import { plan, PLACES, type Diff } from '../core/differences'
    - LE RISQUE : la ferme est rendue deux fois. La seconde est un CLONE de
      la première (`clone()` : mêmes géométries, mêmes matériaux, rien de
      plus en mémoire), ses constructions sont déjà fondues (`bake`), et les
-     animaux aussi (un mesh par matériau). Le nombre d'appels de dessin est
-     dans l'accroche des bots (`calls`) ; à mesurer sur la tablette (`?fps`). */
+     animaux aussi (un mesh par matériau). Puis le PARTAGE (`share`, 5/12) :
+     ce que les deux fermes ont d'identique (le plateau, les constructions
+     et les animaux qu'aucune différence ne touche) est fondu une seule fois
+     par manche et dessiné en une instance double, une par ferme ; seul ce
+     qui porte une différence reste propre à chaque ferme. Pendant une
+     rotation : 462 → 318 appels de dessin, la même image (aucun pixel ne
+     bouge de plus de 9 niveaux sur 255, à ombre égale). Sur
+     le PC, le temps d'une image n'a presque pas bougé (le coût n'y suit pas
+     le nombre d'appels) : le juge est la tablette (`?fps`, `ROADMAP.md`).
+     Et l'ombre est cadrée sur les deux fermes (2048 × 1024, même finesse
+     qu'un carré de 2048 : deux fois moins de texels). Le nombre d'appels
+     de dessin est dans l'accroche des bots (`calls`). */
 
 type Obj = import('three').Object3D
 type Group = import('three').Group
 type V3 = import('three').Vector3
 type Mat = import('three').MeshStandardMaterial
+type Mesh = import('three').Mesh
+type InstancedMesh = import('three').InstancedMesh
 
 const ROUNDS = 3
 const GAP = 8.35
@@ -75,6 +88,14 @@ interface State {
   A: Group
   B: Group
   bSide: number
+  /** La partie commune aux deux fermes (`share`) : des instances doubles, la première pour A,
+      la seconde pour B. `pair` : les deux places (A puis B), une seule fois en mémoire pour toutes
+      les fondues ; `twins` : les instances de la ferme (piquets, fleurs…), doublées. `synced` : la
+      pose des deux fermes déjà recopiée. */
+  shared: Group
+  pair: import('three').InstancedBufferAttribute | null
+  twins: { im: InstancedMesh; base: Float32Array; n: number }[]
+  synced: string
   game: Arcade
   tier: 0 | 1 | 2
   round: number
@@ -154,6 +175,8 @@ function newRound(me: State) {
   me.extra = []
   for (const x of me.trash) x.dispose()
   me.trash = []
+  me.shared.clear()
+  me.twins = []
   me.stage.scene.remove(me.A, me.B)
   me.A = me.tpl.clone()
   me.B = me.tpl.clone()
@@ -336,12 +359,23 @@ function newRound(me: State) {
     const r = Math.max(0.6, Math.min(1.5, Math.max(size.x, size.z) * 0.62))
     return { d, a, b, at: c, r, found: false, shake: 0, marks: [], voice }
   })
-  // Tout ce qui ne bouge pas, dans chaque copie, fondu en un mesh par matériau (animaux
-  // compris) — sauf ce qui porte une différence (on le touche, il tremble)
+  // Ce que les deux fermes ont d'identique — chaque morceau du plateau, chaque construction,
+  // chaque animal de la cour, s'il est pareil des deux côtés et ne porte aucune différence — est
+  // fondu une seule fois et dessiné en double (`share`)
   const keep = me.lives.flatMap(l => [...l.a, ...l.b])
+  const units: [Obj, Obj | null][] = me.tpl.children.map((_, i) => [me.A.children[i], me.B.children[i]])
+  animalsA.forEach((oa, i) => units.push([oa, animalsB[i]]))
+  const common = units.filter((u): u is [Obj, Obj] => {
+    const [a, b] = u
+    return !!b && same(a, b) && !keep.some(k => isIn(k, a) || isIn(a, k) || isIn(k, b) || isIn(b, k))
+  })
+  share(me, common)
+  // Le reste, dans chaque copie, fondu en un mesh par matériau — sauf ce qui porte une
+  // différence (on le touche, il tremble)
   for (const root of [me.A, me.B]) {
     for (const m of bake(T, me.U, root, m => keep.some(k => isIn(m, k)))) me.trash.push(m.geometry)
   }
+  sync(me)
   me.phase = 'look'
   me.draw = true
   paintPips(me)
@@ -350,6 +384,94 @@ function newRound(me: State) {
 function isIn(o: Obj, root: Obj) {
   for (let x: Obj | null = o; x; x = x.parent) if (x === root) return true
   return false
+}
+
+/** Le même morceau dans les deux fermes, à l'identique : même arbre, mêmes places, mêmes
+    géométries et matériaux, visible des deux côtés (une différence qu'on aurait oublié de
+    déclarer le rend propre à sa ferme, jamais partagé à tort). */
+function same(a: Obj, b: Obj): boolean {
+  if (!a.visible || !b.visible || a.children.length !== b.children.length) return false
+  if (!a.position.equals(b.position) || !a.quaternion.equals(b.quaternion) || !a.scale.equals(b.scale)) return false
+  const ma = a as Mesh, mb = b as Mesh
+  if (ma.geometry !== mb.geometry || ma.material !== mb.material) return false
+  return a.children.every((c, i) => same(c, b.children[i]))
+}
+
+/** La partie commune : les morceaux de A sortent de leur ferme, ceux de B disparaissent ; fondus
+    en un mesh par matériau, chacun devient une instance double (une par ferme), et chaque
+    instance de la ferme (piquets, fleurs…) passe de n à 2n. Deux fois moins d'appels de dessin
+    pour tout ce qu'aucune différence ne touche, image et ombre. */
+function share(me: State, pairs: [Obj, Obj][]) {
+  const { T } = me
+  const S = new T.Group()
+  for (const [a, b] of pairs) { S.add(a); b.parent?.remove(b) }
+  for (const m of bake(T, me.U, S)) me.trash.push(m.geometry)
+  S.updateMatrixWorld(true)
+  const pair = me.pair = new T.InstancedBufferAttribute(new Float32Array(32), 16)
+  pair.setUsage(T.DynamicDrawUsage)
+  // Toujours à l'écran (les deux fermes et l'outro tiennent dans cette boule) : la boîte d'une
+  // instance qui tourne n'est pas recalculée à chaque image
+  const ball = new T.Sphere(new T.Vector3(), 24)
+  const L = new T.Matrix4()
+  const made: InstancedMesh[] = []
+  S.traverse(o => {
+    const m = o as Mesh
+    if (!m.isMesh) return
+    const src = m as InstancedMesh
+    let im: InstancedMesh
+    if (!src.isInstancedMesh) {
+      im = new T.InstancedMesh(m.geometry, m.material, 2)
+      im.instanceMatrix = pair
+      im.userData.split = 1
+    } else {
+      const n = src.count
+      im = new T.InstancedMesh(src.geometry, src.material, 2 * n)
+      im.instanceMatrix.setUsage(T.DynamicDrawUsage)
+      const base = new Float32Array(16 * n)
+      for (let i = 0; i < n; i++) { src.getMatrixAt(i, L); L.premultiply(src.matrixWorld).toArray(base, i * 16) }
+      if (src.instanceColor) {
+        const c = src.instanceColor.array, dup = new Float32Array(6 * n)
+        dup.set(c.subarray(0, 3 * n)); dup.set(c.subarray(0, 3 * n), 3 * n)
+        im.instanceColor = new T.InstancedBufferAttribute(dup, 3)
+      }
+      im.userData.split = n
+      me.twins.push({ im, base, n })
+    }
+    im.castShadow = m.castShadow
+    im.receiveShadow = m.receiveShadow
+    im.boundingSphere = ball
+    made.push(im)
+  })
+  for (const im of made) { me.shared.add(im); me.trash.push(im) }
+  me.synced = ''
+}
+
+/** La partie commune suit les deux fermes (le doigt qui tourne, l'outro qui les rapproche, la
+    seconde qui s'efface) — recopié seulement quand elles ont bougé. */
+function sync(me: State) {
+  const key = `${me.rot}|${me.A.position.x}|${me.B.position.x}|${me.B.visible}`
+  if (key === me.synced || !me.pair) return
+  me.synced = key
+  me.A.updateMatrix()
+  me.B.updateMatrix()
+  const a = me.A.matrix, b = me.B.matrix, two = me.B.visible
+  a.toArray(me.pair.array, 0)
+  b.toArray(me.pair.array, 16)
+  me.pair.needsUpdate = true
+  const L = new me.T.Matrix4(), W = new me.T.Matrix4()
+  for (const t of me.twins) {
+    const out = t.im.instanceMatrix.array
+    for (let i = 0; i < t.n; i++) {
+      L.fromArray(t.base, i * 16)
+      W.multiplyMatrices(a, L).toArray(out, i * 16)
+      W.multiplyMatrices(b, L).toArray(out, (t.n + i) * 16)
+    }
+    t.im.instanceMatrix.needsUpdate = true
+  }
+  for (const o of me.shared.children) {
+    const im = o as InstancedMesh
+    im.count = (im.userData.split as number) * (two ? 2 : 1)
+  }
 }
 
 /** Les deux fermes côte à côte ; la copie à droite ou à gauche (tiré à chaque manche). */
@@ -370,10 +492,12 @@ function probe(me: State, x: number, y: number): { kind: 'sky' } | { kind: 'foun
   const { T } = me
   const r = me.stage.renderer.domElement.getBoundingClientRect()
   me.ray.setFromCamera(new T.Vector2((x - r.left) / r.width * 2 - 1, -((y - r.top) / r.height) * 2 + 1), me.stage.camera)
-  const hits = me.ray.intersectObjects([me.A, me.B], true).filter(h => isVisible(h.object) && !(h.object as import('three').Sprite).isSprite)
+  const hits = me.ray.intersectObjects([me.A, me.B, me.shared], true).filter(h => isVisible(h.object) && !(h.object as import('three').Sprite).isSprite)
   const h = hits[0]
   if (!h) return { kind: 'sky' }
-  const inB = isIn(h.object, me.B)
+  // Sur la partie commune, l'instance dit la ferme : les premières sont celles de A
+  const split = h.object.userData.split as number | undefined
+  const inB = isIn(h.object, me.B) || (split !== undefined && (h.instanceId ?? 0) >= split)
   const root = inB ? me.B : me.A
   const p = root.worldToLocal(h.point.clone())
   let best: Live | null = null, bestD = Infinity
@@ -496,6 +620,7 @@ function step(me: State, dt: number) {
     cam.position.lerp(new me.T.Vector3(0, 15, 17), Math.min(1, dt * 1.2))
     cam.lookAt(0, 0.5, 0)
   }
+  sync(me)
   me.farm.step(dt, me.t)
   me.fx.update(dt)
 }
@@ -552,7 +677,16 @@ export const differences: GameDef = {
         import('three/examples/jsm/utils/BufferGeometryUtils.js')
       ])
       if (dead || !stage.alive) { stage.dispose(); return }
-      if (stage.sun) stage.sun.shadow.mapSize.set(2048, 2048)
+      // L'ombre cadrée sur les deux fermes (vues du soleil, elles tiennent dans 33 × 19) et non
+      // sur un carré de 38 : même finesse qu'un carré de 2048 (≈ 53 texels par unité), deux fois
+      // moins de texels. Son axe x suit celui des deux fermes (`up`)
+      if (stage.sun) {
+        const sc = stage.sun.shadow.camera
+        sc.up.set(0, 0, -1)
+        sc.left = -18.95; sc.right = 18.95; sc.top = 9.75; sc.bottom = -9.75
+        sc.updateProjectionMatrix()
+        stage.sun.shadow.mapSize.set(2048, 1024)
+      }
       // Le modèle reste dans la scène (il sera libéré avec elle), mais ne se dessine pas
       farm.root.visible = false
       const kit = critterKit(T)
@@ -584,13 +718,15 @@ export const differences: GameDef = {
         appleMat: stage.keep(new T.MeshStandardMaterial({ color: 0xB8C21A, roughness: 0.4 }))
       }
       const me: State = {
-        stage, T, U, farm, kit, tpl: farm.root, A: new T.Group(), B: new T.Group(), bSide: 1, game, tier,
+        stage, T, U, farm, kit, tpl: farm.root, A: new T.Group(), B: new T.Group(), bSide: 1,
+        shared: new T.Group(), pair: null, twins: [], synced: '', game, tier,
         round: 0, level: 0, hurtThisRound: false, lives: [], extra: [], trash: [],
         markMat: stage.keep(new T.SpriteMaterial({ map: ringTex, transparent: true, depthTest: false, depthWrite: false })),
         fx: particles(stage, 400), rot: Math.PI, vRot: 0, drag: false, phase: 'look', t: 0, outroT: 0,
         pips: $('dfPips'), rounds: $('dfRounds'), ray: new T.Raycaster(), near: 0, void: 0, busy: 0, draw: true, res
       }
       df = me
+      stage.scene.add(me.shared)
       frame(me)
       // Deux fermes immobiles ne se redessinent pas soixante fois par seconde (le risque de ce jeu :
       // la ferme rendue deux fois) ; un changement de taille efface le canvas : on redessine
@@ -650,11 +786,12 @@ export const differences: GameDef = {
           get found() { return me.lives.filter(l => l.found).length }, get total() { return me.lives.length },
           get hidden() { return me.lives.filter(l => l.d.hidden).length }, get near() { return me.near }, get void() { return me.void },
           get calls() { return stage.renderer.info.render.calls },
-          /** Ce que dessine une copie : meshes, instances, et combien portent une ombre. */
+          /** Ce que dessine une copie (meshes, instances, combien portent une ombre), et la partie
+              commune aux deux (`shared` : ses instances doubles). */
           get stats() {
             let mesh = 0, inst = 0, cast = 0
-            me.A.traverse(o => { const m = o as import('three').Mesh; if (!m.isMesh || !isVisible(m)) return; if ((m as import('three').InstancedMesh).isInstancedMesh) inst++; else mesh++; if (m.castShadow) cast++ })
-            return { mesh, inst, cast }
+            me.A.traverse(o => { const m = o as Mesh; if (!m.isMesh || !isVisible(m)) return; if ((m as InstancedMesh).isInstancedMesh) inst++; else mesh++; if (m.castShadow) cast++ })
+            return { mesh, inst, cast, shared: me.shared.children.length }
           }, get moving() { return me.drag || me.vRot !== 0 },
           get kinds() { return me.lives.map(l => l.d.kind) },
           /** Un point d'écran qui TROUVE une différence pas encore trouvée, s'il y en a un de visible d'ici. */
