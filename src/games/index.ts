@@ -1,4 +1,4 @@
-/* @version 2026-11-26 11:23 */
+/* @version 2026-12-05 14:05 */
 import type { GameDef } from '../core/types'
 import { memory } from './memory'
 import { intrus } from './intrus'
@@ -33,6 +33,7 @@ import { poterie } from './poterie'
 import { chateau } from './chateau'
 import { aquarium } from './aquarium'
 import { coiffure } from './coiffure'
+import { dominos } from './dominos'
 import { tracteur } from './tracteur'
 import { geoplan } from './geoplan'
 import { bille } from './bille'
@@ -45,7 +46,7 @@ export const GAMES: GameDef[] = [
   connect4,
   clock, potager, market, intrus, geoGame, space, patterns, mirror, letters, sentences,
   dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
-  poterie, chateau, aquarium, coiffure, tracteur, geoplan, echecs, courrier,
+  poterie, chateau, aquarium, coiffure, dominos, tracteur, geoplan, echecs, courrier,
   bille, differences
 ]
 
@@ -88,7 +89,7 @@ export const WORLDS: { id: string; label: string; icon: string; games: GameDef[]
     id: 'creer', label: 'Créer', icon: '🎨',
     games: [
       dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
-      poterie, chateau, aquarium, coiffure, courrier
+      poterie, chateau, aquarium, coiffure, dominos, courrier
     ]
   }
 ]

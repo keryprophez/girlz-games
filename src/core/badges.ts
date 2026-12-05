@@ -1,4 +1,4 @@
-/* @version 2026-11-26 11:23 */
+/* @version 2026-12-05 14:05 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -176,6 +176,13 @@ export const BADGE: Record<string, string> = {
     <path d="M22 40.5l-5.5-2.5v5zM22 40.5l5.5-2.5v5z" fill="${C.coral}"/><circle cx="22" cy="40.5" r="1.7" fill="${C.coralDark}"/>
     <rect x="33" y="10" width="9" height="16" rx="4.5" fill="${C.lilac}"/><path d="M35.800 25h3.4l1 15a2.7 2.7 0 0 1-5.4 0z" fill="${C.lilac}"/>
     <path d="M37.500 13.200l1.200 2.600 2.800.3-2.100 1.900.6 2.800-2.5-1.400-2.5 1.400.6-2.800-2.100-1.900 2.800-.3z" fill="${C.sun}"/>`),
+  // La Cascade de Dominos : trois dominos qui tombent sur la table, le dernier d'or à clochette
+  dominos: svg(`
+    <ellipse cx="24" cy="41" rx="21" ry="5" fill="${C.wood}"/>
+    <g transform="rotate(42 15 39)"><rect x="8" y="17" width="7" height="22" rx="2" fill="${C.coral}"/><rect x="9.5" y="27" width="4" height="2" rx="1" fill="${C.white}" opacity=".8"/></g>
+    <g transform="rotate(21 26 39)"><rect x="19" y="16" width="7" height="23" rx="2" fill="${C.sky}"/><rect x="20.5" y="26.5" width="4" height="2" rx="1" fill="${C.white}" opacity=".8"/></g>
+    <rect x="31" y="15" width="7" height="24" rx="2" fill="${C.sun}"/><rect x="32.5" y="26" width="4" height="2" rx="1" fill="${C.white}" opacity=".8"/>
+    <circle cx="34.5" cy="11.5" r="3.4" fill="${C.mangoDark}"/><circle cx="33.4" cy="10.4" r="1" fill="${C.white}" opacity=".7"/>`),
   // L'Aquarium : le bac de verre, le sable, une algue, un poisson-peluche et ses bulles
   /* Le Courrier (26/11) : une enveloppe et son cachet de cire en cœur */
   courrier: svg(`

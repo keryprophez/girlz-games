@@ -1,4 +1,4 @@
-/* @version 2026-12-04 17:55 */
+/* @version 2026-12-05 14:05 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -2710,3 +2710,38 @@ body.playing .po-card{max-width:880px;}
 /* « Écouter » quand le son est coupé : barré */
 .co-lec .sn-tool.barre{opacity:.5;position:relative;}
 .co-lec .sn-tool.barre::after{content:"";position:absolute;left:16%;top:47%;width:68%;height:7px;border-radius:9px;background:#45362A;transform:rotate(-40deg);}
+
+/* ============================================================
+   LA CASCADE DE DOMINOS (5/12) — les outils à gauche (Tracer, Clochette,
+   Animal, Motifs, Gomme, puis Annuler), la palette en bas (l'arc-en-ciel
+   puis les sept couleurs), le tiroir des bêtes ou des motifs au-dessus ;
+   à droite « Changer » et la poubelle (`core/mine.ts`)
+   ============================================================ */
+.dm-wrap{background:#BFE6F7;touch-action:none;overflow:hidden;--mine-bg:linear-gradient(180deg,#BFE6F7 0%,#9BD26E 100%);}
+.dm-wrap canvas{display:block;width:100%;height:100%;}
+.dm-tools{position:absolute;left:16px;top:84px;z-index:6;display:flex;flex-direction:column;gap:9px;
+  background:rgba(255,250,244,.88);border-radius:26px;padding:12px 10px;box-shadow:0 6px 20px rgba(69,54,42,.16);transition:opacity .4s;}
+.dm-tool{width:clamp(46px,4.6vw,58px);height:clamp(46px,4.6vw,58px);}
+.dm-tool.sel{background:linear-gradient(135deg,var(--mango),var(--coral));}
+.dm-annuler{margin-top:6px;background:#FFF4E0;}
+.dm-pal{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;
+  background:rgba(255,250,244,.92);border-radius:26px;padding:10px 16px;box-shadow:0 6px 20px rgba(69,54,42,.18);transition:opacity .4s,filter .3s;}
+.dm-c{flex:none;width:clamp(38px,3.6vw,46px);height:clamp(38px,3.6vw,46px);border-radius:50%;border:3px solid #fff;padding:0;cursor:pointer;
+  box-shadow:0 2px 6px rgba(69,54,42,.25);}
+.dm-c.sel{outline:4px solid var(--mango);outline-offset:2px;}
+.dm-arc{background:#fff;display:grid;place-items:center;}
+.dm-sep{flex:none;width:2px;height:36px;background:rgba(69,54,42,.15);border-radius:2px;}
+/* Au plafond : grisée un instant, sans chiffre */
+.dm-pal.plein{filter:grayscale(1);opacity:.55;}
+.dm-tiroir{position:absolute;left:50%;bottom:98px;transform:translateX(-50%);z-index:6;display:none;gap:10px;align-items:flex-end;
+  background:rgba(255,250,244,.92);border-radius:26px;padding:10px 16px 8px;box-shadow:0 6px 20px rgba(69,54,42,.18);
+  max-width:calc(100% - 300px);overflow-x:auto;scrollbar-width:none;}
+.dm-tiroir::-webkit-scrollbar{display:none;}
+.dm-tiroir .tool-item{flex:none;}
+.dm-wrap[data-tiroir="1"] .dm-tiroir{display:flex;}
+.dm-opt{width:clamp(52px,5.2vw,66px);height:clamp(52px,5.2vw,66px);border-radius:20px;background:#FFF8F0;}
+.dm-opt img{width:92%;height:92%;object-fit:contain;pointer-events:none;}
+.dm-opt.sel{box-shadow:0 0 0 4px #FFC94D;}
+.dm-me{right:18px;top:84px;}
+.dm-reset{right:18px;top:176px;}
+.dm-wrap[data-who=""] .dm-tools,.dm-wrap[data-who=""] .dm-pal,.dm-wrap[data-who=""] .dm-tiroir,.dm-wrap[data-who=""] .dm-me,.dm-wrap[data-who=""] .dm-reset{display:none;}

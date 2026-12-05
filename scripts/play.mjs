@@ -1,4 +1,4 @@
-/* @version 2026-12-04 18:03 */
+/* @version 2026-12-05 14:05 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2491,6 +2491,89 @@ await scenario('aquarium', async () => {
   await pret()
   const revu = await page.evaluate(() => ({ f: window.__aq.fish, d: window.__aq.saved.deco, d0: window.__aq.swim[0]?.d }))
   if (revu.f !== 1 || revu.d !== 2 || revu.d0 !== 1) throw new Error(`l'aquarium de Jade n'est pas gardé (${JSON.stringify(revu)})`)
+})
+
+/* 🁢 La Cascade de Dominos (5/12) : la table de Joyce ; une ligne tracée au
+   doigt (un domino tous les 0,45 m), un domino seul d'un toucher, une
+   clochette, la vache, la vague (un motif), la gomme sur le domino seul ;
+   Annuler le rend, Annuler encore retire la vague ; « Changer » : Jade a sa
+   table à elle, vide ; Joyce retrouve la sienne telle quelle. */
+await scenario('dominos', async () => {
+  await page.goto(URL, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:dominos')) localStorage.removeItem(k) })
+  await openGame('La Cascade de Dominos', '__dm')
+  const carte = async qui => {
+    await page.waitForFunction(() => window.__dm.cards, null, { timeout: 60000, polling: 300 })
+    await page.locator(`.dm-card[data-who="${qui}"]`).click({ force: true })
+  }
+  const pret = () => page.waitForFunction(() => window.__dm.ready, null, { timeout: 120000, polling: 300 })
+  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__dm.phase, t: window.__dm.tool, n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches, w: window.__dm.who }))
+  const ecran = ([x, z]) => page.evaluate(([x, z]) => window.__dm.pt(x, z), [x, z])
+  const toucher = async (x, z) => { const q = await ecran([x, z]); await page.mouse.click(q.x, q.y) }
+  const glisse = async (a, b, n = 30) => {
+    const p = await ecran(a), q = await ecran(b)
+    await page.mouse.move(p.x, p.y); await page.mouse.down()
+    for (let i = 1; i <= n; i++) { await page.mouse.move(p.x + (q.x - p.x) * i / n, p.y + (q.y - p.y) * i / n); await page.waitForTimeout(30) }
+    await page.mouse.up()
+  }
+  const outil = async id => { await page.locator(`#${id}`).click({ force: true }); await page.waitForFunction(t => window.__dm.tool === t, id.slice(2).toLowerCase(), { timeout: 5000, polling: 100 }) }
+  const n = () => page.evaluate(() => window.__dm.n)
+  await carte('joyce')
+  await pret()
+  // Tracer (l'outil de départ) : une ligne de 6 m
+  await glisse([-4, 2], [2, 2])
+  const ligne = await n()
+  if (ligne < 12 || ligne > 15) throw new Error(`la ligne n'a pas 12 à 15 dominos (${await etat()})`)
+  // Un toucher, loin de la ligne : un domino seul
+  await toucher(-1, -4.3)
+  await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`un toucher ne pose pas un domino (${await etat()})`) })
+  const seul = ligne
+  // La clochette : sur le sixième domino de la ligne (touché sur son corps, pas à son pied)
+  await outil('dmCloche')
+  let q = await page.evaluate(() => window.__dm.dom(5))
+  await page.mouse.click(q.x, q.y)
+  await page.waitForFunction(() => window.__dm.cloches === 1, null, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`pas de clochette (${await etat()})`) })
+  // L'animal : la vache (celle de départ), au bout de la ligne
+  await outil('dmAnimal')
+  await toucher(3, 2)
+  await page.waitForFunction(() => window.__dm.betes === 1, null, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la vache ne se pose pas (${await etat()})`) })
+  // Les motifs : la vague
+  await outil('dmMotifs')
+  await page.locator('.dm-opt[data-motif="vague"]').click({ force: true })
+  await toucher(0, -3.5)
+  await page.waitForFunction(k => window.__dm.n >= k, ligne + 1 + 15, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la vague ne se pose pas (${await etat()})`) })
+  const avecVague = await n()
+  // La gomme : frottée sur le domino seul (sur son corps)
+  await outil('dmGomme')
+  q = await page.evaluate(i => window.__dm.dom(i), seul)
+  await page.mouse.move(q.x - 14, q.y); await page.mouse.down()
+  for (let i = 0; i <= 8; i++) { await page.mouse.move(q.x - 14 + i * 3.5, q.y + (i % 2 ? 4 : -4)); await page.waitForTimeout(30) }
+  await page.mouse.up()
+  await page.waitForFunction(k => window.__dm.n === k, avecVague - 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la gomme n'enlève pas (juste) le domino seul (${await etat()})`) })
+  // Annuler : il revient ; encore : la vague s'en va
+  await page.locator('#dmAnnuler').click({ force: true })
+  await page.waitForFunction(k => window.__dm.n === k, avecVague, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`Annuler ne rend pas le domino gommé (${await etat()})`) })
+  await page.locator('#dmAnnuler').click({ force: true })
+  await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`Annuler ne retire pas la vague (${await etat()})`) })
+  const garde = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
+  // « Changer » : Jade a sa table à elle, vide
+  await page.locator('#dmMe').click({ force: true })
+  await carte('jade')
+  await pret()
+  if (await page.evaluate(() => window.__dm.n + window.__dm.betes) !== 0) throw new Error(`Jade a la table de Joyce (${await etat()})`)
+  // « Changer » : Joyce retrouve la sienne
+  await page.locator('#dmMe').click({ force: true })
+  await carte('joyce')
+  await pret()
+  const revu = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
+  if (JSON.stringify(revu) !== JSON.stringify(garde)) throw new Error(`la table de Joyce n'est pas gardée (${JSON.stringify(revu)} au lieu de ${JSON.stringify(garde)})`)
 })
 
 /* 💇 Le Salon de coiffure (25/11) : Jade choisit la tresse et suit les gestes
