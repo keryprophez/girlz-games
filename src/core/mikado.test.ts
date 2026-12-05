@@ -1,7 +1,7 @@
-/* @version 2026-12-05 14:59 */
+/* @version 2026-12-05 16:35 */
 import { describe, expect, it } from 'vitest'
 import {
-  R, LEVEE, NIVEAUX, tailleTas, inclinaison, etoiles, points, sortes, faisceau, closestST, analyser, libres,
+  R, LEVEE, NIVEAUX, tailleTas, inclinaison, etoiles, points, sorteDe, faisceau, closestST, analyser, libres,
   aPrendre, deplacement, pireVoisine, juger, sortie, trajet, type Seg
 } from './mikado'
 import { seeded } from './labyrinth'
@@ -88,10 +88,10 @@ describe('mikado', () => {
     expect(new Set(f.map(p => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`)).size).toBe(16)
   })
 
-  it('une seule dorée', () => {
-    const s = sortes(20, seeded(1))
-    expect(s).toHaveLength(20)
-    expect(s.filter(k => k === 'or')).toHaveLength(1)
+  it('une seule dorée par tas, et chacune garde sa couleur', () => {
+    for (const n of [12, 20, 30]) expect(Array.from({ length: n }, (_, k) => sorteDe(k)).filter(k => k === 'or')).toHaveLength(1)
+    expect(sorteDe(0)).toBe('or')
+    expect(sorteDe(5)).toBe(sorteDe(5))
   })
 
   it('le déplacement et la pire voisine', () => {

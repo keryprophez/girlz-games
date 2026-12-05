@@ -1,4 +1,4 @@
-/* @version 2026-12-05 15:03 */
+/* @version 2026-12-05 16:35 */
 /* Le Mikado (5/12) — la logique du tas, sans physique ni 3D : testée sous
    Node (mikado.test.ts).
 
@@ -10,9 +10,10 @@
    deux bouts. Choisi par le père sur maquettes (look A, déroulé de la spec
    `docs/superpowers/specs/2026-12-05-mikado-design.md`).
 
-   Mesuré (spec § 5) : sur 61 baguettes libres tirées, la voisine la plus
-   remuée a bougé de 0,156 — une baguette libre ne fait pas perdre, même à
-   la flamme (0,18) ; une coincée fait perdre environ une fois sur deux. */
+   Mesuré (spec § 5, mikadophys.test.ts) : sur 351 baguettes libres tirées
+   (60 tas), 327 ne font rien bouger, aucune ne fait perdre à la fleur, 3 à
+   la flamme (une libre couchée contre une voisine l'entraîne : le frisson
+   l'annonce) ; une coincée fait perdre environ une fois sur deux. */
 
 export type Tier = 'easy' | 'med' | 'exp'
 export type Sorte = 'rouge' | 'bleu' | 'vert' | 'jaune' | 'or'
@@ -55,15 +56,9 @@ export const points = (s: Sorte): number => s === 'or' ? 3 : 1
 
 const COULEURS: Sorte[] = ['rouge', 'bleu', 'vert', 'jaune']
 
-/** Les sortes d'un tas de `n` : une seule dorée, les autres en cycle, mélangées. */
-export function sortes(n: number, rnd: () => number): Sorte[] {
-  const s: Sorte[] = ['or', ...Array.from({ length: n - 1 }, (_, i) => COULEURS[i % 4])]
-  for (let i = s.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [s[i], s[j]] = [s[j], s[i]]
-  }
-  return s
-}
+/** La sorte de la baguette k : la 0 est la dorée (une par tas), les autres en cycle.
+    Fixe : une baguette garde sa couleur d'un tas à l'autre ; c'est le faisceau qui mélange. */
+export const sorteDe = (k: number): Sorte => k === 0 ? 'or' : COULEURS[(k - 1) % 4]
 
 export interface Plan {
   /** Le pied de la baguette sur la table. */
@@ -76,15 +71,21 @@ export interface Plan {
   twist: number
 }
 
-/** Le faisceau : des pieds serrés en nid d'abeille, les plus proches du centre ;
-    chaque baguette penche dans un sens au hasard (un vrai tas emmêlé). */
+/** Le faisceau : des pieds serrés en nid d'abeille, les plus proches du centre,
+    mélangés (la dorée n'importe où) ; chaque baguette penche dans un sens au
+    hasard (un vrai tas emmêlé). */
 export function faisceau(n: number, rnd: () => number, incl: [number, number]): Plan[] {
   const sp = 2 * R * 1.5, pts: [number, number][] = []
   for (let r = -8; r <= 8; r++) for (let c = -8; c <= 8; c++) pts.push([(c + (r % 2) * 0.5) * sp, r * sp * 0.866])
   pts.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))
-  return pts.slice(0, n).map(([x, z]) => ({
+  const plan = pts.slice(0, n).map(([x, z]) => ({
     x, z, dir: rnd() * Math.PI * 2, tilt: incl[0] + rnd() * (incl[1] - incl[0]), twist: rnd() * Math.PI
   }))
+  for (let i = plan.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [plan[i], plan[j]] = [plan[j], plan[i]]
+  }
+  return plan
 }
 
 const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })

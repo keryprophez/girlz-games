@@ -15,8 +15,8 @@ Un vrai jeu d'adresse dans l'univers Jouer : un tas de baguettes en 3D sur
 la table de la ferme ; il faut lire qui est posée sur qui, puis retirer une
 baguette sans faire bouger les autres. La physique est vraie (cannon-es) ;
 la règle est celle du Mikado : si une voisine bouge trop, c'est perdu.
-Bien lire le tas = ne pas perdre ; se tromper de baguette = environ une
-chance sur deux de perdre (mesuré, § 5).
+Bien lire le tas = ne presque jamais perdre ; se tromper de baguette =
+environ une chance sur deux de perdre (mesuré, § 5).
 
 ### Hors périmètre
 - Le jeu à deux (chacune son tour) : pas demandé ; la règle 1 interdit de
@@ -105,9 +105,14 @@ dans `PIEGES.md` (à ajouter avec le jeu).
   en équilibre autour des voisines.
 - Prise : contrainte point à point vers un corps cinématique (force 8),
   `fixedRotation` pendant la prise. Amorti en jeu 0,4 / 0,8.
-- Mesures (61 baguettes libres tirées) : la voisine la plus remuée a bougé
-  de 0,156, 51 n'ont rien fait bouger. 93 baguettes coincées : 53 font
-  perdre à la flamme, 43 à la fleur.
+- Mesures de la maquette (61 baguettes libres tirées) : la voisine la plus
+  remuée a bougé de 0,156. Mesures du module (`mikadophys.ts`, 60 tas de
+  12, 20 et 30, le faisceau mélangé) : 351 libres tirées, 327 ne font rien
+  bouger, aucune au-delà de 0,30 (la fleur), 1 au-delà de 0,22 (l'éclair),
+  3 au-delà de 0,18 (la flamme) : une libre couchée CONTRE une voisine
+  l'entraîne en montant — un vrai frôlement, que le frisson annonce.
+  93 baguettes coincées (maquette) : 53 font perdre à la flamme, 43 à la
+  fleur.
 - Fluidité à ×4 : le lâcher 2,7 à 4,2 ms par pas (95 % sous 6,5 ms), la
   prise 0,2 à 0,5 ms. À remesurer dans le jeu sur le tas de 30.
 

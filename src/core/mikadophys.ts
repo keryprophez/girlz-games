@@ -1,4 +1,4 @@
-/* @version 2026-12-05 15:03 */
+/* @version 2026-12-05 16:35 */
 /* Le Mikado — la physique des baguettes (cannon-es seul, sans three : testée
    sous Node, mikadophys.test.ts). Mesurée sur le banc de la maquette
    (`.maquette/mikado/phys.mjs`) avant d'écrire le jeu.
@@ -181,12 +181,17 @@ export function guider(m: Monde, p: V3): void { m.main.position.set(p.x, p.y, p.
 
 export function pas(m: Monde): void { m.world.step(STEP) }
 
-/** Lâche la baguette prise ; tout le tas se dégèle. */
-export function relacher(m: Monde, pr: Prise): void {
+/** Lâche la baguette prise. `degelerTout` faux : le reste du tas reste figé
+    pendant qu'elle retombe (seules ses voisines bougent) ; `degelerTout(m)` ensuite. */
+export function relacher(m: Monde, pr: Prise, toutDegeler = true): void {
   m.world.removeConstraint(pr.c)
   const b = m.bodies[pr.i]
   b.fixedRotation = false
   inertie(m, b)
+  if (toutDegeler) degelerTout(m)
+}
+
+export function degelerTout(m: Monde): void {
   m.bodies.forEach((o, k) => { if (m.table[k] && o.type === m.C.Body.KINEMATIC) degeler(m, o) })
 }
 
