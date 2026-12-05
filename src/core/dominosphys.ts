@@ -1,4 +1,4 @@
-/* @version 2026-12-05 10:59 */
+/* @version 2026-12-05 20:53 */
 import { DOM, type Cascade } from './dominos'
 
 /* 🁢 LA CHUTE DES DOMINOS — la vraie physique (cannon-es), sans aucune aide :
@@ -29,6 +29,8 @@ export const PHYS = {
   SEUIL_CHUTE: 0.94,
   /** Couché (le haut sous 0,7). */
   SEUIL_TOMBE: 0.7,
+  /** Penché de plus de ~5° : la vague l'a atteint (le dernier appuyé contre une bête ne se couche pas). */
+  SEUIL_ATTEINT: 0.996,
   /** Penché de plus de 60° : il prend du frottement (il a déjà poussé le suivant). */
   SEUIL_COUCHE: 0.5, F_COUCHE: 0.5,
   /** Sous cette vitesse (m/s) pendant 0,6 s, un corps s'endort. */
@@ -56,6 +58,7 @@ export interface Chute {
   calme(): boolean
   /** Le milieu des dominos en train de tomber (penchés entre 10° et 80°, tournant vite) ; null : aucun. */
   front(): { x: number; z: number } | null
+  /** Chaque domino atteint par la vague (penché de plus de ~5°) : la fête. */
   toutTombe(): boolean
   /** Les corps éveillés (la mesure). */
   actifs(): number
@@ -154,7 +157,7 @@ export function chute(C: Cannon, c: Cascade): Chute {
       })
       return n ? { x: x / n, z: z / n } : null
     },
-    toutTombe: () => corps.every(b => hautY(b) < PHYS.SEUIL_TOMBE),
+    toutTombe: () => corps.every(b => hautY(b) < PHYS.SEUIL_ATTEINT),
     actifs: () => corps.filter(b => b.sleepState !== C.Body.SLEEPING).length
   }
 }

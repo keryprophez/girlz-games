@@ -1,4 +1,4 @@
-/* @version 2026-12-05 10:59 */
+/* @version 2026-12-05 20:53 */
 import { describe, expect, it } from 'vitest'
 import * as C from 'cannon-es'
 import { MAX_DOMINOS, MOTIFS, PAS, Traceur, poserMotif, premier, vide, type Cascade } from './dominos'
@@ -141,5 +141,59 @@ describe('la vraie physique, sans aide', () => {
     // Les couchés s'endorment : jamais plus de la moitié éveillés, et le calme vient bien avant 90 s
     expect(actifs).toBeLessThan(MAX_DOMINOS / 2)
     expect(ch.temps).toBeLessThan(40)
+  })
+})
+
+/* Les gestes d'une enfant que la revue a trouvés : une ligne bien posée tombe en entier. */
+describe('les lignes d\'une enfant', () => {
+  it('un toucher, puis un tracé qui part de lui : toute la ligne tombe', LONG, () => {
+    for (const dx of [0, 0.4]) {
+      const c = vide()
+      // Le domino seul, face à la caméra (la table pas tournée : rot − π/2)
+      expect(new Traceur(c, -3, 0, 0).fin(true, -Math.PI / 2)).toBe(1)
+      trace(c, droite(-3 + dx, 0, 1.5, 0), false)
+      expect(c.d.length, 'départ à ' + dx).toBeGreaterThan(8)
+      expect(c.d[premier(c)].x).toBeCloseTo(-3)
+      const { ch } = laisseTomber(c, `un toucher puis un tracé (départ à ${dx} m)`)
+      expect(c.d.map((_, i) => i).filter(i => !ch.tombe(i)), 'départ à ' + dx).toEqual([])
+    }
+  })
+
+  it('prolonger une ligne par son début : toute la ligne tombe, le fanion au nouveau bout', LONG, () => {
+    const c = ligne(8, -1)
+    trace(c, droite(-1, 0, -4.2, 0), false)
+    expect(c.d.length).toBeGreaterThan(13)
+    expect(c.d[premier(c)].x).toBeLessThan(-3.5)
+    const { ch } = laisseTomber(c, 'prolongée par le début')
+    expect(c.d.map((_, i) => i).filter(i => !ch.tombe(i))).toEqual([])
+    // Un toucher derrière le premier : un domino de plus, devant lui
+    const c2 = ligne(8, -1)
+    expect(new Traceur(c2, -1.3, 0.1, 0).fin(true, 0)).toBe(1)
+    expect(c2.d.length).toBe(9)
+    expect(c2.d[premier(c2)].x).toBeCloseTo(-1.45)
+    const r2 = laisseTomber(c2, 'un toucher derrière le premier')
+    expect(c2.d.map((_, i) => i).filter(i => !r2.ch.tombe(i))).toEqual([])
+  })
+
+  it('la vache juste au bout : touchée, et tout est tombé (la fête)', LONG, () => {
+    for (const e of [0.7, 0.9]) {
+      const c = ligne(14, -4), fin = c.d[13]
+      c.a.push({ k: 'cow', x: fin.x + e, z: fin.z, r: 0 })
+      const { ch, evts } = laisseTomber(c, `la vache à ${e} m du bout`)
+      expect(evts.filter(v => v.t === 'bete').length, 'à ' + e).toBe(1)
+      expect(ch.toutTombe(), 'à ' + e).toBe(true)
+    }
+  })
+
+  it('chaque motif posé au bord de la table tombe en entier', LONG, () => {
+    const places: [number, number, number][] = [[3.4, 0, 0], [5, 0, 0], [0, -5, 1.2], [-4, 3, 2.5]]
+    for (const m of MOTIFS) for (const [x, z, yaw] of places) {
+      const c = vide()
+      expect(poserMotif(c, m, x, z, yaw, 0)).toBeGreaterThan(14)
+      // Chacun a basculé (là où les deux branches du cœur se rejoignent, le dernier peut rester appuyé à 30°)
+      const { ch } = laisseTomber(c, `${m} au bord (${x} ; ${z})`)
+      expect(c.d.map((_, i) => i).filter(i => ch.chute[i] === null), `${m} en (${x} ; ${z})`).toEqual([])
+      expect(ch.toutTombe(), `${m} en (${x} ; ${z})`).toBe(true)
+    }
   })
 })

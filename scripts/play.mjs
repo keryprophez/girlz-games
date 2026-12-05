@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:11 */
+/* @version 2026-12-05 20:53 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2576,8 +2576,10 @@ await scenario('dominos', async () => {
   if (JSON.stringify(revu) !== JSON.stringify(garde)) throw new Error(`la table de Joyce n'est pas gardée (${JSON.stringify(revu)} au lieu de ${JSON.stringify(garde)})`)
   // Pousser : la ligne tombe pour de vrai, jusqu'à la vache qui saute
   await page.evaluate(() => window.__dm.speed(3))
-  await page.locator('#dmGo').click({ force: true })
-  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`Pousser ne fait rien (${await etat()})`)
+  // Un double toucher (deux clics à quelques ms) : le premier pousse, le second ne relève pas la vague qui commence
+  await page.locator('#dmGo').dblclick({ force: true })
+  await page.waitForTimeout(200)
+  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`un double toucher sur Pousser ne laisse pas tomber la ligne (${await etat()})`)
   await page.waitForFunction(() => window.__dm.phase === 'fin', null, { timeout: 120000, polling: 300 })
     .catch(async () => { throw new Error(`la cascade ne finit pas (${await etat()})`) })
   const fin = await page.evaluate(() => ({ t: window.__dm.tombes, v: window.__dm.touchees }))

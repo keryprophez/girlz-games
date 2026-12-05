@@ -1,4 +1,4 @@
-/* @version 2026-12-05 10:59 */
+/* @version 2026-12-05 20:53 */
 
 /* 🁢 LA CASCADE DE DOMINOS, DEBOUT — ce que le doigt pose sur la table ronde,
    sans three ni cannon (testé dans Node) : le tracé (un domino tous les
@@ -77,6 +77,8 @@ export class Traceur {
   private poses = 0
   /** La direction qui sort de la ligne continuée. */
   private sortie = 0
+  /** La ligne du premier continuée par son début : les nouveaux passent devant lui (le fanion les suit). */
+  private tete = false
 
   /** `neuf` : une ligne neuve même près d'un bout (les lignes d'un motif). */
   constructor(private readonly c: Cascade, x: number, z: number, private readonly p: Pinceau, o: { neuf?: boolean } = {}) {
@@ -86,6 +88,8 @@ export class Traceur {
       this.dernier = b.i; this.avant = b.avant
       this.sortie = b.a
       this.attend = false
+      // Le premier (l'indice 0) a un voisin : c'est le début de sa ligne
+      this.tete = b.i === 0 && b.avant !== null
     } else {
       this.ax = x; this.az = z
       this.attend = true
@@ -96,13 +100,31 @@ export class Traceur {
   private poser(x: number, z: number, a: number): boolean {
     const c = this.c
     if (c.d.length >= MAX_DOMINOS || !libre(c, x, z)) return false
-    const n = c.d.push({ x, z, a, c: couleurSuivante(c, this.p), g: false }) - 1
-    if (this.dernier !== null && this.avant !== null) {
-      const p = c.d[this.avant]
-      c.d[this.dernier].a = Math.atan2(z - p.z, x - p.x)
+    const d: Domino = { x, z, a, c: couleurSuivante(c, this.p), g: false }
+    if (this.tete) {
+      // Devant le premier : le nouveau tombe vers la ligne, l'ancien premier prend l'angle de la corde
+      c.d.unshift(d)
+      if (this.dernier !== null) {
+        const s = c.d[this.dernier + 1]
+        d.a = Math.atan2(s.z - z, s.x - x)
+        if (this.avant !== null) { const q = c.d[this.avant + 1]; s.a = Math.atan2(q.z - z, q.x - x) }
+        this.avant = this.dernier + 1
+      } else {
+        // Après un trou : il tombe vers la ligne, d'où vient le doigt
+        d.a = a + Math.PI
+        this.avant = null
+      }
+      this.dernier = 0
+    } else {
+      const n = c.d.push(d) - 1
+      // Le dernier se tourne vers le nouveau (la corde depuis l'avant-dernier ; un domino seul, vers lui)
+      if (this.dernier !== null) {
+        const q = c.d[this.avant ?? this.dernier]
+        c.d[this.dernier].a = Math.atan2(z - q.z, x - q.x)
+      }
+      this.avant = this.dernier
+      this.dernier = n
     }
-    this.avant = this.dernier
-    this.dernier = n
     this.poses++
     return true
   }
@@ -142,6 +164,8 @@ export class Traceur {
 
 export type Motif = 'spirale' | 'coeur' | 'vague'
 export const MOTIFS: readonly Motif[] = ['spirale', 'coeur', 'vague']
+/** Le cœur : l'écart des deux dominos de sa fourche, devant la tête (m, en taille réelle). */
+const FOURCHE = 0.4
 
 type Pt = { x: number; z: number }
 /** Un arc de cercle de centre (cx, cz), du rayon r, de l'angle a0 à a1, un point tous les 5 cm. */
@@ -186,12 +210,11 @@ export function tracerMotif(m: Motif): Pt[][] {
      tous les deux). Chaque branche part tout droit de son domino de fourche,
      s'enroule en lobe (un cercle de rayon 1,1 qu'elle quitte par la tangente)
      puis descend tout droit à la pointe, où les deux se rejoignent. */
-  const r = 1.1, T = { x: 0, y: -2.9 }
+  const r = 1.1, T = { x: 0, y: -2.9 }, cx = FOURCHE / 2 + r, cy = 0
   const yz = (l: Pt[]) => l.map(p => ({ x: p.x, z: -p.z }))
   // La tige : un domino tous les 0,45 m jusqu'à la tête (2 cm de plus, pour que la tête soit bien posée)
   const tige = yz(segment({ x: 0, z: -1.8 }, { x: 0, z: -0.43 }))
   // La branche droite : le lobe autour de (0,2 + r ; 0), de sa gauche (la fourche) vers le bas à droite, puis la pointe
-  const cx = 0.2 + r, cy = 0
   const phi = Math.atan2(cy - T.y, cx - T.x), D = Math.hypot(cx - T.x, cy - T.y)
   const sortie = phi - Math.acos(-r / D)
   const lobe = arc(cx, cy, r, Math.PI, sortie)
@@ -201,13 +224,15 @@ export function tracerMotif(m: Motif): Pt[][] {
   return centre([tige, droite, gauche])
 }
 
-/** Pose un motif centré en (x, z), tourné de `yaw` ; réduit (0,75 au plus) puis rentré pour tenir sur la table. */
+/** Pose un motif centré en (x, z), tourné de `yaw` ; réduit (0,75 au plus ; le cœur, tant que sa
+    fourche garde deux dominos) puis rentré pour tenir sur la table. */
 export function poserMotif(c: Cascade, m: Motif, x: number, z: number, yaw: number, p: Pinceau): number {
   const ls = tracerMotif(m)
   const r = Math.max(...ls.flat().map(q => Math.hypot(q.x, q.z)))
   const place = BORD - 0.2
   const d = Math.hypot(x, z)
-  const k = Math.max(0.75, Math.min(1, (place - d) / r))
+  const kMin = m === 'coeur' ? Math.max(0.75, (ECART + 0.01) / FOURCHE) : 0.75
+  const k = Math.max(kMin, Math.min(1, (place - d) / r))
   if (d + r * k > place && d > 0) { const nd = Math.max(0, place - r * k); x = x / d * nd; z = z / d * nd }
   const co = Math.cos(yaw), si = Math.sin(yaw)
   const monde = (q: Pt) => ({ x: x + (q.x * co - q.z * si) * k, z: z + (q.x * si + q.z * co) * k })

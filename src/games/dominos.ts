@@ -1,9 +1,9 @@
-/* @version 2026-12-05 14:24 */
+/* @version 2026-12-05 20:53 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, fixedStep, loader, loadPhysics, type Stage, type T3 } from '../core/three3d'
 import { toScreen } from '../core/scene3d'
 import { sfx, preloadSfx, cry, preloadCries, CRY, type AnimalVoice } from '../core/sfx'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
+import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, calm, type Who } from '../core/mine'
 import { BADGE } from '../core/badges'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { Fingers, Spinner, perWidth, coast, turned, type Spin } from '../core/touchcam'
@@ -356,10 +356,13 @@ export const dominos: GameDef = {
 
     /* ---------- Pousser, la fin, Relever ---------- */
     const go = c.root.querySelector<HTMLElement>('#dmGo')!
+    // Pousser devient Relever au même endroit : le second toucher d'un double toucher n'y compte pas
+    const calme = calm()
     const setPhase = (s: State, ph: State['phase']) => {
       s.phase = ph
       arena.setAttribute('data-phase', ph)
       const rel = ph !== 'make'
+      if (go.classList.contains('dm-rel') !== rel) calme.mark()
       go.classList.toggle('dm-go', !rel)
       go.classList.toggle('dm-rel', rel)
       go.classList.remove('pulse')
@@ -491,7 +494,7 @@ export const dominos: GameDef = {
       if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
       if (!s) return
-      if (t.closest('#dmGo')) { if (s.phase === 'make') pousser(s); else relever(s); return }
+      if (t.closest('#dmGo')) { if (calme.quiet()) return; if (s.phase === 'make') pousser(s); else relever(s); return }
       if (s.phase !== 'make') return
       if (!t.closest('#dmReset')) trash.disarm()
       if (t.closest('#dmMe')) {
