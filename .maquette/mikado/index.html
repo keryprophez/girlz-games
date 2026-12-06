@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- @version 2026-12-05 16:36 -->
+<html lang="fr"><head><meta charset="utf-8"><title>Maquette Mikado</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;}
+#app{height:100%;display:flex;}
+.screen.play{display:flex;flex-direction:column;flex:1;}
+.gameroot{display:flex;flex-direction:column;}
+.mk-arena{position:relative;overflow:hidden;}
+.mk-arena canvas{display:block;}
+.mk-hand{position:absolute;width:70px;height:79px;z-index:6;pointer-events:none;filter:drop-shadow(0 4px 6px rgba(0,0,0,.3));}
+.mk-ouf{position:absolute;z-index:6;pointer-events:none;width:96px;height:96px;}
+</style>
+</head><body class="playing">
+<div id="app"><section class="screen play active">
+  <div class="playbar" id="bar"></div>
+  <div class="gameroot"><div class="arena mk-arena" id="mkArena"></div></div>
+</section></div>
+<script type="module" src="./demo.ts"></script>
+</body></html>

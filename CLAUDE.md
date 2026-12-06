@@ -119,6 +119,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `labyrinth.ts` | le générateur de labyrinthes, leur chemin et leurs distances (Labyrinthe, Labyrinthe à bille) |
 | `soleil.ts` · `differences.ts` · `bille.ts` | la course de 1, 2, 3… Soleil ! ; le tirage d'une manche des Différences ; le plateau et la physique de la bille (pas fixe) — testés |
 | `tracteur.ts` · `geoplan.ts` | le pré quadrillé et le programme du Tracteur ; les figures du Géoplan — testés |
+| `tri.ts` + `tri3d.ts` | le Tri des déchets : quel objet va dans quelle poubelle (les consignes vérifiées, dans l'en-tête), la série par niveau, les étoiles — testé ; les quatre poubelles en 3D, la carte-photo, la fleur de la fin |
 | `pont.ts` | le Pont du tracteur : le treillis en triangles, la pose (chevilles tenues, voisines, `prune`), les rivières et la rampe, les ponts de référence (le budget), la physique du pont (cannon-es injecté : goupilles + ressorts de flexion, rupture progressive) — testé avec la vraie physique |
 | `chess.ts` + `chess3d.ts` | les Échecs (21/11) : les règles (coups permis, échec, mat, roque, prise en passant) et le tirage des exercices — testés ; l'échiquier et les pièces Staunton tournées |
 | `pottery.ts` + `pottery3d.ts` · `sand.ts` + `beach3d.ts` · `fishtank.ts` + `aquarium3d.ts` | la Poterie, le Château de sable, l'Aquarium : la logique (testée) et la scène |
@@ -127,6 +128,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `cosmos.ts` · `rocket3d.ts` | le système solaire de l'Espace (rendu HDR à part) et sa fusée |
 | `winter.ts` | le paysage d'hiver de la Tour de Glace, l'heure qui suit la hauteur |
 | `pinball.ts` | la physique du Flipper (pas fixe 1/480 s, pilote automatique) — testé |
+| `mikado.ts` + `mikadophys.ts` · `mikado3d.ts` | le Mikado : les niveaux, le faisceau, qui touche qui et qui est sur qui, le jugement (propre, frisson, raté) — testé ; les baguettes en cannon-es (contacts « gélules », mise en équilibre, prise par contrainte : `PIEGES.md`) — testé ; les baguettes peintes, la table, la boîte |
 | `barn3d.ts` · `train3d.ts` | la grange et sa chorale (le Chœur) ; le petit train (Suites logiques) |
 | `jigsaw.ts` | les découpes du Puzzle — testé |
 | `hama3d.ts` · `perles.ts` · `bijoux3d.ts` | perles à repasser (plaque, fusion, fer) ; leurs dessins, manches et créations — testé ; les perles des Bijoux |
@@ -148,7 +150,8 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `fps.ts` | la sonde `?fps` pour la tablette |
 
 **Les imagiers sont en PHOTOS, et rien qu'en photos** (12/09) : 324 sujets
-depuis le 29/10 (Joyce : « toujours les mêmes mots »),
+depuis le 29/10 (Joyce : « toujours les mêmes mots »), plus les 29 déchets
+du Tri (thème `dechets`, ni dans le Memory ni dans Devine mon dessin),
 dans `public/assets/photos/*.jpg` (animaux : iNaturalist ; l'espace : NASA ;
 le reste : Wikimedia Commons), carrés de 512 px, crédités dans
 `photos/CREDITS.json` et `public/assets/CREDITS.md` (licences CC BY-NC

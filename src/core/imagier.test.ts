@@ -1,3 +1,4 @@
+/* @version 2026-12-05 20:47 */
 import { describe, expect, it } from 'vitest'
 import { IMAGIER, PIC, ofThemes } from './imagier'
 
@@ -30,6 +31,10 @@ describe("l'imagier", () => {
     for (const themes of [['espace'], ['mer'], ['betes'], ['monde'], ['oiseaux'], ['nature'], ['fruits', 'desserts']] as const) {
       expect(ofThemes(themes).length, themes.join('+')).toBeGreaterThanOrEqual(18)
     }
+  })
+  it('les déchets ne sont ni à écrire ni à dessiner', () => {
+    expect(ofThemes(['dechets']).length).toBeGreaterThan(0)
+    expect(ofThemes(['dechets']).every(p => p.niveau === 0 && p.dessin === 0)).toBe(true)
   })
   it('se lit par identifiant et par thème', () => {
     expect(PIC.cat.mot).toBe('chat')

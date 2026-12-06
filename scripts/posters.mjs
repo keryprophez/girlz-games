@@ -1,4 +1,4 @@
-/* @version 2026-12-06 09:03 */
+/* @version 2026-12-06 10:41 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -92,6 +92,16 @@ const STAGE = {
       await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
     },
     after: 300, zoom: 1.08, cy: 0.5
+  },
+  // Le Mikado : le tas sur la table, une baguette soulevée qu'on emmène vers la boîte
+  mikado: {
+    ready: () => window.__mk && window.__mk.phase === 'jeu', wait: 800,
+    act: async p => {
+      await p.evaluate(() => { window.__mk.auto = true })
+      await p.waitForFunction(() => window.__mk.leve >= 0.7, null, { timeout: 120000, polling: 50 }).catch(() => {})
+      await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
+    },
+    after: 300, zoom: 1.12, cy: 0.5
   },
   // Le Pont du tracteur : une rivière de 4, un pont en treillis, le tracteur au milieu
   pont: {
@@ -320,6 +330,19 @@ const STAGE = {
       }
     },
     after: 1500, cx: 0.5
+  },
+  // Le Tri des déchets : la carte glissée au-dessus de sa poubelle, qui s'entrouvre
+  tri: {
+    tier: 'med', ready: () => window.__tri && window.__tri.phase === 'wait', wait: 1200,
+    act: async p => {
+      const A = await p.evaluate(() => window.__tri.card())
+      const f = await p.evaluate(() => window.__tri.flux())
+      const B = await p.evaluate(k => window.__tri.at(k), f)
+      const C = { x: B.x + (A.x - B.x) * 0.1, y: B.y - 70 }
+      await p.mouse.move(A.x, A.y); await p.mouse.down()
+      for (let i = 1; i <= 8; i++) await p.mouse.move(A.x + (C.x - A.x) * i / 8, A.y + (C.y - A.y) * i / 8)
+    },
+    after: 700
   },
   // Les Échecs : le plateau presque rangé, les dernières pièces blanches attendent sur le côté
   echecs: {

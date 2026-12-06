@@ -1,3 +1,4 @@
+/* @version 2026-12-05 20:47 */
 /* Importe de VRAIES photos libres de droit pour les jeux d'images (l'Intrus,
    la Chasse aux lettres, le Marché, Simon…).
 
@@ -627,6 +628,35 @@ const MORE = [
   ['marbles', 'bille', 'Marble (toy)', 'c:Marbles (toys)'],
   ['dominoes', 'domino', 'Dominoes', 'c:Dominoes'],
   ['pool', 'piscine', 'Swimming pool', 'c:Swimming pools'],
+  // --- Le Tri des déchets (5/12) : des objets qu'on JETTE, l'objet entier sur
+  // une photo claire (la brosse à dents et l'enveloppe sont plus haut) ---
+  ['plasticbottle', 'bouteille en plastique', 'Plastic bottle', 'c:PET bottles'],
+  ['can', 'canette', 'Drink can', 'c:Beverage cans'],
+  ['tincan', 'boîte de conserve', 'Tin can', 'c:Food tins'],
+  ['milkcarton', 'brique de lait', 'Carton', 'c:Milk cartons'],
+  ['cardboard', 'carton', 'Cardboard box', 'c:Cardboard boxes'],
+  ['newspaper', 'journal', 'Newspaper', 'c:Folded newspapers'],
+  ['yogurtpot', 'pot de yaourt', 'Yogurt', 'c:Yogurt packaging'],
+  ['chipsbag', 'paquet de chips', 'Potato chip', 'c:Potato chips packaging'],
+  ['tray', 'barquette', 'Food packaging', 'c:Plastic food trays'],
+  ['toothpaste', 'tube de dentifrice', 'Toothpaste', 'c:Toothpaste tubes'],
+  ['coffeepod', 'capsule de café', 'Coffee capsule', 'c:Coffee capsules'],
+  ['winebottle', 'bouteille en verre', 'Wine bottle', 'c:Empty wine bottles'],
+  ['jamjar', 'pot de confiture', 'Fruit preserves', 'c:Jam jars'],
+  ['jar', 'bocal', 'Mason jar', 'c:Pickle jars'],
+  ['babyjar', 'petit pot', 'Baby food', 'c:Baby food'],
+  ['bananapeel', 'peau de banane', 'Banana peel', 'c:Banana peel'],
+  ['applecore', 'trognon de pomme', 'Apple core', 'c:Apple cores'],
+  ['peelings', 'épluchures', 'Peel (fruit)', 'c:Potato peeling'],
+  ['eggshell', "coquille d'œuf", 'Eggshell', 'c:Egg shells'],
+  ['coffeegrounds', 'marc de café', 'Coffee grounds', 'c:Coffee grounds'],
+  ['wiltedflowers', 'fleurs fanées', 'Wilting', 'c:Wilting flowers'],
+  ['deadleaves', 'feuilles mortes', 'Autumn leaf color', 'c:Fallen leaves'],
+  ['diaper', 'couche', 'Diaper', 'c:Diapers'],
+  ['tissue', 'mouchoir', 'Facial tissue', 'c:Facial tissue'],
+  ['sponge', 'éponge', 'Sponge (tool)', 'c:Cleaning sponges'],
+  ['drinkingglass', 'verre à boire', 'Drinkware', 'c:Drinking glasses'],
+  ['brokenplate', 'assiette cassée', 'Plate (dishware)', 'c:Broken plates'],
 ]
 /** L'espace : une recherche dans la photothèque de la NASA. */
 const NASA = {}

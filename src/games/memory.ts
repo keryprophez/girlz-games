@@ -1,3 +1,4 @@
+/* @version 2026-12-05 20:47 */
 import type { GameContext, GameDef } from '../core/types'
 import { $, shuffle } from '../core/utils'
 import { sfx, preloadSfx } from '../core/sfx'
@@ -50,7 +51,8 @@ const DECKS: { id: string; name: string; cover: string; themes: Theme[] | null }
 /** Les photos d'un jeu de cartes. */
 export const deckOf = (id: string) => {
   const d = DECKS.find(x => x.id === id) ?? DECKS[0]
-  return (d.themes ? ofThemes(d.themes) : IMAGIER).map(p => p.id)
+  // « Tout mélangé » : tout l'imagier, sauf ce qu'on jette (les photos du Tri des déchets)
+  return (d.themes ? ofThemes(d.themes) : IMAGIER.filter(p => p.theme !== 'dechets')).map(p => p.id)
 }
 
 const CW = 1          // côté d'une carte
