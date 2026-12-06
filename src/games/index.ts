@@ -1,4 +1,4 @@
-/* @version 2026-12-06 09:36 */
+/* @version 2026-12-06 10:41 */
 import type { GameDef } from '../core/types'
 import { memory } from './memory'
 import { intrus } from './intrus'
@@ -42,6 +42,7 @@ import { differences } from './differences'
 import { echecs } from './echecs'
 import { courrier } from './courrier'
 import { pont } from './pont'
+import { mikado } from './mikado'
 
 export const GAMES: GameDef[] = [
   icetower, ninja, hideseek, drawguess, maze, taquin, memory, simonGame,
@@ -49,7 +50,7 @@ export const GAMES: GameDef[] = [
   clock, potager, market, intrus, geoGame, space, patterns, mirror, letters, sentences,
   dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
   poterie, chateau, aquarium, coiffure, dominos, tracteur, geoplan, echecs, courrier,
-  bille, differences, pont, tri
+  bille, differences, pont, tri, mikado
 ]
 
 /* L'accueil est découpé en trois univers. Chaque jeu vit dans
@@ -80,7 +81,7 @@ export const WORLDS: { id: string; label: string; icon: string; games: GameDef[]
     games: [
       icetower, ninja, hideseek, drawguess,
       maze, taquin, memory, simonGame, connect4, mirror,
-      differences, bille, pont
+      differences, bille, pont, mikado
     ]
   },
   {

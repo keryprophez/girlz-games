@@ -1,4 +1,4 @@
-/* @version 2026-12-06 09:36 */
+/* @version 2026-12-06 10:41 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -506,7 +506,33 @@ export const BADGE: Record<string, string> = {
     <path d="M30.5 14.5h5l-.8 5.2h-4.2z" fill="${C.mango}"/>
     <path d="M31 14.6c.8-1.6 3.4-1.8 4.3 0z" fill="${C.sun}"/>
     <circle cx="18" cy="19.2" r="3.3" fill="${C.ink}"/><circle cx="18" cy="19.2" r="1.3" fill="${C.sun}"/>
-    <circle cx="26.2" cy="20.4" r="2.1" fill="${C.ink}"/><circle cx="26.2" cy="20.4" r=".8" fill="${C.sun}"/>`)
+    <circle cx="26.2" cy="20.4" r="2.1" fill="${C.ink}"/><circle cx="26.2" cy="20.4" r=".8" fill="${C.sun}"/>`),
+  /* Le Mikado (5/12) : le tas de baguettes peintes, pointues, deux bagues blanches ;
+     la dorée à spirale bleu nuit posée dessus */
+  mikado: svg(`
+    <ellipse cx="24" cy="41" rx="19" ry="3.6" fill="${C.ink}" opacity=".14"/>
+    ${baguette(5, 37, 41, 13, '#D2442F')}
+    ${baguette(7, 14, 43, 35, '#2F6FC4')}
+    ${baguette(3, 27, 45, 25, '#3A9A52')}
+    ${baguette(17, 5, 29, 44, '#E8A61C')}
+    ${baguette(9, 43, 38, 6, '#C99A22', true)}`)
+}
+
+/** Une baguette de Mikado de (x1, y1) à (x2, y2) : pointue aux deux bouts,
+    deux bagues blanches, ou la spirale bleu nuit de la dorée. */
+function baguette(x1: number, y1: number, x2: number, y2: number, col: string, doree = false): string {
+  const l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l, nx = -uy, ny = ux
+  const r = 1.7, tip = 4
+  const at = (t: number, s: number) => `${(x1 + ux * t + nx * s).toFixed(1)} ${(y1 + uy * t + ny * s).toFixed(1)}`
+  const corps = `<path d="M${at(0, 0)}L${at(tip, r)}L${at(l - tip, r)}L${at(l, 0)}L${at(l - tip, -r)}L${at(tip, -r)}z" fill="${col}"/>`
+  const trait = (t: number, c: string, w: number, pente = 0) =>
+    `<path d="M${at(t - pente, r)}L${at(t + pente, -r)}" stroke="${c}" stroke-width="${w}"/>`
+  if (doree) {
+    let s = ''
+    for (let t = tip + 2; t < l - tip - 1; t += 4) s += trait(t, '#1B2C66', 1.3, 1.2)
+    return corps + s
+  }
+  return corps + trait(l * 0.18, C.white, 2) + trait(l * 0.82, C.white, 2)
 }
 
 /** Les trois univers de l'accueil, dessinés eux aussi. */

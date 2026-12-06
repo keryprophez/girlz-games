@@ -79,9 +79,12 @@ Un cœur par pont cassé [décidé], plutôt que des essais illimités : l'enjeu
 
 ## 4. Les choix de détail [proposé]
 
-- **▶ n'apparaît** que quand la route va d'une berge à l'autre (le tablier
-  complet) : il dit « prêt » sans un mot, et évite de perdre un cœur sur un
-  pont à moitié posé. Il pulse à son arrivée.
+- **▶ est là pendant toute la construction**, même sans planche [décidé :
+  « il faut qu'on puisse appuyer sur Démarrer le tracteur à n'importe quel
+  moment… tant pis s'il tombe dans l'eau »] : avec un trou, le tracteur roule
+  jusqu'au bord et tombe (plouf, un cœur), comme un pont qui cède. Il ne
+  pulse, et la main ne le montre, que quand la route va d'une berge à l'autre
+  (le tablier complet) : rien ne pousse à partir trop tôt.
 - **Retirer une planche** retire aussi celles qui ne tiennent plus à rien
   (plus reliées à un ancrage) : elles reviennent ensemble dans la pile.
   Ainsi chaque planche posée tient toujours à la berge.

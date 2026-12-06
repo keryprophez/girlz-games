@@ -1,4 +1,4 @@
-/* @version 2026-12-06 18:54 */
+/* @version 2026-12-06 19:32 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2898,9 +2898,37 @@ await scenario('bille-trois-plateaux', async () => {
   if (!(await page.evaluate(() => document.body.innerText.includes('Trois plateaux')))) throw new Error(`la bille n'a pas fini les trois plateaux (${await etat()})`)
 })
 
+/* 🥢 Le Mikado (5/12) : un vrai geste à la souris sur la baguette la plus
+   dégagée — soulevée, emmenée hors du tas, elle file dans la boîte (le score
+   monte) —, puis le jeu tire lui-même les libres jusqu'à l'écran de fin. */
+await scenario('mikado-quatre-tas', async () => {
+  await openGame('Le Mikado', '__mk')
+  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__mk?.phase, sur: window.__mk?.sur, v: window.__mk?.vides, s: window.__mk?.score }))
+  await page.waitForFunction(() => window.__mk.phase === 'jeu', null, { timeout: 120000, polling: 300 })
+    .catch(async () => { throw new Error(`le tas ne se pose pas (${await etat()})`) })
+  const g = await page.evaluate(() => window.__mk.libre())
+  if (!g) throw new Error(`aucune baguette à prendre (${await etat()})`)
+  await page.mouse.move(g.x, g.y)
+  await page.mouse.down()
+  // Elle se soulève (0,3 s), puis suit le doigt : à 4 images/s, il avance à petits pas
+  await page.waitForFunction(() => window.__mk.leve >= 1 || window.__mk.phase !== 'prise', null, { timeout: 20000, polling: 100 })
+    .catch(async () => { throw new Error(`la baguette ne se soulève pas (${await etat()})`) })
+  for (let k = 1; k <= 14 && await page.evaluate(() => window.__mk.phase === 'prise'); k++) {
+    await page.mouse.move(g.x + g.dx * k * 30, g.y + g.dy * k * 30)
+    await page.waitForTimeout(250)
+  }
+  await page.mouse.up()
+  await page.waitForFunction(() => window.__mk.score >= 1, null, { timeout: 20000, polling: 200 })
+    .catch(async () => { throw new Error(`la baguette tirée n'est pas rangée (${await etat()}, geste ${JSON.stringify(g)})`) })
+  await page.evaluate(() => { window.__mk.auto = true })
+  await page.waitForFunction(() => document.querySelector('#result.show'), null, { timeout: 600000, polling: 1000 })
+    .catch(async () => { throw new Error(`pas d'écran de fin (${await etat()})`) })
+})
+
 /* 🌉 Le Pont du tracteur (5/12) : le premier pont posé AU DOIGT (une planche
-   glissée du boulon de la berge à sa voisine, retirée d'un toucher, reposée,
-   puis la suivante) ; ensuite les ponts de référence (`reference` de
+   glissée du boulon de la berge à sa voisine, retirée d'un toucher, reposée ;
+   ▶ touché avec ce trou : plouf, un cœur, le pont revient ; puis la
+   suivante) ; ensuite les ponts de référence (`reference` de
    core/pont.ts). Une fois, un tablier seul sur une rivière de 4 : il casse,
    un cœur de moins, le pont revient tel quel ; on le renforce. Jusqu'aux six
    rivières et à l'écran de fin. */
@@ -2923,9 +2951,21 @@ await scenario('pont-six-rivieres', async () => {
   const milieu = await page.evaluate(() => { const a = window.__pnt.pegScreen(0, 0), b = window.__pnt.pegScreen(0, 1); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } })
   await page.mouse.click(milieu.x, milieu.y)
   if (await poses() !== 0) throw new Error(`toucher la planche ne la rend pas à la pile (${await etat()})`)
+  // ▶ est là dès le début (le père, 6/12) : partir avec un trou, c'est plouf,
+  // un cœur, et le pont revient tel qu'il était
+  if (!await page.locator('.pnt-go').isVisible()) throw new Error(`▶ n'est pas là pendant la construction (${await etat()})`)
   await glisse([0, 0], [0, 1])
+  const vies0 = await page.evaluate(() => window.__pnt.lives)
+  // Un vrai clic : ▶ ne pulse pas encore, il doit recevoir le doigt
+  await page.locator('.pnt-go').click({ timeout: 10000 })
+    .catch(async e => { throw new Error(`▶ ne se touche pas pendant la construction : ${e.message.split('\n')[0]} (${await etat()})`) })
+  await page.waitForFunction(v => window.__pnt.lives === v - 1, vies0, { timeout: 30000, polling: 200 })
+    .catch(async () => { throw new Error(`parti avec un trou, le tracteur ne tombe pas à l'eau (${await etat()})`) })
+  await enConstruction(0)
+  if (await poses() !== 1) throw new Error(`le pont à trou ne revient pas tel qu'il était (${await etat()})`)
   await glisse([0, 1], [0, 2])
   if (await poses() !== 2) throw new Error(`la route n'est pas posée au doigt (${await etat()})`)
+  // La route complète, ▶ pulse sans fin : jamais « stable » pour Playwright, d'où `force`
   await page.locator('.pnt-go').click({ force: true })
   let casse = false
   for (let c = 1; c < 6; c++) {

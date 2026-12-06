@@ -1,4 +1,4 @@
-/* @version 2026-12-05 23:03 */
+/* @version 2026-12-06 13:13 */
 import type { GameContext, GameDef } from '../core/types'
 import { createStage, fixedStep, loader, loadPhysics, woodTex, type Stage, type T3, type Cannon } from '../core/three3d'
 import { particles, camShake, toScreen, type Particles, type CamShake } from '../core/scene3d'
@@ -24,7 +24,10 @@ import {
    cheville TENUE (un boulon doré sur la berge, ou le bout d'une planche
    posée) et glisse vers une cheville voisine : une planche. Toucher le milieu
    d'une planche la rend à la pile (et celles qui ne tiennent plus avec).
-   Quand la route va d'une berge à l'autre, ▶ paraît : le tracteur part.
+   ▶ fait partir le tracteur à n'importe quel moment de la construction (le
+   père, 6/12 : « tant pis s'il tombe dans l'eau ») : avec un trou, plouf et
+   un cœur. Il pulse, et la main le montre, quand la route va d'une berge à
+   l'autre.
 
    Six rivières ; une traversée du premier coup élargit la suivante d'une
    planche. Un pont qui casse coûte un cœur : le tracteur et le pont reviennent
@@ -282,10 +285,12 @@ function paintBuild(me: Me) {
   const used = me.spans.length
   const pile = me.root.querySelector<HTMLElement>('.pnt-pile')!
   pile.innerHTML = Array.from({ length: me.budget }, (_, i) => `<i class="pnt-pl${i < me.budget - used ? '' : ' used'}">${PLANK_ICON}</i>`).join('')
+  // ▶ est là pendant toute la construction (on part quand on veut) ; il ne
+  // pulse que quand la route va d'une berge à l'autre
   const ready = building && roadComplete(me.n, me.spans)
   const item = me.root.querySelector<HTMLElement>('.pnt-goitem')!
   const go = me.root.querySelector<HTMLElement>('.pnt-go')!
-  item.hidden = !ready
+  item.hidden = !building
   go.classList.toggle('on', ready)
   me.root.querySelector<HTMLElement>('.pnt-pilebox')!.classList.toggle('off', !building)
 }
@@ -456,8 +461,10 @@ function place(me: Me, span: Span) {
 }
 
 /* ---------- La traversée ---------- */
+/** Le tracteur part, quel que soit le pont : avec un trou, il tombe à l'eau
+    (« Plouf », un cœur), comme un pont qui cède. */
 function go(me: Me) {
-  if (me.phase !== 'build' || !roadComplete(me.n, me.spans)) return
+  if (me.phase !== 'build') return
   me.drag = null
   me.tap = null
   paintDrag(me)

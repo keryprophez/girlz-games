@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:05 */
+/* @version 2026-12-06 13:13 */
 /* Le Pont du tracteur : le treillis, les règles de pose et la vraie physique
    (cannon-es), jouées hors navigateur. */
 import { describe, expect, it } from 'vitest'
@@ -118,6 +118,21 @@ describe('la physique', () => {
     let v = sim.verdict()
     for (let i = 0; i < 1200 && v === 'roule'; i++) { sim.step(true); v = sim.verdict() }
     expect(v).toBe('tombe')
+  })
+
+  // « Partir » à n'importe quel moment (le père) : une route à trou, et le
+  // tracteur tombe vraiment à l'eau — ni suspendu au bord, ni de l'autre côté
+  it('une route à trou : le tracteur tombe à l\'eau', () => {
+    const sans = (n: number, k: number) => reference(n).filter(s => spanKey(s) !== spanKey([[0, k], [0, k + 1]]))
+    const cas: [string, number, Span[]][] = [
+      ['une planche depuis la berge', 3, [[[0, 0], [0, 1]]]],
+      ['la moitié de la route', 2, [[[0, 0], [0, 1]]]],
+      ['un trou au milieu', 3, [[[0, 0], [0, 1]], [[0, 3], [0, 2]]]],
+      ['un pont solide sans sa 2e planche de route', 4, sans(4, 1)],
+      ['un pont solide sans sa 4e planche de route', 6, sans(6, 3)],
+      ['un pont solide sans sa dernière planche de route', 5, sans(5, 4)]
+    ]
+    for (const [nom, n, spans] of cas) expect(crossing(CANNON, n, spans, 8).verdict, nom).toBe('tombe')
   })
 
   it('un pas coûte moins d\'une milliseconde', () => {
