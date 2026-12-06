@@ -295,27 +295,38 @@ dessin prend vie (puis régler les consignes sur de vrais dessins).
 
 ## La Cascade de Dominos (Créer) — plan validé : « telle que sur les maquettes », « avec le Courrier »
 
-L'idée du lot de Gemini, refaite sans son coup de pouce : la chute est la
-vraie physique (cannon-es), un trou dans la ligne l'arrête pour de bon.
-Conception et plan : `docs/superpowers/`.
+L'idée du lot de Gemini, refaite sans son coup de pouce, puis refaite en
+entier sur le refus du père en main (« injouable, pas fun », la caméra qui
+suivait la chute donnait la nausée). Décisions en place :
+- **La chute est scriptée** (`core/dominoschute.ts`), plus de cannon-es :
+  chaque domino tourne sur son arête avant et s'appuie sur le suivant ; un
+  trou d'un domino est franchi ; l'angle ne dépend que du temps. La vraie
+  physique coûtait 5 ms par pas à ×6 (images à 71 ms) et s'arrêtait au
+  moindre écart d'un tracé d'enfant.
+- **La caméra est fixe** : un doigt tourne la table, même pendant la vague.
+- **Quatre outils** (Tracer, Animal, Motifs, Gomme) et Annuler : la
+  clochette n'est plus un outil, c'est un toucher sur un domino.
 
-1. ✅ **Construire** : tracer au doigt (un domino tous les 0,45 m, la ligne
-   continuée depuis son bout), un toucher pour un domino seul, la palette
-   (l'arc-en-ciel puis sept couleurs), les clochettes d'or, les dix bêtes de
-   la ferme, trois motifs (spirale, cœur, vague) qui tombent chacun en
-   entier, la gomme, Annuler (30 gestes), deux doigts qui tournent la table ;
-   200 dominos au plus.
-2. ✅ **La vague** : Pousser (ou un toucher sur le premier, celui du fanion),
-   la caméra qui suit le front, le « tac » du bois, la mélodie des
-   clochettes, la bête touchée qui saute et pousse son cri ; à la fin, la
-   caméra remonte et, si tout est tombé, les confettis ; Relever rembobine
-   comme un film à l'envers.
+1. ✅ **Construire** : une table neuve s'ouvre sur la cascade de départ (22
+   dominos en S, trois clochettes, la vache au bout), qui n'est pas une
+   création tant qu'on n'y touche pas ; tracer au doigt (un domino tous les
+   0,45 m, la ligne continuée depuis son bout), un toucher pour un domino
+   seul (24 px de tremblement admis), un toucher sur un domino le change en
+   clochette d'or et le retouche le rend, la palette (l'arc-en-ciel puis
+   sept couleurs), les dix bêtes de la ferme, trois motifs (spirale, cœur,
+   vague), la gomme (un domino), Annuler (30 gestes) ; 200 dominos au plus.
+2. ✅ **La vague** : Pousser pousse chaque tête de ligne en même temps (un
+   fanion vert sur chacune), le « tac » du bois qui monte à mesure, la
+   mélodie des clochettes, la bête touchée qui saute et pousse son cri ;
+   quand tout est tombé, la fête (confettis, arpège, chaque bête saute) ;
+   Relever rembobine comme un film à l'envers, en 1,2 s.
 3. ✅ **Une table par fille** (`core/mine.ts`) et la huitième création dont
    la photo part en ligne pour le Courrier ; quittée en pleine chute, elle
    est gardée debout.
-4. ⬜ **À voir sur la tablette** : la vague fluide avec la table pleine
-   (`?fps`), le tracé au doigt d'une enfant de 6 ans (l'écart de 0,45 m, le
-   toucher sur le premier), le volume des « tac ».
+4. ⬜ **À voir sur la tablette** : la vague avec la table pleine (`?fps` ;
+   sur le PC ralenti ×4 et ×6, plus aucune image perdue pendant la vague), le
+   tracé et le toucher d'une enfant de 6 ans, le volume des « tac », la
+   première fête (la toute première fois, le GPU compile ses shaders).
 
 ## Idées en attente (ni faites ni refusées)
 

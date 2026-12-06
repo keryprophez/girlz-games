@@ -113,11 +113,13 @@ l'étagère), le Château de sable (la pelle, les moules, les douves que le
 seau d'eau remplit, puis la marée qui monte au coucher du soleil) et
 l'Aquarium (son poisson dessiné devient une peluche qui nage, vient quand
 on tapote la vitre — sans Claude : rien ne quitte la tablette), la
-Cascade de Dominos (on trace au doigt des lignes de dominos sur une grande
-table ronde, on pose des clochettes d'or, des motifs et les bêtes de la
-ferme, puis on pousse le premier : la vraie physique les fait tomber, les
-clochettes jouent une mélodie, la bête au bout saute et crie ; Relever
-remet tout debout comme un film à l'envers), et le
+Cascade de Dominos (une table neuve s'ouvre sur une cascade toute prête ;
+on trace au doigt des lignes de dominos sur une grande table ronde, un
+toucher sur un domino en fait une clochette d'or, on pose des motifs et
+les bêtes de la ferme, puis on pousse : toute la cascade tombe, les
+clochettes jouent une mélodie, la bête au bout saute et crie, et quand
+tout est tombé c'est la fête ; Relever remet tout debout comme un film à
+l'envers), et le
 Courrier (Joyce et Jade s'écrivent : une feuille où l'on dessine, écrit à
 notre clavier, colle des animaux, des émojis, des photos, ses créations en
 polaroïd et sa voix ; on la

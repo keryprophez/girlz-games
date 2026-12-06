@@ -1,9 +1,9 @@
-/* @version 2026-12-05 20:53 */
+/* @version 2026-12-06 18:54 */
 
 /* 🁢 LA CASCADE DE DOMINOS, DEBOUT — ce que le doigt pose sur la table ronde,
    sans three ni cannon (testé dans Node) : le tracé (un domino tous les
    0,45 m, tourné dans le sens du doigt), le toucher, les bouts de ligne
-   qu'un tracé continue. La chute est dans core/dominosphys.ts, la scène
+   qu'un tracé continue. La chute est dans core/dominoschute.ts, la scène
    dans core/dominos3d.ts, le jeu dans games/dominos.ts. */
 
 /** Un domino (m) : la hauteur, la largeur, l'épaisseur. */
@@ -249,7 +249,7 @@ export function poserMotif(c: Cascade, m: Motif, x: number, z: number, yaw: numb
 /* ---------- La gomme, les bêtes, les clochettes ---------- */
 
 /** Retire les dominos à moins de `r` du doigt et les bêtes à moins de `r` + 0,25 : combien. */
-export function gommer(c: Cascade, x: number, z: number, r = 0.45): number {
+export function gommer(c: Cascade, x: number, z: number, r = 0.3): number {
   const n = c.d.length + c.a.length
   c.d = c.d.filter(d => Math.hypot(d.x - x, d.z - z) >= r)
   c.a = c.a.filter(b => Math.hypot(b.x - x, b.z - z) >= r + 0.25)
@@ -336,10 +336,24 @@ export function lire(o: unknown): Cascade {
 
 export const estVide = (c: Cascade) => !c.d.length && !c.a.length
 
+/** La cascade d'une table neuve, prête à pousser : un grand S arc-en-ciel d'un bord à l'autre,
+    trois clochettes, la vache au bout. */
+export function depart(): Cascade {
+  const c = vide()
+  const pt = (x: number) => ({ x, z: -1.4 * Math.sin(2 * Math.PI * (x + 4.4) / 8) })
+  const t = new Traceur(c, pt(-4.4).x, pt(-4.4).z, 'arc', { neuf: true })
+  for (let x = -4.35; x <= 3.4; x += 0.05) { const p = pt(x); t.move(p.x, p.z) }
+  t.fin(false, 0)
+  for (const i of [5, 10, 15]) if (c.d[i]) c.d[i].g = true
+  const f = c.d[c.d.length - 1]
+  if (f) poserBete(c, 'cow', f.x + Math.cos(f.a) * 0.95, f.z + Math.sin(f.a) * 0.95, Math.atan2(-Math.cos(f.a), -Math.sin(f.a)))
+  return c
+}
+
 /* ---------- Relever, les clochettes ---------- */
 
-/** Le film à l'envers dure 2,5 s ; chaque domino se relève en 0,35 s. */
-export const RELEVER_S = 2.5, RELEVER_UN_S = 0.35
+/** Le film à l'envers dure 1,2 s ; chaque domino se relève en 0,3 s. */
+export const RELEVER_S = 1.2, RELEVER_UN_S = 0.3
 
 /** Quand chaque domino commence à se relever (s) : le dernier tombé d'abord ; resté debout : 0. */
 export function delaisRelever(chute: (number | null)[]): number[] {
@@ -350,8 +364,8 @@ export function delaisRelever(chute: (number | null)[]): number[] {
   return out
 }
 
-/** La gamme pentatonique des clochettes (MIDI), montée puis descente. */
-const GAMME = [60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84]
+/** La gamme pentatonique des clochettes (MIDI, l'aigu du glockenspiel), montée puis descente. */
+const GAMME = [72, 74, 76, 79, 81, 84, 86, 88, 91, 93, 96]
 export function noteClochette(k: number): number {
   const per = 2 * (GAMME.length - 1), j = ((k % per) + per) % per
   return GAMME[j < GAMME.length ? j : per - j]

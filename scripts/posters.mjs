@@ -1,4 +1,4 @@
-/* @version 2026-12-06 09:36 */
+/* @version 2026-12-06 18:54 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -172,7 +172,7 @@ const STAGE = {
     },
     after: 3500, zoom: 1.1, cx: 0.55, cy: 0.5
   },
-  // La Cascade de Dominos : la table de Jade, le serpentin de la maquette poussé, la vague à mi-course (la caméra à son front)
+  // La Cascade de Dominos : la table de Jade, le serpentin de la maquette poussé, la vague à mi-course (la caméra fixe)
   dominos: {
     ready: () => window.__dm && window.__dm.cards, wait: 800,
     act: async p => {

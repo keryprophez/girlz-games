@@ -1,6 +1,6 @@
-/* @version 2026-12-05 20:53 */
+/* @version 2026-12-06 18:54 */
 import type { GameDef, GameContext } from '../core/types'
-import { createStage, fixedStep, loader, loadPhysics, type Stage, type T3 } from '../core/three3d'
+import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { toScreen } from '../core/scene3d'
 import { sfx, preloadSfx, cry, preloadCries, CRY, type AnimalVoice } from '../core/sfx'
 import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, calm, type Who } from '../core/mine'
@@ -8,48 +8,55 @@ import { BADGE } from '../core/badges'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { Fingers, Spinner, perWidth, coast, turned, type Spin } from '../core/touchcam'
 import { critterPortraits, portraitImg } from '../core/portraits'
-import { impact, force } from '../core/impact'
 import { playNote } from '../core/music'
 import { getCtx } from '../core/audio'
 import { confetti } from '../core/fx'
 import {
-  ANIMAUX, COULEURS, DOM, MAX_DOMINOS, MOTIFS, RELEVER_UN_S, TABLE_R, Historique, Traceur, clochette, delaisRelever, ecrire, estVide,
-  gommer, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, type Animal, type Cascade, type Motif, type Pinceau
+  ANIMAUX, COULEURS, DOM, MAX_DOMINOS, MOTIFS, RELEVER_UN_S, TABLE_R, Historique, Traceur, clochette, delaisRelever, depart, ecrire, estVide,
+  gommer, lire, noteClochette, poserBete, poserMotif, tracerMotif, vide, type Animal, type Cascade, type Motif, type Pinceau
 } from '../core/dominos'
-import { chute, PHYS, type Chute, type Evt } from '../core/dominosphys'
+import { chute, tetes, type Chute, type Evt } from '../core/dominoschute'
 import { plateau, type Plateau } from '../core/dominos3d'
 
 /* 🁢 LA CASCADE DE DOMINOS (5/12, choisie par le père « telle que sur les
-   maquettes ») — une grande table ronde en bois dans le pré. On trace au
-   doigt des lignes de dominos (un tous les 0,45 m, la couleur de la
-   palette, l'arc-en-ciel par défaut), on change un domino en clochette
-   d'or, on pose les bêtes de la ferme, des motifs (spirale, cœur, vague),
-   on gomme, on annule ; deux doigts tournent la table. Pousser fait
-   tomber le premier (le fanion vert) : la vraie physique (cannon-es), sans
-   aucune aide. Une table par fille (`core/mine.ts`) ; Créer : aucune note,
-   aucun chiffre. La logique est dans `core/dominos.ts` (testée), la chute
-   dans `core/dominosphys.ts` (testée dans Node), la scène dans
+   maquettes » ; refaite le 6/12 après son essai : « bugge sur les
+   clochettes, injouable, pas fun, la caméra qui suit lag et fait vomir »)
+   — une grande table ronde en bois dans le pré. Une table neuve s'ouvre
+   sur une cascade toute prête (un grand S, trois clochettes, la vache au
+   bout) : on peut pousser tout de suite. On trace au doigt des lignes de
+   dominos (un tous les 0,45 m, la couleur de la palette, l'arc-en-ciel
+   par défaut) ; un toucher sur un domino le change en clochette d'or (le
+   même toucher la rend) ; on pose les bêtes de la ferme, des motifs
+   (spirale, cœur, vague), on gomme, on annule ; deux doigts tournent la
+   table (un seul pendant la vague). La caméra ne bouge jamais d'elle-même.
+   Pousser pousse chaque tête de ligne (son fanion vert) : la chute est
+   scriptée, la même sur la tablette que sur le PC, et chaque ligne va
+   jusqu'à son bout. Une table par fille (`core/mine.ts`) ; Créer : aucune
+   note, aucun chiffre. La logique est dans `core/dominos.ts`, la chute
+   dans `core/dominoschute.ts` (testées dans Node), la scène dans
    `core/dominos3d.ts`. */
 
-type Outil = 'tracer' | 'cloche' | 'animal' | 'motifs' | 'gomme'
-const OUTILS: Outil[] = ['tracer', 'cloche', 'animal', 'motifs', 'gomme']
-const OUTIL_ID: Record<Outil, string> = { tracer: 'dmTracer', cloche: 'dmCloche', animal: 'dmAnimal', motifs: 'dmMotifs', gomme: 'dmGomme' }
-const OUTIL_NOM: Record<Outil, string> = { tracer: 'Tracer', cloche: 'Clochette', animal: 'Animal', motifs: 'Motifs', gomme: 'Gomme' }
+type Outil = 'tracer' | 'animal' | 'motifs' | 'gomme'
+const OUTILS: Outil[] = ['tracer', 'animal', 'motifs', 'gomme']
+const OUTIL_ID: Record<Outil, string> = { tracer: 'dmTracer', animal: 'dmAnimal', motifs: 'dmMotifs', gomme: 'dmGomme' }
+const OUTIL_NOM: Record<Outil, string> = { tracer: 'Tracer', animal: 'Animal', motifs: 'Motifs', gomme: 'Gomme' }
 const BETE_NOM: Record<Animal, string> = {
   cow: 'Vache', pig: 'Cochon', hen: 'Poule', duck: 'Canard', sheep: 'Mouton',
   dog: 'Chien', rooster: 'Coq', goat: 'Chèvre', horse: 'Cheval', cat: 'Chat'
 }
 const MOTIF_NOM: Record<Motif, string> = { spirale: 'Spirale', coeur: 'Cœur', vague: 'Vague' }
-/** Un toucher : le doigt a bougé de moins que ça (px). */
-const TOUCHER_PX = 12
+/** Un toucher : le doigt est resté à moins de ça (px) de là où il s'est posé (un doigt
+    d'enfant tremble : le chemin cumulé, lui, passait les 12 px et le toucher était perdu). */
+const TOUCHER_PX = 24
 /** Un second doigt arrivé si tôt après le premier défait son tracé (il voulait tourner). */
 const TROP_TOT_MS = 250
-/** Un toucher à moins de ça (px) du premier domino le pousse (avec Tracer). */
-const SUR_LE_PREMIER_PX = 40
 /** Le bond d'une bête bousculée (s). */
 const SAUT_S = 0.6
-/** La vue de construction : toute la table, d'en haut. */
+/** La vue, la seule : toute la table, d'en haut. La caméra ne bouge jamais d'elle-même. */
 const VUE = { pos: [0, 12.2, 11.4] as [number, number, number], look: [0, 0, 0] as [number, number, number] }
+/** Le doigt est resté sur place (un toucher). */
+const estToucher = (f: { x: number; y: number; x0: number; y0: number }, e: { clientX: number; clientY: number }) =>
+  Math.hypot(e.clientX - f.x0, e.clientY - f.y0) < TOUCHER_PX && Math.hypot(f.x - f.x0, f.y - f.y0) < TOUCHER_PX
 
 /* ---------- La sauvegarde : une table par fille ---------- */
 const box = mine('dominos', { delay: 600 })
@@ -57,14 +64,20 @@ let who: Who = 'jade'
 
 /* ---------- L'état d'une partie ---------- */
 
-/** Le geste d'un doigt seul : un tracé ou un frottement de gomme, défait d'un coup par Annuler. */
-interface Geste { pid: number; kind: 'tracer' | 'gomme'; avant: Cascade; t0: number; tr: Traceur | null; change: boolean }
+/** Le geste d'un doigt seul : un tracé ou un frottement de gomme, défait d'un coup par Annuler.
+    `sur` : le domino sous le doigt quand il s'est posé (un toucher sur lui en fait une clochette). */
+interface Geste { pid: number; kind: 'tracer' | 'gomme'; avant: Cascade; t0: number; tr: Traceur | null; change: boolean; sur: number }
 
 interface State {
   stage: Stage
   T: T3
   pl: Plateau
   c: Cascade
+  /** Les têtes de ligne (là où Pousser pousse, un fanion chacune) ; à recalculer à la prochaine image. */
+  tetes: number[]
+  sale: boolean
+  /** La cascade de départ d'une table neuve, pas encore touchée : elle n'est pas une création. */
+  neuve: boolean
   hist: Historique
   tool: Outil
   bete: Animal
@@ -72,24 +85,18 @@ interface State {
   pinceau: Pinceau
   spin: Spin
   phase: 'make' | 'chute' | 'fin' | 'relever'
-  C: typeof import('cannon-es')
   /** La chute en cours (de Pousser à la fin de Relever). */
   ch: Chute | null
-  step: ReturnType<typeof fixedStep>
   /** La note de la prochaine clochette, les bêtes touchées, leurs bonds en cours. */
   note: number
   touchees: number
   sauts: { k: number; t: number }[]
-  /** Le sens de la vague (l'angle du dernier domino tombé, repère de la table). */
-  sens: number
   dernierTac: number
   /** Le film à l'envers : depuis quand, quand chacun repart, d'où. */
   rel: { t: number; delais: number[]; de: { p: import('three').Vector3; q: import('three').Quaternion }[]; fin: number } | null
-  /** La caméra (lissée) : où elle est, ce qu'elle regarde. */
-  vue: { pos: import('three').Vector3; look: import('three').Vector3 }
   /** L'affiche : l'image se fige quand tant de dominos sont tombés (0 : jamais). */
   figer: number
-  /** La mesure (sous les bots) : les pas de physique, leur total et le pire (ms). */
+  /** La mesure (sous les bots) : les images de la vague, le temps de la chute dans chacune, le pire (ms). */
   mesure: { pas: number; ms: number; pire: number }
   ray: import('three').Raycaster
   plan: import('three').Plane
@@ -98,8 +105,9 @@ interface State {
 }
 
 let me: State | null = null
-/** Poussée au moins une fois depuis l'ouverture (la main ne montre plus Pousser). */
-let poussee = false
+/** Poussée au moins une fois depuis l'ouverture (la main ne montre plus Pousser) ; une clochette
+    faite d'un toucher (la main ne la montre plus). */
+let poussee = false, clochee = false
 
 const copie = (c: Cascade): Cascade => ({ d: c.d.map(d => ({ ...d })), a: c.a.map(b => ({ ...b })) })
 
@@ -156,40 +164,45 @@ function frotte() {
 
 async function build(c: GameContext, arena: HTMLElement, cascade: Cascade): Promise<State | null> {
   const stage = await createStage(arena, {
-    sky: '#BFE6F7', fov: 38, cam: [0, 12.2, 11.4], target: [0, 0, 0],
+    sky: '#BFE6F7', fov: 38, cam: VUE.pos, target: VUE.look,
     hemi: ['#FFF9EE', '#9E7D58', 1.05],
     sun: { pos: [7, 15, 8], color: '#FFF4DC', intensity: 2.3, area: 9, far: 40 },
     fill: 0.45, exposure: 1.04
   })
   if (!c.alive()) { stage.dispose(); return null }
   const T = stage.T
-  const [, C] = await loadPhysics()
   const pl = await plateau(stage, T)
   if (!c.alive()) { stage.dispose(); return null }
-  pl.poser(cascade)
+  const tt = tetes(cascade)
+  pl.poser(cascade, tt)
   return {
-    stage, T, pl, c: cascade, hist: new Historique(), tool: 'tracer', bete: 'cow', motif: 'spirale', pinceau: 'arc',
+    stage, T, pl, c: cascade, tetes: tt, sale: false, neuve: false, hist: new Historique(), tool: 'tracer', bete: 'cow', motif: 'spirale', pinceau: 'arc',
     spin: { rot: 0, vRot: 0 }, phase: 'make',
-    C, ch: null, step: fixedStep(PHYS.PAS_S, 8), note: 0, touchees: 0, sauts: [], sens: 0, dernierTac: 0, rel: null, figer: 0,
+    ch: null, note: 0, touchees: 0, sauts: [], dernierTac: 0, rel: null, figer: 0,
     mesure: { pas: 0, ms: 0, pire: 0 },
-    vue: { pos: new T.Vector3(...VUE.pos), look: new T.Vector3(...VUE.look) },
     ray: new T.Raycaster(), plan: new T.Plane(new T.Vector3(0, 1, 0), 0), ndc: new T.Vector2(), v: new T.Vector3()
   }
 }
 
+/** La table redessinée (et ses fanions) à la prochaine image : une fois par image au plus, même pendant un tracé rapide. */
+const redessiner = (s: State) => { s.sale = true }
+const redessinerTout = (s: State) => { s.sale = false; s.tetes = tetes(s.c); s.pl.poser(s.c, s.tetes) }
+
 /* ---------- La vague ---------- */
 
-/** Ce qui arrive pendant un pas : le « tac » du bois, la note d'une clochette, la bête qui saute et crie. */
+/** Le « tac » du bois de la vague : il monte à mesure qu'elle avance (la musique de la chute). */
+function tacVague(s: State, k: number) {
+  const now = performance.now()
+  if (now - s.dernierTac < 35) return
+  s.dernierTac = now
+  sfx('drop', { vol: 0.42, rate: 0.95 + 0.75 * Math.min(1, k / 40) + Math.random() * 0.06 })
+}
+
+/** Ce qui arrive : le « tac » du bois, la note d'une clochette, la bête qui saute et crie. */
 function evenement(s: State, e: Evt) {
-  if (e.t === 'chute') {
-    const d = s.c.d[e.i]
-    if (d) s.sens = d.a
-    const now = performance.now()
-    if (now - s.dernierTac >= 30) {
-      s.dernierTac = now
-      impact(Math.max(0.15, force(e.v) * 0.75), { matter: 'bois', noShake: true })
-    }
-    if (d?.g) { const ac = getCtx(); if (ac) playNote('bell', noteClochette(s.note++), ac.currentTime, 0.8, 0.35) }
+  if (e.t === 'tac') {
+    tacVague(s, e.k)
+    if (s.c.d[e.i]?.g) { const ac = getCtx(); if (ac) playNote('bell', noteClochette(s.note++), ac.currentTime, 1.1, 0.55) }
     return
   }
   s.touchees++
@@ -198,9 +211,15 @@ function evenement(s: State, e: Evt) {
   if (v) cry(v, { vol: 0.8, max: 2 })
 }
 
-/** Les dominos là où la physique les met. */
+/** Les dominos là où la chute les met (ceux que la vague n'a pas encore atteints restent debout). */
+const P3 = { x: 0, y: 0, z: 0 }, Q4 = { x: 0, y: 0, z: 0, w: 1 }
 function copier(s: State, ch: Chute) {
-  ch.corps.forEach((b, i) => s.pl.bouger(i, b.position, b.quaternion))
+  for (let i = 0; i < s.c.d.length; i++) {
+    const t = ch.debut[i]
+    if (t === null || t > ch.temps) continue
+    ch.pose(i, P3, Q4)
+    s.pl.bouger(i, P3, Q4)
+  }
   s.pl.fin()
 }
 
@@ -226,35 +245,11 @@ function releve(s: State, dt: number): boolean {
   return r.t >= r.fin
 }
 
-/** La caméra : sur la table pour construire ; pendant la vague, de côté et un peu derrière son front (la maquette). */
-function camera(s: State, dt: number) {
-  const T = s.T, cam = s.stage.camera
-  const pos = new T.Vector3(...VUE.pos), look = new T.Vector3(...VUE.look)
-  const f = s.phase === 'chute' ? s.ch?.front() : null
-  if (f) {
-    s.pl.groupe.updateMatrixWorld()
-    const w = s.pl.groupe.localToWorld(new T.Vector3(f.x, 0, f.z))
-    // Le sens de la vague dans le monde (la table a tourné)
-    const a = s.sens - s.spin.rot, dx = Math.cos(a), dz = Math.sin(a)
-    // De côté, du côté où la caméra est déjà (elle ne passe pas d'un bord à l'autre)
-    let px = -dz, pz = dx
-    if (px * (cam.position.x - w.x) + pz * (cam.position.z - w.z) < 0) { px = -px; pz = -pz }
-    pos.set(w.x - dx * 2.2 + px * 3.6, 4.4, w.z - dz * 2.2 + pz * 3.6)
-    look.set(w.x + dx * 0.6, 0.2, w.z + dz * 0.6)
-  }
-  const k = 1 - Math.exp(-3 * dt)
-  s.vue.pos.lerp(pos, k)
-  s.vue.look.lerp(look, k)
-  cam.position.copy(s.vue.pos)
-  cam.lookAt(s.vue.look)
-}
-
 /* ---------- Les icônes (celles de la maquette) ---------- */
 
 const I = (b: string, sz = 34) => `<svg viewBox="0 0 48 48" width="${sz}" height="${sz}">${b}</svg>`
 const ICO: Record<Outil | 'annuler' | 'arcenciel', string> = {
   tracer: I('<g transform="rotate(-18 24 26)"><rect x="6" y="20" width="5" height="15" rx="1.5" fill="#FF6B81"/><rect x="15" y="20" width="5" height="15" rx="1.5" fill="#FFD43B"/><rect x="24" y="20" width="5" height="15" rx="1.5" fill="#5EC97B"/><rect x="33" y="20" width="5" height="15" rx="1.5" fill="#4FB8E7"/></g><path d="M38 40c-2-6-6-8-6-12a3 3 0 0 1 6 0v3l1-6a3 3 0 0 1 6 1l-1 9c0 3-2 5-4 5z" fill="#FFE2C8" stroke="#45362A" stroke-width="2" stroke-linejoin="round"/>'),
-  cloche: I('<path d="M24 7c-7 0-11 6-11 13v8l-4 6h30l-4-6v-8c0-7-4-13-11-13z" fill="#FFD43B" stroke="#C98A10" stroke-width="2.5" stroke-linejoin="round"/><circle cx="24" cy="38" r="4" fill="#C98A10"/><path d="M8 14a8 8 0 0 1 3-6M40 14a8 8 0 0 0-3-6" stroke="#45362A" stroke-width="2.6" stroke-linecap="round" fill="none"/>'),
   animal: I('<ellipse cx="24" cy="27" rx="13" ry="12" fill="#FFFFFF" stroke="#45362A" stroke-width="2.5"/><ellipse cx="24" cy="33" rx="9" ry="6" fill="#F7B6C2" stroke="#45362A" stroke-width="2"/><circle cx="20.5" cy="33" r="1.4" fill="#45362A"/><circle cx="27.5" cy="33" r="1.4" fill="#45362A"/><circle cx="19" cy="23" r="2" fill="#45362A"/><circle cx="29" cy="23" r="2" fill="#45362A"/><path d="M12 18c-4-1-6 1-6 3 3 1 5 0 7-1M36 18c4-1 6 1 6 3-3 1-5 0-7-1" fill="#45362A"/><path d="M16 14l-2-5M32 14l2-5" stroke="#E9D5A6" stroke-width="4" stroke-linecap="round"/><path d="M27 17a5 4 0 1 0 7 4" fill="#45362A"/>'),
   motifs: I('<path d="M24 24m0 0a2 2 0 0 1 4 0a6 6 0 0 1-10 3a10 10 0 0 1 15-12a14 14 0 0 1-3 20a18 18 0 0 1-22-6" fill="none" stroke="#B197FC" stroke-width="4.5" stroke-linecap="round"/>'),
   gomme: I('<path d="M9 31 26 12a3 3 0 0 1 4 0l9 9a3 3 0 0 1 0 4L24 41H16z" fill="#FF9EB5" stroke="#45362A" stroke-width="2.4" stroke-linejoin="round"/><path d="M9 31l9 10" stroke="#45362A" stroke-width="2.4"/><path d="M17 23l10 10" stroke="#45362A" stroke-width="2.4"/><path d="M24 41h16" stroke="#45362A" stroke-width="2.4" stroke-linecap="round"/>'),
@@ -281,7 +276,8 @@ const outilHtml = (t: Outil) =>
 export const dominos: GameDef = {
   id: 'dominos', name: 'La Cascade de Dominos', icon: '🁢', sq: 'sq-mint', cat: 'creatif', noTier: true,
   subtitle: 'Trace, pousse, regarde tout tomber',
-  // La main : choisir sa table ; tracer une ligne sur la table vide ; pousser ; relever
+  // La main : choisir sa table ; pousser (la table neuve est prête) ; relever ; tracer sur la table
+  // vide ; après une vague, un toucher sur un domino (la clochette), tant qu'elle n'en a pas fait
   hand: (root): HandMove | null => {
     if (root.querySelector('.dm-wrap[data-who=""]')) return { choose: visible(root, '.dm-card') }
     const s = me
@@ -290,11 +286,17 @@ export const dominos: GameDef = {
     if (s.phase !== 'make') return null
     if (!s.c.d.length && s.tool === 'tracer') return { trace: [[-3, 1], [-1, 1.6], [1, 1], [2.5, 0.4]].map(([x, z]) => aEcran(s, x, 0, z)) }
     if (s.c.d.length >= 5 && !poussee) return { tap: visible(root, '#dmGo')[0] }
+    if (poussee && !clochee && s.tool === 'tracer') {
+      const i = s.c.d.findIndex((d, k) => k >= 2 && !d.g)
+      const d = s.c.d[i]
+      if (d) return { tap: aEcran(s, d.x, DOM.H / 2, d.z) }
+    }
     return null
   },
   mount(c) {
     let dead = false
     poussee = false
+    clochee = false
     c.root.innerHTML = `
       <div class="arena g3-arena dm-wrap" id="dmWrap" data-who="" data-phase="make" data-tiroir="0" data-vide="1">
         ${whoCards('dm')}
@@ -371,41 +373,44 @@ export const dominos: GameDef = {
       go.nextElementSibling!.textContent = rel ? 'Relever' : 'Pousser'
       handNow()
     }
-    /** Le premier domino bascule dans le sens de sa ligne : la vraie physique, sans aide. */
+    /** Chaque tête de ligne bascule dans le sens de sa ligne, en même temps : la vague va jusqu'au bout. */
     const pousser = (s: State) => {
-      const p = premier(s.c)
-      if (s.phase !== 'make' || p < 0) return
+      if (s.phase !== 'make' || !s.c.d.length) return
       trash.disarm()
       geste = null
-      s.ch = chute(s.C, s.c)
-      s.ch.pousser(p)
+      if (s.sale) redessinerTout(s)
+      s.ch = chute(s.c)
       poussee = true
-      s.step = fixedStep(PHYS.PAS_S, 8)
-      s.note = 0; s.touchees = 0; s.sauts = []; s.sens = s.c.d[p].a
+      s.note = 0; s.touchees = 0; s.sauts = []
       s.mesure = { pas: 0, ms: 0, pire: 0 }
       setPhase(s, 'chute')
       sfx('whoosh', { vol: 0.4, rate: 1.1 })
     }
-    /** Plus rien ne bascule : la physique s'arrête, la caméra remonte ; tout est tombé : la fête. */
+    /** Tout est couché : la fête — les confettis, les clochettes en arpège, chaque bête fait un bond. */
     const finir = (s: State) => {
       setPhase(s, 'fin')
       go.classList.add('pulse')
-      if (s.ch?.toutTombe()) { confetti(); sfx('confirm', { vol: 0.5 }) }
+      if (!s.ch?.toutTombe() || s.c.d.length < 3) return
+      confetti()
+      sfx('confirm', { vol: 0.5 })
+      const ac = getCtx()
+      if (ac) [72, 76, 79, 84, 88].forEach((n, k) => playNote('bell', n, ac.currentTime + 0.1 + k * 0.11, 1.4, 0.5))
+      s.c.a.forEach((_, k) => { if (!s.sauts.some(j => j.k === k)) s.sauts.push({ k, t: -0.12 * k }) })
     }
-    /** Le film à l'envers (pendant la vague aussi : elle s'arrête). */
+    /** Le film à l'envers, vite (pendant la vague aussi : elle s'arrête). */
     const relever = (s: State) => {
       const ch = s.ch
       if (!ch || (s.phase !== 'chute' && s.phase !== 'fin')) return
-      const T = s.T, delais = delaisRelever(ch.chute)
+      const T = s.T, delais = delaisRelever(ch.debut.map(t => t !== null && t <= ch.temps ? t : null))
       s.rel = {
         t: 0, delais, fin: Math.max(0, ...delais) + RELEVER_UN_S,
-        de: ch.corps.map(b => ({ p: new T.Vector3(b.position.x, b.position.y, b.position.z), q: new T.Quaternion(b.quaternion.x, b.quaternion.y, b.quaternion.z, b.quaternion.w) }))
+        de: s.c.d.map((_, i) => { ch.pose(i, P3, Q4); return { p: new T.Vector3(P3.x, P3.y, P3.z), q: new T.Quaternion(Q4.x, Q4.y, Q4.z, Q4.w) } })
       }
       setPhase(s, 'relever')
       sfx('whoosh', { vol: 0.5, rate: 1.4 })
     }
     /** Un geste a changé la cascade : l'état d'avant est gardé (Annuler), la table redessinée, la création gardée. */
-    const fait = (s: State, avant: Cascade) => { s.hist.avant(avant); s.pl.poser(s.c); save(s) }
+    const fait = (s: State, avant: Cascade) => { s.hist.avant(avant); s.neuve = false; redessiner(s); save(s) }
 
     // La poubelle : deux touchers, la table redevient vide (ne s'annule pas)
     const trash = twoTaps(c.root.querySelector<HTMLElement>('#dmReset')!, c, () => {
@@ -413,7 +418,8 @@ export const dominos: GameDef = {
       if (!s) return
       s.c.d = []; s.c.a = []
       s.hist.vider()
-      s.pl.poser(s.c)
+      s.neuve = false
+      redessinerTout(s)
       sfx('whoosh', { vol: 0.6, rate: 0.7 })
       save(s)
       box.effacer(who)
@@ -433,11 +439,14 @@ export const dominos: GameDef = {
       paintMe(c.root, 'dmMe', w)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'dominos')
-      const s = await build(c, arena, lire(box.read(w))).catch(e => { console.error(e); return null })
+      // Une table vide s'ouvre sur la cascade de départ, prête à pousser (elle n'est pas une création)
+      const lu = lire(box.read(w)), neuve = estVide(lu)
+      const s = await build(c, arena, neuve ? depart() : lu).catch(e => { console.error(e); return null })
       starting = false
       hideLoader()
-      if (!s || dead) { if (s) s.stage.dispose(); else if (!dead) c.toast('La 3D n\'est pas disponible ici'); return }
+      if (!s || dead) { if (s) s.stage.dispose(); else if (!dead) c.toast("La 3D n'est pas disponible ici"); return }
       me = s
+      s.neuve = neuve
       setPhase(s, 'make')
       setOutil('tracer')
       setPinceau('arc')
@@ -445,14 +454,14 @@ export const dominos: GameDef = {
     }
     /** On quitte sa table (pour l'autre, ou pour sortir) : gardée debout, photographiée. */
     const leave = (s: State) => {
-      // Quittée en pleine chute : la photo et la sauvegarde sont la cascade debout, vue d'en haut
+      // Quittée en pleine chute : la photo et la sauvegarde sont la cascade debout ;
+      // la cascade de départ jamais touchée ne se garde pas (la table reste vide, sans photo)
       s.ch = null; s.rel = null; s.sauts = []
-      s.pl.poser(s.c)
-      s.stage.camera.position.set(...VUE.pos)
-      s.stage.camera.lookAt(...VUE.look)
-      save(s)
+      redessinerTout(s)
+      if (s.neuve) box.save(who, () => ecrire(vide()))
+      else save(s)
       box.flush()
-      box.snap(s.stage, who, { vide: estVide(s.c) })
+      box.snap(s.stage, who, { vide: s.neuve || estVide(s.c) })
       pts.clear()
       geste = null
       me = null
@@ -462,29 +471,27 @@ export const dominos: GameDef = {
     const frame = (s: State, dt: number) => {
       if (!pts.values().some(f => f.kind === 'tourner')) coast(s.spin, dt, 0.08)
       s.pl.groupe.rotation.y = s.spin.rot
+      if (s.sale && s.phase === 'make') redessinerTout(s)
       const ch = s.ch
       if (ch && s.phase === 'chute') {
-        s.step(dt, () => {
-          const t0 = performance.now()
-          const evts = ch.pas()
-          const ms = performance.now() - t0
-          s.mesure.pas++; s.mesure.ms += ms; s.mesure.pire = Math.max(s.mesure.pire, ms)
-          for (const e of evts) evenement(s, e)
-        })
+        const t0 = performance.now()
+        const evts = ch.avance(dt)
         copier(s, ch)
+        const ms = performance.now() - t0
+        s.mesure.pas++; s.mesure.ms += ms; s.mesure.pire = Math.max(s.mesure.pire, ms)
+        for (const e of evts) evenement(s, e)
         if (s.figer && s.c.d.filter((_, i) => ch.tombe(i)).length >= s.figer) { s.figer = 0; s.stage.timeScale = 0 }
-        if (ch.calme()) finir(s)
+        if (ch.fini()) finir(s)
       }
       if (s.phase === 'relever' && releve(s, dt)) {
         s.rel = null; s.ch = null
-        s.pl.poser(s.c)
+        redessinerTout(s)
         setPhase(s, 'make')
       }
-      for (const j of s.sauts) { j.t += dt; s.pl.sauter(j.k, j.t / SAUT_S) }
+      for (const j of s.sauts) { j.t += dt; if (j.t >= 0) s.pl.sauter(j.k, j.t / SAUT_S) }
       if (s.sauts.length) s.sauts = s.sauts.filter(j => j.t < SAUT_S)
-      camera(s, dt)
       s.pl.anime(dt)
-      const vide = premier(s.c) < 0 ? '1' : '0'
+      const vide = s.c.d.length ? '0' : '1'
       if (arena.dataset.vide !== vide) arena.dataset.vide = vide
     }
 
@@ -508,7 +515,7 @@ export const dominos: GameDef = {
       if (t.closest('#dmReset')) { trash.tap(); return }
       if (t.closest('#dmAnnuler')) {
         if (geste) return
-        if (s.hist.annuler(s.c)) { s.pl.poser(s.c); save(s); sfx('switch', { vol: 0.5 }) }
+        if (s.hist.annuler(s.c)) { redessinerTout(s); save(s); sfx('switch', { vol: 0.5 }) }
         return
       }
       const tb = t.closest<HTMLElement>('.dm-tool[data-outil]')
@@ -525,7 +532,8 @@ export const dominos: GameDef = {
     c.root.addEventListener('click', onClick)
 
     /* Les doigts : un doigt seul applique l'outil ; un second doigt fait
-       tourner la table (les deux) ; le doigt qui reste après deux ne fait rien. */
+       tourner la table (les deux) ; le doigt qui reste après deux ne fait rien.
+       Pendant la vague et après, un doigt seul tourne la table. */
     const pts = new Fingers<{ kind: 'outil' | 'tourner' }>()
     /** L'angle d'un pixel glissé : un demi-écran de large fait un radian. */
     const parPx = () => me ? perWidth(me.stage.renderer.domElement, 160, 0.5)() : 1 / 640
@@ -538,12 +546,29 @@ export const dominos: GameDef = {
       const p = surTable(s, cx, cy, DOM.H / 2)
       if (!p || !gommer(s.c, p.x, p.z)) return
       g.change = true
-      s.pl.poser(s.c)
+      redessiner(s)
       frotte()
+    }
+    /** Un toucher sur un domino : il devient clochette (son « ding ») ou le redevient pas. */
+    const sonner = (s: State, i: number, avant: Cascade) => {
+      const d = s.c.d[i]
+      if (!d || !clochette(s.c, d.x, d.z)) return
+      fait(s, avant)
+      clochee = true
+      const ac = getCtx()
+      if (d.g) { if (ac) playNote('bell', noteClochette(s.c.d.slice(0, i).filter(q => q.g).length), ac.currentTime, 1.1, 0.55) }
+      else sfx('drop', { vol: 0.4, rate: 0.8 })
+      handNow()
     }
     const onDown = (e: PointerEvent) => {
       const s = me
-      if (!s || e.target !== s.stage.renderer.domElement || s.phase !== 'make') return
+      if (!s || e.target !== s.stage.renderer.domElement) return
+      if (s.phase !== 'make') {
+        pts.down(e, { kind: 'tourner' })
+        spin.start(s.spin)
+        angle = pts.pair()?.ang ?? null
+        return
+      }
       pts.down(e, { kind: 'outil' })
       spin.start(s.spin)
       if (pts.size >= 2) {
@@ -552,7 +577,7 @@ export const dominos: GameDef = {
           const g = geste
           geste = null
           if (g.change) {
-            if (e.timeStamp - g.t0 < TROP_TOT_MS) { s.c.d = g.avant.d; s.c.a = g.avant.a; s.pl.poser(s.c) }
+            if (e.timeStamp - g.t0 < TROP_TOT_MS) { s.c.d = g.avant.d; s.c.a = g.avant.a; redessiner(s) }
             else fait(s, g.avant)
           }
         }
@@ -562,9 +587,9 @@ export const dominos: GameDef = {
       }
       if (s.tool === 'tracer') {
         const p = surTable(s, e.clientX, e.clientY)
-        if (p) geste = { pid: e.pointerId, kind: 'tracer', avant: copie(s.c), t0: e.timeStamp, tr: new Traceur(s.c, p.x, p.z, s.pinceau), change: false }
+        if (p) geste = { pid: e.pointerId, kind: 'tracer', avant: copie(s.c), t0: e.timeStamp, tr: new Traceur(s.c, p.x, p.z, s.pinceau), change: false, sur: dominoSous(s, e.clientX, e.clientY) }
       } else if (s.tool === 'gomme') {
-        geste = { pid: e.pointerId, kind: 'gomme', avant: copie(s.c), t0: e.timeStamp, tr: null, change: false }
+        geste = { pid: e.pointerId, kind: 'gomme', avant: copie(s.c), t0: e.timeStamp, tr: null, change: false, sur: -1 }
         gomme(s, geste, e.clientX, e.clientY)
       }
     }
@@ -574,7 +599,7 @@ export const dominos: GameDef = {
       const { f, dx } = m
       if (f.kind === 'tourner') {
         const pr = pts.pair()
-        if (!pr) { spin.hold(s.spin); return }
+        if (!pr) { if (s.phase !== 'make') spin.turn(s.spin, dx); else spin.hold(s.spin); return }
         // Le milieu des deux doigts qui glisse, et les deux doigts qui tournent l'un autour de l'autre
         const tw = angle === null ? 0 : turned(pr.ang, angle)
         angle = pr.ang
@@ -586,7 +611,7 @@ export const dominos: GameDef = {
       const p = surTable(s, e.clientX, e.clientY)
       if (!p || !geste.tr) return
       const n = geste.tr.move(p.x, p.z)
-      if (n) { geste.change = true; s.pl.poser(s.c); tac(n) }
+      if (n) { geste.change = true; redessiner(s); tac(n) }
       else if (s.c.d.length >= MAX_DOMINOS && f.moved > TOUCHER_PX) plein()
     }
     const onUp = (e: PointerEvent) => {
@@ -595,32 +620,27 @@ export const dominos: GameDef = {
       if (!s || !f) return
       if (f.kind === 'tourner') { if (pts.size) spin.hold(s.spin); else spin.release(s.spin); return }
       if (s.phase !== 'make') return
+      const tap = e.type !== 'pointercancel' && estToucher(f, e)
       const g = geste && geste.pid === e.pointerId ? geste : null
       if (g) {
         geste = null
-        if (g.tr && !g.change && f.moved < TOUCHER_PX && e.type !== 'pointercancel') {
-          const p = premier(s.c)
-          const q = p >= 0 ? aEcran(s, s.c.d[p].x, DOM.H / 2, s.c.d[p].z) : null
-          if (q && Math.hypot(q.x - e.clientX, q.y - e.clientY) < SUR_LE_PREMIER_PX) { pousser(s); return }
+        // Un toucher posé sur un domino : sa clochette (un domino semé par le tremblement du doigt est retiré)
+        if (g.tr && tap && !f.multi && g.sur >= 0) {
+          if (g.change) { const av = copie(g.avant); s.c.d = av.d; s.c.a = av.a }
+          sonner(s, g.sur, g.avant)
+          redessiner(s)
+          return
         }
         if (g.tr && e.type !== 'pointercancel') {
-          const tap = f.moved < TOUCHER_PX
           if (g.tr.fin(tap, faceCamera(s))) { g.change = true; tac() }
           else if (tap && s.c.d.length >= MAX_DOMINOS) plein()
         }
         if (g.change) fait(s, g.avant)
         return
       }
-      if (f.multi || e.type === 'pointercancel' || f.moved >= TOUCHER_PX) return
-      // Un toucher : la clochette, la bête, le motif
+      if (f.multi || !tap) return
+      // Un toucher : la bête, le motif
       const avant = copie(s.c)
-      if (s.tool === 'cloche') {
-        const i = dominoSous(s, e.clientX, e.clientY)
-        if (i < 0 || !clochette(s.c, s.c.d[i].x, s.c.d[i].z)) return
-        fait(s, avant)
-        sfx('pluck', { vol: 0.55, rate: s.c.d[i].g ? 1.5 : 1 })
-        return
-      }
       const p = surTable(s, e.clientX, e.clientY, 0, TABLE_R + 0.5)
       if (!p) return
       if (s.tool === 'animal') {
@@ -652,17 +672,24 @@ export const dominos: GameDef = {
         get n() { return me?.c.d.length ?? 0 },
         get betes() { return me?.c.a.length ?? 0 },
         get cloches() { return me?.c.d.filter(d => d.g).length ?? 0 },
-        get premier() { const s = me; if (!s) return null; const i = premier(s.c); return i < 0 ? null : { x: s.c.d[i].x, z: s.c.d[i].z } },
+        /** Les têtes de ligne (les fanions) ; la cascade de départ, pas encore touchée. */
+        get tetes() { return me ? tetes(me.c).length : 0 },
+        get neuve() { return !!me?.neuve },
+        /** La caméra (elle ne bouge jamais d'elle-même) ; l'angle de la table. */
+        get cam() { const p = me?.stage.camera.position; return p ? [p.x, p.y, p.z].map(v => v.toFixed(3)).join(',') : null },
+        get rot() { return me?.spin.rot ?? 0 },
         /** Un point de la table (x, z en mètres, repère de la table) à l'écran. */
         pt(x: number, z: number) { return me ? aEcran(me, x, 0, z) : null },
         /** Le milieu du domino i à l'écran (là où un doigt le touche). */
         dom(i: number) { const s = me, d = s?.c.d[i]; return s && d ? aEcran(s, d.x, DOM.H / 2, d.z) : null },
         /** Les dominos couchés (pendant la chute et à la fin). */
         get tombes() { const s = me, ch = s?.ch; return s && ch ? s.c.d.filter((_, i) => ch.tombe(i)).length : 0 },
+        /** Les dominos que la vague a atteints (penchés, couchés, ou appuyés contre une bête). */
+        get atteints() { const s = me, ch = s?.ch; return s && ch ? ch.debut.filter(t => t !== null && t <= ch.temps).length : 0 },
         get touchees() { return me?.touchees ?? 0 },
         /** L'image de l'affiche est figée. */
         get fige() { return !!me && me.stage.timeScale === 0 },
-        /** La mesure des pas de physique depuis la dernière poussée : combien, la moyenne et le pire (ms). */
+        /** La mesure de la chute depuis la dernière poussée : les images, le temps moyen et le pire (ms) de la chute dans une image. */
         get mesure() { const m = me?.mesure; return m ? { pas: m.pas, moyen: m.pas ? m.ms / m.pas : 0, pire: m.pire } : null },
         /** L'affiche : le serpentin de la maquette (une clochette sur neuf, la vache au bout), poussé, figé à mi-course. */
         demo() {
@@ -679,12 +706,13 @@ export const dominos: GameDef = {
           const f = s.c.d[s.c.d.length - 1]
           if (f) poserBete(s.c, 'cow', f.x + Math.cos(f.a) * 1.55, f.z + Math.sin(f.a) * 1.55, 0.35)
           s.hist.vider()
-          s.pl.poser(s.c)
+          s.neuve = false
+          redessinerTout(s)
           s.figer = Math.ceil(s.c.d.length * 0.55)
           pousser(s)
         },
-        /** La table pleine pour la mesure : 200 dominos en spirale (le test de la physique), poussés. */
-        charge() {
+        /** La table pleine pour la mesure : 200 dominos en spirale (le test du coût), poussés (ou pas : `pousse` faux). */
+        charge(pousse = true) {
           const s = me
           if (!s || s.phase !== 'make') return
           s.c.d = []; s.c.a = []
@@ -694,8 +722,9 @@ export const dominos: GameDef = {
           for (const p of chemin.slice(1)) tr.move(p.x, p.z)
           tr.fin(false, 0)
           s.hist.vider()
-          s.pl.poser(s.c)
-          pousser(s)
+          s.neuve = false
+          redessinerTout(s)
+          if (pousse) pousser(s)
         },
         speed(k: number) { if (me) me.stage.timeScale = k }
       }

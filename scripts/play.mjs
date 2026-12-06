@@ -1,4 +1,4 @@
-/* @version 2026-12-06 09:36 */
+/* @version 2026-12-06 18:54 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2548,11 +2548,14 @@ await scenario('aquarium', async () => {
   if (revu.f !== 1 || revu.d !== 2 || revu.d0 !== 1) throw new Error(`l'aquarium de Jade n'est pas gardé (${JSON.stringify(revu)})`)
 })
 
-/* 🁢 La Cascade de Dominos (5/12) : la table de Joyce ; une ligne tracée au
-   doigt (un domino tous les 0,45 m), un domino seul d'un toucher, une
-   clochette, la vache, la vague (un motif), la gomme sur le domino seul ;
-   Annuler le rend, Annuler encore retire la vague ; « Changer » : Jade a sa
-   table à elle, vide ; Joyce retrouve la sienne telle quelle. */
+/* 🁢 La Cascade de Dominos (5/12, refaite le 6/12) : la table neuve de Joyce
+   s'ouvre sur la cascade de départ, poussée tout de suite (la vache saute,
+   la caméra ne bouge pas, un doigt tourne la table pendant la vague) ; la
+   poubelle ; une ligne tracée au doigt (un domino tous les 0,45 m), un
+   domino seul d'un toucher, une clochette d'un toucher qui tremble sur un
+   domino, la vache, la vague (un motif), la gomme sur le domino seul ;
+   Annuler le rend, Annuler encore retire la vague ; « Changer » : Jade a la
+   cascade de départ ; Joyce retrouve la sienne telle quelle. */
 await scenario('dominos', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:dominos')) localStorage.removeItem(k) })
@@ -2575,6 +2578,29 @@ await scenario('dominos', async () => {
   const n = () => page.evaluate(() => window.__dm.n)
   await carte('joyce')
   await pret()
+  // La table neuve : la cascade de départ, prête ; Pousser, la vague jusqu'à la vache, la caméra immobile
+  const neuve = await page.evaluate(() => ({ neuve: window.__dm.neuve, n: window.__dm.n, c: window.__dm.cloches, b: window.__dm.betes, cam: window.__dm.cam }))
+  if (!neuve.neuve || neuve.n < 17 || neuve.c !== 3 || neuve.b !== 1) throw new Error(`la table neuve n'a pas la cascade de départ (${JSON.stringify(neuve)})`)
+  await page.locator('#dmGo').click({ force: true })
+  // Un doigt glissé sur la table pendant la vague la tourne
+  const rot0 = await page.evaluate(() => window.__dm.rot)
+  const mi = await ecran([0, -5.5])
+  await page.mouse.move(mi.x - 60, mi.y); await page.mouse.down()
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(mi.x - 60 + i * 12, mi.y); await page.waitForTimeout(20) }
+  await page.mouse.up()
+  if (Math.abs(await page.evaluate(() => window.__dm.rot) - rot0) < 0.05) throw new Error(`un doigt ne tourne pas la table pendant la vague (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.phase === 'fin', null, { timeout: 60000, polling: 200 })
+    .catch(async () => { throw new Error(`la cascade de départ ne finit pas (${await etat()})`) })
+  const dep = await page.evaluate(() => ({ t: window.__dm.atteints, n: window.__dm.n, v: window.__dm.touchees, cam: window.__dm.cam }))
+  if (dep.t !== dep.n || dep.v !== 1) throw new Error(`la cascade de départ ne tombe pas jusqu'à la vache (${JSON.stringify(dep)})`)
+  if (dep.cam !== neuve.cam) throw new Error(`la caméra a bougé pendant la vague (${neuve.cam} → ${dep.cam})`)
+  await page.waitForTimeout(600)
+  await page.locator('#dmGo').click({ force: true })
+  await page.waitForFunction(() => window.__dm.phase === 'make' && window.__dm.tombes === 0, null, { timeout: 30000, polling: 200 })
+  // La poubelle (deux touchers) : la table vide, elle n'est plus « neuve »
+  await page.evaluate(() => { const b = document.querySelector('#dmReset'); b.click(); b.click() })
+  await page.waitForFunction(() => window.__dm.n === 0 && window.__dm.betes === 0 && !window.__dm.neuve, null, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la poubelle ne vide pas la table neuve (${await etat()})`) })
   // Tracer (l'outil de départ) : une ligne de 6 m
   await glisse([-4, 2], [2, 2])
   const ligne = await n()
@@ -2584,12 +2610,19 @@ await scenario('dominos', async () => {
   await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
     .catch(async () => { throw new Error(`un toucher ne pose pas un domino (${await etat()})`) })
   const seul = ligne
-  // La clochette : sur le sixième domino de la ligne (touché sur son corps, pas à son pied)
-  await outil('dmCloche')
+  // La clochette : un toucher sur le sixième domino (son corps), avec Tracer, d'un doigt qui tremble
+  // (le chemin fait 18 px, le doigt finit à 9 px de son départ)
   let q = await page.evaluate(() => window.__dm.dom(5))
+  await page.mouse.move(q.x, q.y); await page.mouse.down()
+  await page.mouse.move(q.x + 5, q.y + 5); await page.mouse.move(q.x + 7, q.y + 6); await page.mouse.up()
+  await page.waitForFunction(k => window.__dm.cloches === 1 && window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`un toucher qui tremble sur un domino n'en fait pas une clochette (${await etat()})`) })
+  // Retouché : il redevient bois ; touché encore : clochette
+  await page.mouse.click(q.x, q.y)
+  await page.waitForFunction(() => window.__dm.cloches === 0, null, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`un second toucher n'enlève pas la clochette (${await etat()})`) })
   await page.mouse.click(q.x, q.y)
   await page.waitForFunction(() => window.__dm.cloches === 1, null, { timeout: 5000, polling: 100 })
-    .catch(async () => { throw new Error(`pas de clochette (${await etat()})`) })
   // L'animal : la vache (celle de départ), au bout de la ligne
   await outil('dmAnimal')
   await toucher(3, 2)
@@ -2618,11 +2651,12 @@ await scenario('dominos', async () => {
   await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
     .catch(async () => { throw new Error(`Annuler ne retire pas la vague (${await etat()})`) })
   const garde = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
-  // « Changer » : Jade a sa table à elle, vide
+  // « Changer » : Jade a sa table à elle, la cascade de départ
   await page.locator('#dmMe').click({ force: true })
   await carte('jade')
   await pret()
-  if (await page.evaluate(() => window.__dm.n + window.__dm.betes) !== 0) throw new Error(`Jade a la table de Joyce (${await etat()})`)
+  const jade = await page.evaluate(() => ({ neuve: window.__dm.neuve, n: window.__dm.n }))
+  if (!jade.neuve || jade.n !== neuve.n) throw new Error(`Jade n'a pas la cascade de départ (${JSON.stringify(jade)})`)
   // « Changer » : Joyce retrouve la sienne
   await page.locator('#dmMe').click({ force: true })
   await carte('joyce')
@@ -2644,11 +2678,10 @@ await scenario('dominos', async () => {
   if (await page.evaluate(() => window.__dm.phase) !== 'relever') throw new Error(`Relever ne fait rien (${await etat()})`)
   await page.waitForFunction(() => window.__dm.phase === 'make' && window.__dm.tombes === 0, null, { timeout: 60000, polling: 200 })
     .catch(async () => { throw new Error(`les dominos ne se relèvent pas (${await etat()})`) })
-  // Un toucher sur le premier (le fanion) le pousse aussi ; la maison en pleine chute : la table est gardée debout
-  q = await page.evaluate(() => window.__dm.dom(0))
-  await page.mouse.click(q.x, q.y)
-  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`un toucher sur le premier ne le pousse pas (${await etat()})`)
-  await page.waitForFunction(() => window.__dm.tombes >= 3, null, { timeout: 60000, polling: 100 })
+  // Poussée encore ; la maison en pleine chute : la table est gardée debout
+  await page.waitForTimeout(600)
+  await page.locator('#dmGo').click({ force: true })
+  await page.waitForFunction(() => window.__dm.tombes >= 3, null, { timeout: 60000, polling: 50 })
   await page.locator('.pbtn[aria-label="Menu"]').click()
   await creationDe('joyce', 'dominos')
   await openGame('La Cascade de Dominos', '__dm')

@@ -1,6 +1,6 @@
-/* @version 2026-12-05 10:59 */
+/* @version 2026-12-06 18:54 */
 import { describe, expect, it } from 'vitest'
-import { BORD, ECART, MAX_ANIMAUX, MAX_DOMINOS, MOTIFS, PAS, RELEVER_S, RELEVER_UN_S, Historique, Traceur, bout, clochette, delaisRelever, ecrire, estVide, gommer, libre, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, vide, type Cascade } from './dominos'
+import { BORD, ECART, depart, MAX_ANIMAUX, MAX_DOMINOS, MOTIFS, PAS, RELEVER_S, RELEVER_UN_S, Historique, Traceur, bout, clochette, delaisRelever, ecrire, estVide, gommer, libre, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, vide, type Cascade } from './dominos'
 
 /* La Cascade de Dominos, debout : ce que le doigt pose sur la table. */
 const ecartAngle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
@@ -240,11 +240,17 @@ describe('la gomme, les bêtes, les clochettes', () => {
     const c = enLigne(10, -2)
     expect(poserBete(c, 'cow', 1, 1.2, 0)).toBe(true)
     c.a[0].z = 0
-    const garde = c.d.filter(d => dist(d, { x: 1, z: 0 }) >= 0.45)
+    const garde = c.d.filter(d => dist(d, { x: 1, z: 0 }) >= 0.3)
     const retires = c.d.length - garde.length + 1
     expect(gommer(c, 1, 0)).toBe(retires)
     expect(c.a.length).toBe(0)
     expect(c.d).toEqual(garde)
+  })
+
+  it("un toucher de gomme sur un domino d'une ligne n'enlève que lui, même un peu à côté", () => {
+    const c = enLigne(10, -2), d = c.d[4]
+    expect(gommer(c, d.x + 0.12, d.z + 0.05)).toBe(1)
+    expect(c.d.length).toBe(9)
   })
 
   it('six bêtes au plus', () => {
@@ -355,6 +361,15 @@ describe('relever, les clochettes qui chantent', () => {
     expect(delaisRelever([null, null])).toEqual([0, 0])
   })
 
+  it('relever va vite : 1,2 s au plus pour toute la cascade', () => {
+    expect(RELEVER_S).toBeLessThanOrEqual(1.2)
+    expect(RELEVER_UN_S).toBeLessThan(RELEVER_S)
+  })
+
+  it("les clochettes chantent dans l'aigu du glockenspiel (Do5 et au-dessus)", () => {
+    for (let k = 0; k < 20; k++) expect(noteClochette(k)).toBeGreaterThanOrEqual(72)
+  })
+
   it('les clochettes chantent une gamme pentatonique qui monte puis redescend', () => {
     const n = Array.from({ length: 16 }, (_, k) => noteClochette(k))
     for (const x of n) expect([0, 2, 4, 7, 9]).toContain(x % 12)
@@ -362,5 +377,19 @@ describe('relever, les clochettes qui chantent', () => {
     expect(sommet).toBeGreaterThan(3)
     for (let k = 1; k <= sommet; k++) expect(n[k]).toBeGreaterThan(n[k - 1])
     for (let k = sommet + 1; k < n.length; k++) expect(n[k]).toBeLessThan(n[k - 1])
+  })
+})
+
+describe('la cascade de départ', () => {
+  it("tient sur la table, respecte l'écart, trois clochettes, la vache au bout, et se relit telle quelle", () => {
+    const c = depart()
+    expect(c.d.length).toBeGreaterThan(16)
+    expect(c.d.length).toBeLessThan(40)
+    for (const d of c.d) expect(Math.hypot(d.x, d.z)).toBeLessThanOrEqual(BORD)
+    for (let i = 0; i < c.d.length; i++) for (let j = i + 1; j < c.d.length; j++) expect(dist(c.d[i], c.d[j])).toBeGreaterThanOrEqual(ECART)
+    expect(c.d.filter(d => d.g).length).toBe(3)
+    expect(c.a.map(b => b.k)).toEqual(['cow'])
+    expect(lire(JSON.parse(JSON.stringify(ecrire(c)))).d.length).toBe(c.d.length)
+    expect(new Set(c.d.map(d => d.c)).size).toBe(7)
   })
 })
