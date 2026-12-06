@@ -50,10 +50,10 @@ L'histoire de chaque jeu est dans l'en-tête de son fichier et dans `git log`.
    le compte Cloudflare `tld83` du père (D1 et R2 `girlz-games-courrier`),
    accessibles seulement à travers notre Worker (`worker/courrier.ts`),
    derrière le code d'accès de la famille ; il les lit dans le tableau de
-   bord (`README.md`). **Élargie par le père (4/12) aux PHOTOS des sept
+   bord (`README.md`). **Élargie par le père (4/12) aux PHOTOS des huit
    créations** (Ferme à construire, Mon cartable, Monuments, Poterie,
-   Château de sable, Aquarium, Salon de coiffure ; prises par le jeu en les
-   quittant) : le même R2, sous `creations/` (`worker/creations.ts`), pour
+   Château de sable, Aquarium, Salon de coiffure, Cascade de Dominos ;
+   prises par le jeu en les quittant) : le même R2, sous `creations/` (`worker/creations.ts`), pour
    les coller dans une lettre sur n'importe quel appareil (collée, la photo
    devient un fichier de la lettre) ; les créations elles-mêmes restent sur
    l'appareil. Rien d'autre ne part, nulle part.
@@ -113,7 +113,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `sprites.ts` · `portraits.ts` · `pictures.ts` · `lineart.ts` · `diskcache.ts` | photos des imagiers ; personnages 3D rendus en images ; images du Puzzle ; pages à colorier ; cache sur le disque |
 | `critters.ts` · `doll3d.ts` + `character.ts` | les animaux de la ferme en formes rondes (`FARM`, `FARM_MORE`) ; la petite fille d'Habille-toi et son look |
 | `farm3d.ts` | la ferme en diorama (Cache-Cache, la Ferme à construire, les Différences, le Tracteur, Soleil) : cachettes, places, pièces, carte ×4, l'épouvantail |
-| `mine.ts` | **une création par fille** (Ferme à construire, Mon cartable, Monuments, Poterie, Château de sable, Aquarium, Salon de coiffure) : les cartes Jade / Joyce, la photo (la prise double, `box.snap` : d'un seul rendu, la petite des cartes et la grande en pleine résolution, qui part en ligne ; une création vide n'en a pas, `box.effacer` à la poubelle), le coffre `ferme:<jeu>:<qui>`, « Changer », la poubelle à deux touchers (`twoTaps`), `calm` contre le double toucher — testé |
+| `mine.ts` | **une création par fille** (Ferme à construire, Mon cartable, Monuments, Poterie, Château de sable, Aquarium, Salon de coiffure, Cascade de Dominos) : les cartes Jade / Joyce, la photo (la prise double, `box.snap` : d'un seul rendu, la petite des cartes et la grande en pleine résolution, qui part en ligne ; une création vide n'en a pas, `box.effacer` à la poubelle), le coffre `ferme:<jeu>:<qui>`, « Changer », la poubelle à deux touchers (`twoTaps`), `calm` contre le double toucher — testé |
 | `creationsfil.ts` · `creationsdb.ts` · `creationsenligne.ts` · `creationsvides.ts` | les photos des créations en ligne (4/12, la règle 3 élargie) : leur forme entre l'app et le Worker, sans import (`CREATIONS` : une par jeu, une par monument) — testé ; l'album de l'appareil (IndexedDB `ferme-creations` : la boîte d'envoi et le cache, la plus récente reste) — testé ; l'album en ligne (`album()` : envoyer la petite puis la grande, renvoyer ce qui attend, la liste réunie en ligne et ici, la poubelle qui l'emporte sur une prise d'avant, les petites photos d'avant envoyées une fois, `ferme:creations:migre`) — testé ; une création vide d'après sa sauvegarde (la migration n'envoie pas sa photo) — testé |
 | `touchcam.ts` | les doigts sur une scène 3D : `Fingers` (chaque doigt par son `pointerId`, le doigt qui reste après deux ne fait rien), `Spinner` (tourner avec élan) — testé |
 | `labyrinth.ts` | le générateur de labyrinthes, leur chemin et leurs distances (Labyrinthe, Labyrinthe à bille) |
@@ -136,6 +136,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `monuments3d.ts` | les huit monuments en pièces à poser |
 | `plush.ts` + `plush3d.ts` · `vivant.ts` | un dessin gonflé en peluche — testé ; ce que Claude dit de l'animal dessiné |
 | `salon.ts` + `salon3d.ts` · `hair.ts` + `hair3d.ts` · `braid3d.ts` · `bust3d.ts` · `salonobj3d.ts` | le Salon de coiffure : ses recettes et ce qu'on garde — testé ; la scène et les gestes ; la physique des mèches — testée — et leur rendu en fils ; la tresse — testée ; le buste (VRM) ; la brosse et les nœuds |
+| `dominos.ts` · `dominosphys.ts` · `dominos3d.ts` | la Cascade de Dominos : la cascade debout (tracé, bouts de ligne, motifs, gomme, clochettes, annuler) et sa sauvegarde — testée ; la vraie physique, sans aide (cannon-es ; les debout dorment, les couchés frottent et se rendorment ; la fin = plus rien ne bascule depuis 1,2 s) — testée dans Node ; la table, les dominos en instances, les bêtes |
 | `drawguess.ts` | le devineur de Devine mon dessin (fiche imposée, revérifiée) — testé |
 | `atelierdb.ts` | l'IndexedDB de l'Atelier (dessins, coloriages) |
 | `pinceaux.ts` | les dix pinceaux de l'Atelier (sortis de `coloring.ts` le 26/11, au pixel près), partagés avec le Courrier — testé |
@@ -275,7 +276,7 @@ choix de joueuse et la princesse sont sortis) : meilleure note par jeu, look
 de la petite fille, collier et pendentif des Bijoux, vitrine des créations,
 voix enregistrées, minuteur. Les créations « par fille » (la Ferme à
 construire, Mon cartable, les Monuments, la Poterie, le Château de sable,
-l'Aquarium, le Salon de coiffure : deux cartes Jade / Joyce à l'ouverture, avec la photo de leur
+l'Aquarium, le Salon de coiffure, la Cascade de Dominos : deux cartes Jade / Joyce à l'ouverture, avec la photo de leur
 création) passent par `core/mine.ts`, sous les clés `ferme:<jeu>:<qui>` —
 **ne jamais changer ces clés**, ni `owner` (la clé de l'Atelier). Les
 images coûteuses à rendre (le pré de l'accueil, les portraits, les pièces,

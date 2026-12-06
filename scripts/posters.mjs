@@ -1,4 +1,4 @@
-/* @version 2026-12-05 15:16 */
+/* @version 2026-12-06 09:03 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -171,6 +171,17 @@ const STAGE = {
       await p.evaluate(() => { window.__aq.demo(); document.querySelectorAll('.aq-tools,.aq-pal,.aq-me,.aq-reset').forEach(e => { e.style.display = 'none' }) })
     },
     after: 3500, zoom: 1.1, cx: 0.55, cy: 0.5
+  },
+  // La Cascade de Dominos : la table de Jade, le serpentin de la maquette poussé, la vague à mi-course (la caméra à son front)
+  dominos: {
+    ready: () => window.__dm && window.__dm.cards, wait: 800,
+    act: async p => {
+      await p.evaluate(() => { localStorage.removeItem('ferme:dominos:jade'); document.querySelector('.dm-card[data-who="jade"]').click() })
+      await p.waitForFunction(() => window.__dm.ready, null, { timeout: 120000, polling: 500 })
+      await p.evaluate(() => { window.__dm.demo(); document.querySelectorAll('.dm-tools,.dm-pal,.dm-tiroir,.dm-me,.dm-reset,.dm-big').forEach(e => { e.style.display = 'none' }) })
+      await p.waitForFunction(() => window.__dm.fige, null, { timeout: 240000, polling: 500 })
+    },
+    after: 1500
   },
   // Le Courrier : l'enveloppe de Jade, timbrée, devant la boîte ouverte de Joyce
   courrier: {
