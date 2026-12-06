@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:18 */
+/* @version 2026-12-06 19:04 */
 /* Le Mikado — la physique des baguettes (cannon-es seul, sans three : testée
    sous Node, mikadophys.test.ts). Mesurée sur le banc de la maquette
    (`.maquette/mikado/phys.mjs`) avant d'écrire le jeu.
@@ -173,6 +173,9 @@ export function prendre(m: Monde, i: number, point: V3, voisines: number[]): Pri
   m.bodies.forEach((o, k) => { if (m.table[k] && !garder.has(k)) figer(m, o) })
   b.fixedRotation = true
   inertie(m, b)
+  // Tenue, elle ne dort jamais : un doigt posé sans bouger l'endormait (0,4 s
+  // sous 0,1 m/s), et cannon-es ne réveille pas un corps par une contrainte
+  b.allowSleep = false
   b.wakeUp()
   const piv = b.pointToLocalFrame(new C.Vec3(point.x, point.y, point.z))
   m.main.position.set(point.x, point.y, point.z)
@@ -192,6 +195,7 @@ export function relacher(m: Monde, pr: Prise, toutDegeler = true): void {
   m.world.removeConstraint(pr.c)
   const b = m.bodies[pr.i]
   b.fixedRotation = false
+  b.allowSleep = true
   inertie(m, b)
   if (toutDegeler) degelerTout(m)
 }

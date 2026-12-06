@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:41 */
+/* @version 2026-12-06 19:04 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2886,7 +2886,7 @@ await scenario('mikado-quatre-tas', async () => {
   }
   await page.mouse.up()
   await page.waitForFunction(() => window.__mk.score >= 1, null, { timeout: 20000, polling: 200 })
-    .catch(async () => { throw new Error(`la baguette tirée n'est pas rangée (${await etat()})`) })
+    .catch(async () => { throw new Error(`la baguette tirée n'est pas rangée (${await etat()}, geste ${JSON.stringify(g)})`) })
   await page.evaluate(() => { window.__mk.auto = true })
   await page.waitForFunction(() => document.querySelector('#result.show'), null, { timeout: 600000, polling: 1000 })
     .catch(async () => { throw new Error(`pas d'écran de fin (${await etat()})`) })

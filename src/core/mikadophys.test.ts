@@ -1,7 +1,7 @@
-/* @version 2026-12-06 10:18 */
+/* @version 2026-12-06 19:04 */
 import { describe, expect, it } from 'vitest'
 import * as CANNON from 'cannon-es'
-import { R, NIVEAUX, faisceau, analyser, libres, pireVoisine, trajet, type Seg, type V3 } from './mikado'
+import { R, NIVEAUX, LEVEE, LEVER_S, SORTIE, faisceau, analyser, libres, pireVoisine, trajet, type Seg, type V3 } from './mikado'
 import { creerMonde, lacher, poseur, equilibrer, segments, prendre, guider, pas, relacher, type Monde } from './mikadophys'
 import { seeded } from './labyrinth'
 
@@ -60,6 +60,36 @@ describe('mikadophys', () => {
     const a = analyser(segments(m))
     expect(a.dessus[0]).toEqual([1])
     expect(tirer(m, 0, a.touche[0]).d).toBeGreaterThan(NIVEAUX.easy.seuil)
+  })
+
+  it('une baguette tenue immobile ne s’endort pas : elle suit encore la main', () => {
+    const m = creerMonde(CANNON)
+    lacher(m, faisceau(12, seeded(4), [0.1, 0.3]))
+    poserTout(m)
+    const g = equilibrer(m)
+    while (!g.next().done) { /* une baguette après l'autre */ }
+    const segs = segments(m), a = analyser(segs)
+    const i = libres(a, segs)[0]
+    const [p, q] = segs[i] as Seg
+    const loin = Math.hypot(q.x, q.z) > Math.hypot(p.x, p.z)
+    const far = loin ? q : p, near = loin ? p : q
+    const point = lerp(near, far, 0.6)
+    const n = Math.hypot(far.x - near.x, far.z - near.z)
+    const dir = { x: (far.x - near.x) / n, z: (far.z - near.z) / n }
+    const pr = prendre(m, i, point, a.touche[i])
+    // Levée, puis le doigt reste posé une seconde sans bouger…
+    for (let t = 0; t < LEVER_S + 1; t += STEP) {
+      guider(m, { x: point.x, y: point.y + LEVEE * Math.min(1, t / LEVER_S), z: point.z })
+      pas(m)
+    }
+    // …puis il tire : la baguette suit et sort du tas
+    for (let t = 0; t < 1; t += STEP) {
+      guider(m, { x: point.x + dir.x * t, y: point.y + LEVEE, z: point.z + dir.z * t })
+      pas(m)
+    }
+    const b = m.bodies[i].position
+    expect(Math.hypot(b.x - pr.depart.x, b.z - pr.depart.z)).toBeGreaterThan(SORTIE)
+    relacher(m, pr)
   })
 
   // Mesuré sur 60 tas (12, 20, 30 baguettes) : 289 libres tirées, 265 sans
