@@ -1,4 +1,4 @@
-/* @version 2026-12-05 16:35 */
+/* @version 2026-12-06 10:18 */
 /* Le Mikado (5/12) — la logique du tas, sans physique ni 3D : testée sous
    Node (mikado.test.ts).
 
@@ -10,10 +10,10 @@
    deux bouts. Choisi par le père sur maquettes (look A, déroulé de la spec
    `docs/superpowers/specs/2026-12-05-mikado-design.md`).
 
-   Mesuré (spec § 5, mikadophys.test.ts) : sur 351 baguettes libres tirées
-   (60 tas), 327 ne font rien bouger, aucune ne fait perdre à la fleur, 3 à
-   la flamme (une libre couchée contre une voisine l'entraîne : le frisson
-   l'annonce) ; une coincée fait perdre environ une fois sur deux. */
+   Mesuré (spec § 5, mikadophys.test.ts) : sur 289 baguettes libres tirées
+   (60 tas), 265 ne font rien bouger, aucune ne fait perdre, même à la
+   flamme (la pire voisine a bougé de 0,135 : le frisson l'annonce) ; une
+   coincée fait perdre environ une fois sur deux. */
 
 export type Tier = 'easy' | 'med' | 'exp'
 export type Sorte = 'rouge' | 'bleu' | 'vert' | 'jaune' | 'or'
@@ -73,19 +73,28 @@ export interface Plan {
 
 /** Le faisceau : des pieds serrés en nid d'abeille, les plus proches du centre,
     mélangés (la dorée n'importe où) ; chaque baguette penche dans un sens au
-    hasard (un vrai tas emmêlé). */
+    hasard (un vrai tas emmêlé), les sens répartis tout autour. */
 export function faisceau(n: number, rnd: () => number, incl: [number, number]): Plan[] {
   const sp = 2 * R * 1.5, pts: [number, number][] = []
   for (let r = -8; r <= 8; r++) for (let c = -8; c <= 8; c++) pts.push([(c + (r % 2) * 0.5) * sp, r * sp * 0.866])
   pts.sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]))
-  const plan = pts.slice(0, n).map(([x, z]) => ({
-    x, z, dir: rnd() * Math.PI * 2, tilt: incl[0] + rnd() * (incl[1] - incl[0]), twist: rnd() * Math.PI
+  // Les sens de chute répartis autour du cercle, puis mélangés : chacune penche
+  // n'importe où, mais le faisceau ne bascule pas d'un bloc (tirés au hasard
+  // un par un, un tas sur trois tombait en éventail d'un seul côté)
+  const dirs = pts.slice(0, n).map((_, k) => (k + rnd()) / n * Math.PI * 2)
+  melanger(dirs, rnd)
+  const plan = pts.slice(0, n).map(([x, z], k) => ({
+    x, z, dir: dirs[k], tilt: incl[0] + rnd() * (incl[1] - incl[0]), twist: rnd() * Math.PI
   }))
-  for (let i = plan.length - 1; i > 0; i--) {
+  return melanger(plan, rnd)
+}
+
+function melanger<X>(a: X[], rnd: () => number): X[] {
+  for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(rnd() * (i + 1));
-    [plan[i], plan[j]] = [plan[j], plan[i]]
+    [a[i], a[j]] = [a[j], a[i]]
   }
-  return plan
+  return a
 }
 
 const sub = (a: V3, b: V3): V3 => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z })

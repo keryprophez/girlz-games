@@ -32,7 +32,13 @@ Baguettes peintes, une couleur franche chacune (rouge, bleu, vert, jaune),
 deux bagues blanches, pointes taillées ; une **baguette dorée** à spirale
 bleu nuit (une par tas). La table de la ferme en bois, dans le pré (décor
 nature de `decor()`), caméra plongeante à 50°. Au fond de la table, à
-droite, **la boîte en bois** où la récolte du tas s'aligne. HUD de l'arcade
+droite, **la boîte en bois** où la récolte du tas s'aligne.
+Cadrage [proposé, mesuré] : la maquette était servie dans une arène à
+marges (l'image descendue de 64 px) ; le jeu la reproduit
+(`setViewOffset`), la caméra reculée de 3,15 à 3,7 et le tas posé 10 cm à
+gauche, pour que tout le tas (une longueur de baguette autour de son
+centre) tienne dans l'image, la boîte sous le score et hors de portée
+des baguettes qui tombent. HUD de l'arcade
 en grand (`bigScore`) : l'icône baguettes, le compte, les cœurs.
 
 ## 3. Une partie [décidé]
@@ -92,9 +98,14 @@ dans `PIEGES.md` (à ajouter avec le jeu).
   la rotation autour de l'axe retirée à chaque `postStep` ; l'inertie
   calculée à plat (`Box.calculateInertia`), jamais `updateMassProperties()`
   sur un corps tourné.
-- **Le lâcher « ouvre »** : le faisceau en nid d'abeille, chaque baguette
+- **Le lâcher « ouvre »** : les sens de chute répartis autour du cercle puis
+  mélangés (tirés un par un, un tas sur trois basculait d'un bloc en
+  éventail ; réparti, un sur trente). Le faisceau en nid d'abeille, chaque baguette
   penchée dans un sens au hasard (un vrai tas emmêlé). Repos : amorti
-  0,6 / 0,9 après 1,2 s, sommeil forcé à 6 s au plus.
+  0,6 / 0,9 après 1,2 s, sommeil forcé à 3,5 s au plus (le tas ne
+  s'endort jamais seul, ses baguettes frémissent sur place ; coupé à 3,5 s,
+  chaque tas garde une libre et aucune libre ne dépasse 0,18 — la pire
+  0,135 — ; à 3 s, un tas sur 66 sans libre ; 6 s faisaient attendre).
 - **La mise en équilibre** : chaque baguette seule (les autres figées en
   cinématique), 24 pas, 4 passes au plus. 0,24 à 0,53 s d'un bloc à ×4 →
   étalée sur les images (4 ms par image au plus), la main attend la fin.
@@ -107,10 +118,10 @@ dans `PIEGES.md` (à ajouter avec le jeu).
   `fixedRotation` pendant la prise. Amorti en jeu 0,4 / 0,8.
 - Mesures de la maquette (61 baguettes libres tirées) : la voisine la plus
   remuée a bougé de 0,156. Mesures du module (`mikadophys.ts`, 60 tas de
-  12, 20 et 30, le faisceau mélangé) : 351 libres tirées, 327 ne font rien
-  bouger, aucune au-delà de 0,30 (la fleur), 1 au-delà de 0,22 (l'éclair),
-  3 au-delà de 0,18 (la flamme) : une libre couchée CONTRE une voisine
-  l'entraîne en montant — un vrai frôlement, que le frisson annonce.
+  12, 20 et 30, le faisceau mélangé, les sens répartis, le lâcher coupé à
+  3,5 s) : 289 libres tirées, 265 ne font rien bouger, aucune au-delà de
+  0,18 (la flamme), la pire à 0,135 : une libre couchée CONTRE une voisine
+  l'entraîne un peu — un vrai frôlement, que le frisson annonce.
   93 baguettes coincées (maquette) : 53 font perdre à la flamme, 43 à la
   fleur.
 - Fluidité à ×4 : le lâcher 2,7 à 4,2 ms par pas (95 % sous 6,5 ms), la

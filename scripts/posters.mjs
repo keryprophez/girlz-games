@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-06 10:18 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -92,6 +92,16 @@ const STAGE = {
       await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
     },
     after: 300, zoom: 1.08, cy: 0.5
+  },
+  // Le Mikado : le tas sur la table, une baguette soulevée qu'on emmène vers la boîte
+  mikado: {
+    ready: () => window.__mk && window.__mk.phase === 'jeu', wait: 800,
+    act: async p => {
+      await p.evaluate(() => { window.__mk.auto = true })
+      await p.waitForFunction(() => window.__mk.leve >= 0.7, null, { timeout: 120000, polling: 50 }).catch(() => {})
+      await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
+    },
+    after: 300, zoom: 1.12, cy: 0.5
   },
   // La Cuisine : la pizza et le gâteau, côte à côte sur la tuile
   cuisine: { variants: ['pizza', 'gateau'] },

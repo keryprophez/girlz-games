@@ -13,11 +13,11 @@ jeu par itération, livré, joué, capturé.
 
 ---
 
-## Le catalogue — 39 jeux
+## Le catalogue — 40 jeux
 
 | Univers | Jeux |
 |---|---|
-| **Jouer** (12) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille |
+| **Jouer** (13) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille · Le Mikado |
 | **Apprendre** (12) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Les Échecs |
 | **Créer** (15) — pas de note | Habille-toi · Les Bijoux · Petit Piano · Feu d'Artifice · L'Atelier · La Cuisine (pizza ou gâteau) · L'Animal qui répète · La Ferme à construire · Mon cartable · Les Monuments · La Poterie · Le Château de sable · L'Aquarium · Le Salon de coiffure · Le Courrier |
 
@@ -25,7 +25,7 @@ jeu par itération, livré, joué, capturé.
 les filles n'aiment pas) : Le Flipper · 1, 2, 3… Soleil !
 
 Jeux en vraie 3D : la Tour, Cache-Cache, Labyrinthe, Puzzle,
-Memory, le Chœur, Perles Miroir, les Différences, la Bille, l'Espace,
+Memory, le Chœur, Perles Miroir, les Différences, la Bille, le Mikado, l'Espace,
 Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, les Échecs, Habille-toi, les
 Bijoux, la Cuisine, l'Animal qui répète, la Ferme à construire, Mon cartable,
 les Monuments, la Poterie, le Château de sable, l'Aquarium.
@@ -224,6 +224,19 @@ et Découvre, on ne comprenait pas ce qu'on faisait.
 À voir sur la tablette : Joyce sur ses tables à l'éclair, deux ou trois
 parties de suite (la table qu'elle apprend doit revenir souvent, les autres
 en révision) ; Jade sur ses additions.
+
+## Le Mikado (Jouer) — déroulé validé : « Look A, déroulé OK »
+
+✅ Un tas de baguettes peintes en 3D sur la table de la ferme (cannon-es,
+contacts « gélules ») : on soulève une baguette et on l'emmène hors du tas
+sans faire bouger les autres ; elle file dans la boîte (+1, la dorée +3).
+Fleur 12 baguettes, 3 cœurs, seuil du raté 0,30 · éclair 16, 3, 0,22 ·
+flamme 20, 2, 0,18 ; +3 baguettes et un faisceau plus serré par tas vidé,
+quatre tas pour finir. Le frisson (une voisine qui frémit s'allume en
+orange, tremble, le cœur bat) est le near-miss ; le raté arrête la manche
+et relance le même tas. Spec et plan : `docs/superpowers/`.
+À voir sur la tablette : la prise d'une baguette fine au doigt (30 px de
+tolérance) ; `?fps` sur le tas de 29 de la flamme, au lâcher.
 
 ## À mesurer sur la tablette (`?fps`)
 

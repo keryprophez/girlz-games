@@ -33,7 +33,9 @@ le Jeu des différences (deux
 petites fermes en 3D qu'on fait tourner ensemble, des différences tirées au
 hasard, et à la flamme, cachées derrière la grange) ; le Labyrinthe à bille
 (un jouet en bois, des trous, une bille d'acier : on penche la tablette, ou
-le plateau suit le doigt).
+le plateau suit le doigt) ; le Mikado (un tas de baguettes peintes sur la
+table de la ferme : on en retire une sans faire bouger les autres, et la
+voisine qui frémit s'allume en orange).
 
 **Apprendre** — sans sanction, la voix ne lit que le contenu : Quelle heure ?,
 le Potager (LE jeu des calculs : Jade ou Joyce, ses opérations + − × ÷ et

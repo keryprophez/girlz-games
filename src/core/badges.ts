@@ -1,4 +1,4 @@
-/* @version 2026-11-26 11:23 */
+/* @version 2026-12-06 10:18 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -470,7 +470,34 @@ export const BADGE: Record<string, string> = {
     <circle cx="35" cy="31" r="3.8" fill="none" stroke="${C.sun}" stroke-width="1.6"/>
     <circle cx="24" cy="19.5" r="4.6" fill="#AEB8C2"/>
     <circle cx="24" cy="19.5" r="4.6" fill="none" stroke="#6E7882" stroke-width="1"/>
-    <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`)
+    <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`),
+
+  /* Le Mikado (5/12) : le tas de baguettes peintes, pointues, deux bagues blanches ;
+     la dorée à spirale bleu nuit posée dessus */
+  mikado: svg(`
+    <ellipse cx="24" cy="41" rx="19" ry="3.6" fill="${C.ink}" opacity=".14"/>
+    ${baguette(5, 37, 41, 13, '#D2442F')}
+    ${baguette(7, 14, 43, 35, '#2F6FC4')}
+    ${baguette(3, 27, 45, 25, '#3A9A52')}
+    ${baguette(17, 5, 29, 44, '#E8A61C')}
+    ${baguette(9, 43, 38, 6, '#C99A22', true)}`)
+}
+
+/** Une baguette de Mikado de (x1, y1) à (x2, y2) : pointue aux deux bouts,
+    deux bagues blanches, ou la spirale bleu nuit de la dorée. */
+function baguette(x1: number, y1: number, x2: number, y2: number, col: string, doree = false): string {
+  const l = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / l, uy = (y2 - y1) / l, nx = -uy, ny = ux
+  const r = 1.7, tip = 4
+  const at = (t: number, s: number) => `${(x1 + ux * t + nx * s).toFixed(1)} ${(y1 + uy * t + ny * s).toFixed(1)}`
+  const corps = `<path d="M${at(0, 0)}L${at(tip, r)}L${at(l - tip, r)}L${at(l, 0)}L${at(l - tip, -r)}L${at(tip, -r)}z" fill="${col}"/>`
+  const trait = (t: number, c: string, w: number, pente = 0) =>
+    `<path d="M${at(t - pente, r)}L${at(t + pente, -r)}" stroke="${c}" stroke-width="${w}"/>`
+  if (doree) {
+    let s = ''
+    for (let t = tip + 2; t < l - tip - 1; t += 4) s += trait(t, '#1B2C66', 1.3, 1.2)
+    return corps + s
+  }
+  return corps + trait(l * 0.18, C.white, 2) + trait(l * 0.82, C.white, 2)
 }
 
 /** Les trois univers de l'accueil, dessinés eux aussi. */

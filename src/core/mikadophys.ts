@@ -1,4 +1,4 @@
-/* @version 2026-12-05 16:35 */
+/* @version 2026-12-06 10:18 */
 /* Le Mikado — la physique des baguettes (cannon-es seul, sans three : testée
    sous Node, mikadophys.test.ts). Mesurée sur le banc de la maquette
    (`.maquette/mikado/phys.mjs`) avant d'écrire le jeu.
@@ -96,15 +96,20 @@ export function lacher(m: Monde, plan: Plan[]): void {
 const surTable = (m: Monde) => m.bodies.filter((_, i) => m.table[i])
 
 /** Le repos du tas, pas à pas : à appeler à chaque pas fixe (il fait le pas).
-    Amorti fort dès 1,2 s ; vrai quand tout dort, ou à 6 s (sommeil forcé). */
-export function poseur(m: Monde): () => boolean {
+    Amorti fort dès 1,2 s ; vrai quand tout dort, ou à `max` s (sommeil forcé).
+    Un tas ne s'endort jamais seul : ses baguettes frémissent sur place (1 à
+    2,5 longueurs de chemin en 4 s pour 0,05 à 0,5 de déplacement net) — la
+    mise en équilibre fait le reste. Mesuré sur 66 tas : coupé à 3,5 s,
+    chacun garde une libre et aucune libre tirée ne dépasse 0,18 (la pire
+    0,135) ; à 3 s, un tas sans libre ; à 2,5 s, une libre au-delà de 0,18. */
+export function poseur(m: Monde, max = 3.5): () => boolean {
   let t = 0
   return () => {
     if (t >= 1.2) amortir(m, 0.6, 0.9)
     m.world.step(STEP)
     t += STEP
     const sur = surTable(m)
-    if ((t > 1.2 && sur.every(b => b.sleepState === m.C.Body.SLEEPING)) || t > 6) {
+    if ((t > 1.2 && sur.every(b => b.sleepState === m.C.Body.SLEEPING)) || t > max) {
       for (const b of sur) { b.velocity.setZero(); b.angularVelocity.setZero(); b.sleep() }
       amortir(m, 0.4, 0.8)
       return true

@@ -1,4 +1,4 @@
-/* @version 2026-12-05 16:35 */
+/* @version 2026-12-06 10:18 */
 import { describe, expect, it } from 'vitest'
 import {
   R, LEVEE, NIVEAUX, tailleTas, inclinaison, etoiles, points, sorteDe, faisceau, closestST, analyser, libres,
@@ -86,6 +86,8 @@ describe('mikado', () => {
       expect(Math.hypot(p.x, p.z)).toBeLessThan(0.2)
     }
     expect(new Set(f.map(p => `${p.x.toFixed(3)}:${p.z.toFixed(3)}`)).size).toBe(16)
+    // Les sens de chute tout autour : un par seizième de cercle (pas d'éventail d'un seul côté)
+    expect(new Set(f.map(p => Math.floor(p.dir / (Math.PI * 2) * 16))).size).toBe(16)
   })
 
   it('une seule dorée par tas, et chacune garde sa couleur', () => {

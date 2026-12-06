@@ -126,6 +126,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `cosmos.ts` · `rocket3d.ts` | le système solaire de l'Espace (rendu HDR à part) et sa fusée |
 | `winter.ts` | le paysage d'hiver de la Tour de Glace, l'heure qui suit la hauteur |
 | `pinball.ts` | la physique du Flipper (pas fixe 1/480 s, pilote automatique) — testé |
+| `mikado.ts` + `mikadophys.ts` · `mikado3d.ts` | le Mikado : les niveaux, le faisceau, qui touche qui et qui est sur qui, le jugement (propre, frisson, raté) — testé ; les baguettes en cannon-es (contacts « gélules », mise en équilibre, prise par contrainte : `PIEGES.md`) — testé ; les baguettes peintes, la table, la boîte |
 | `barn3d.ts` · `train3d.ts` | la grange et sa chorale (le Chœur) ; le petit train (Suites logiques) |
 | `jigsaw.ts` | les découpes du Puzzle — testé |
 | `hama3d.ts` · `perles.ts` · `bijoux3d.ts` | perles à repasser (plaque, fusion, fer) ; leurs dessins, manches et créations — testé ; les perles des Bijoux |

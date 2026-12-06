@@ -1,4 +1,4 @@
-/* @version 2026-12-04 18:03 */
+/* @version 2026-12-06 10:18 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2684,6 +2684,33 @@ await scenario('bille-trois-plateaux', async () => {
   await page.waitForFunction(() => document.querySelector('#result.show'), null, { timeout: 600000, polling: 1000 })
     .catch(async () => { throw new Error(`pas d'écran de fin (${await etat()})`) })
   if (!(await page.evaluate(() => document.body.innerText.includes('Trois plateaux')))) throw new Error(`la bille n'a pas fini les trois plateaux (${await etat()})`)
+})
+
+/* 🥢 Le Mikado (5/12) : un vrai geste à la souris sur la baguette la plus
+   dégagée — soulevée, emmenée hors du tas, elle file dans la boîte (le score
+   monte) —, puis le jeu tire lui-même les libres jusqu'à l'écran de fin. */
+await scenario('mikado-quatre-tas', async () => {
+  await openGame('Le Mikado', '__mk')
+  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__mk?.phase, sur: window.__mk?.sur, v: window.__mk?.vides, s: window.__mk?.score }))
+  await page.waitForFunction(() => window.__mk.phase === 'jeu', null, { timeout: 120000, polling: 300 })
+    .catch(async () => { throw new Error(`le tas ne se pose pas (${await etat()})`) })
+  const g = await page.evaluate(() => window.__mk.libre())
+  if (!g) throw new Error(`aucune baguette à prendre (${await etat()})`)
+  await page.mouse.move(g.x, g.y)
+  await page.mouse.down()
+  // Elle se soulève (0,3 s), puis suit le doigt : à 4 images/s, il avance à petits pas
+  await page.waitForFunction(() => window.__mk.leve >= 1 || window.__mk.phase !== 'prise', null, { timeout: 20000, polling: 100 })
+    .catch(async () => { throw new Error(`la baguette ne se soulève pas (${await etat()})`) })
+  for (let k = 1; k <= 14 && await page.evaluate(() => window.__mk.phase === 'prise'); k++) {
+    await page.mouse.move(g.x + g.dx * k * 30, g.y + g.dy * k * 30)
+    await page.waitForTimeout(250)
+  }
+  await page.mouse.up()
+  await page.waitForFunction(() => window.__mk.score >= 1, null, { timeout: 20000, polling: 200 })
+    .catch(async () => { throw new Error(`la baguette tirée n'est pas rangée (${await etat()})`) })
+  await page.evaluate(() => { window.__mk.auto = true })
+  await page.waitForFunction(() => document.querySelector('#result.show'), null, { timeout: 600000, polling: 1000 })
+    .catch(async () => { throw new Error(`pas d'écran de fin (${await etat()})`) })
 })
 
 
