@@ -1,3 +1,4 @@
+/* @version 2026-12-05 20:47 */
 /* 📚 L'IMAGIER — toutes les photos de l'app, et ce qu'on sait de chacune.
 
    Le 29/10, Joyce : « c'est quasiment toujours les mêmes mots ». L'imagier
@@ -28,6 +29,7 @@
 
 export type Theme = 'ferme' | 'monde' | 'oiseaux' | 'mer' | 'betes' | 'nature' | 'espace' | 'fruits' | 'desserts'
   | 'cuisine' | 'legumes' | 'maison' | 'batiments' | 'ecole' | 'habits' | 'transports' | 'musique' | 'jeux'
+  | 'dechets'
 export type Level = 0 | 1 | 2 | 3
 
 /** [photo, article, mot, orthographe, dessin] */
@@ -423,6 +425,40 @@ const ROWS: Record<Theme, Row[]> = {
   ],
   // Les jeux et les jouets
   jeux: [
+  ],
+  // Ce qu'on jette (le Tri des déchets, 5/12) : ni à écrire, ni à dessiner,
+  // ni dans le Memory ; la poubelle de chacun est dans `core/tri.ts`
+  dechets: [
+    ['plasticbottle', 'une', 'bouteille en plastique', 0, 0],
+    ['can', 'une', 'canette', 0, 0],
+    ['tincan', 'une', 'boîte de conserve', 0, 0],
+    ['milkcarton', 'une', 'brique de lait', 0, 0],
+    ['cardboard', 'un', 'carton', 0, 0],
+    ['newspaper', 'un', 'journal', 0, 0],
+    ['yogurtpot', 'un', 'pot de yaourt', 0, 0],
+    ['chipsbag', 'un', 'paquet de chips', 0, 0],
+    ['tray', 'une', 'barquette', 0, 0],
+    ['envelope', 'une', 'enveloppe', 0, 0],
+    ['toothpaste', 'un', 'tube de dentifrice', 0, 0],
+    ['coffeepod', 'une', 'capsule de café', 0, 0],
+    ['winebottle', 'une', 'bouteille en verre', 0, 0],
+    ['jamjar', 'un', 'pot de confiture', 0, 0],
+    ['jar', 'un', 'bocal', 0, 0],
+    ['babyjar', 'un', 'petit pot', 0, 0],
+    ['bananapeel', 'une', 'peau de banane', 0, 0],
+    ['applecore', 'un', 'trognon de pomme', 0, 0],
+    ['peelings', 'des', 'épluchures', 0, 0],
+    ['eggshell', 'une', "coquille d'œuf", 0, 0],
+    ['coffeegrounds', 'du', 'marc de café', 0, 0],
+    ['wiltedflowers', 'des', 'fleurs fanées', 0, 0],
+    ['deadleaves', 'des', 'feuilles mortes', 0, 0],
+    ['diaper', 'une', 'couche', 0, 0],
+    ['tissue', 'un', 'mouchoir', 0, 0],
+    ['sponge', 'une', 'éponge', 0, 0],
+    ['toothbrush', 'une', 'brosse à dents', 0, 0],
+    // « verre » est déjà pris (la cuisine, un bécher) : le verre qu'on boit
+    ['drinkingglass', 'un', 'verre à boire', 0, 0],
+    ['brokenplate', 'une', 'assiette cassée', 0, 0],
   ],
 }
 

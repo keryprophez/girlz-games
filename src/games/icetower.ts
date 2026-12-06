@@ -1,3 +1,4 @@
+/* @version 2026-12-06 09:01 */
 import type { GameContext, GameDef } from '../core/types'
 import { $ } from '../core/utils'
 import { tone } from '../core/audio'
@@ -25,7 +26,13 @@ import { sfx, preloadSfx } from '../core/sfx'
 
    Premier jeu sur core/arcade.ts + core/scene3d.ts (2/09) ; découpe du
    porte-à-faux le 10/09. Aucun palier de déblocage : la seule récompense est
-   de mieux jouer. */
+   de mieux jouer.
+
+   Fluidité (5/12) : les blocs posés sont FONDUS par tronçons de douze
+   (`fuse`), et le paysage d'hiver par secteurs (core/winter.ts) — au sol 45
+   appels de dessin au lieu de 99, à 31 blocs 51 au lieu de 132 ; la même
+   image, à quelques pixels près aux arêtes où deux faces du kit se
+   superposent exactement. */
 
 const BLOCK_H = 0.34
 const BASE_W = 1.5
@@ -36,6 +43,16 @@ const PERFECT = 0.075        // décalage toléré pour un parfait (m)
 const MIN_OVERLAP = 0.2      // en dessous, le bloc ne tient pas : il bascule
 
 interface Block { mesh: import('three').Mesh; body: import('cannon-es').Body; w: number; x: number }
+
+/** La tour posée, fondue : les blocs figés par tronçons de douze, un
+    maillage chacun — un appel de dessin par tronçon (avant : un par bloc,
+    jusqu'à 35 dans la passe d'ombre), et three.js écarte encore les tronçons
+    sortis du champ ou de l'ombre. Le bloc du sommet reste seul (trois
+    parfaits peuvent encore l'élargir) et rejoint la fonte quand le suivant se
+    pose ; il n'envoie au GPU que ses propres sommets. Sans index, comme la
+    RoundedBoxGeometry (1 764 sommets par bloc, trois par triangle). */
+interface Fonte { list: import('three').Mesh[]; nv: number; box: import('three').Box3 }
+const PAR_TRONCON = 12
 interface Swing extends Block { y: number; t: number; dropped: boolean; dropAt: number; lastSide: number }
 
 interface State {
@@ -68,6 +85,7 @@ interface State {
   camY: number
   over: boolean
   winter: Winter
+  fonte: Fonte
   /** L'heure du ciel, qui suit la hauteur de la tour (0 = jour, 1 = nuit). */
   dusk: number
 }
@@ -111,6 +129,62 @@ function iceMesh(me: State, w: number) {
   )
   mesh.castShadow = true; mesh.receiveShadow = true
   return mesh
+}
+
+function fonteGeo(T: T3, capV: number) {
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(new Float32Array(capV * 3), 3))
+  geo.setAttribute('normal', new T.BufferAttribute(new Float32Array(capV * 3), 3))
+  geo.setAttribute('uv', new T.BufferAttribute(new Float32Array(capV * 2), 2))
+  geo.setDrawRange(0, 0)
+  return geo
+}
+
+/** Le bloc rejoint la fonte : ses sommets recopiés à sa place, son maillage s'en va. */
+function fuse(me: State, b: Block) {
+  const { T } = me
+  const f = me.fonte
+  const src = b.mesh.geometry
+  const P = src.getAttribute('position'), N = src.getAttribute('normal'), U = src.getAttribute('uv')
+  let mesh = f.list[f.list.length - 1]
+  if (!mesh || f.nv + P.count > mesh.geometry.getAttribute('position').count) {
+    // Tronçon plein (ou aucun) : le suivant
+    mesh = new T.Mesh(fonteGeo(T, PAR_TRONCON * P.count), me.iceMat)
+    mesh.castShadow = true; mesh.receiveShadow = true
+    me.stage.scene.add(mesh)
+    f.list.push(mesh)
+    f.nv = 0
+    f.box.makeEmpty()
+  }
+  const geo = mesh.geometry
+  const pos = geo.getAttribute('position') as import('three').BufferAttribute
+  const nrm = geo.getAttribute('normal') as import('three').BufferAttribute
+  const uv = geo.getAttribute('uv') as import('three').BufferAttribute
+  const { x, y, z } = b.mesh.position
+  for (let k = 0; k < P.count; k++) {
+    const v = f.nv + k
+    pos.setXYZ(v, P.getX(k) + x, P.getY(k) + y, P.getZ(k) + z)
+    nrm.setXYZ(v, N.getX(k), N.getY(k), N.getZ(k))
+    uv.setXY(v, U.getX(k), U.getY(k))
+  }
+  pos.addUpdateRange(f.nv * 3, P.count * 3); pos.needsUpdate = true
+  nrm.addUpdateRange(f.nv * 3, P.count * 3); nrm.needsUpdate = true
+  uv.addUpdateRange(f.nv * 2, P.count * 2); uv.needsUpdate = true
+  f.nv += P.count
+  geo.setDrawRange(0, f.nv)
+  // La sphère englobante suit le tronçon (la passe d'ombre et le champ de la caméra la testent)
+  if (!src.boundingBox) src.computeBoundingBox()
+  f.box.union(src.boundingBox!.clone().translate(b.mesh.position))
+  geo.boundingSphere = f.box.getBoundingSphere(new T.Sphere())
+  me.stage.scene.remove(b.mesh)
+  src.dispose()
+}
+
+/** Le bloc posé monte sur la tour ; celui qui était au sommet rejoint la fonte. */
+function pushTower(me: State, b: Block) {
+  const top = me.tower[me.tower.length - 1]
+  if (top) fuse(me, top)
+  me.tower.push(b)
 }
 
 /** Un nouveau bloc part se balancer au bout de la grue — aussi large que le
@@ -197,7 +271,7 @@ function judge(me: State) {
   const keptX = perfect ? below.x : (l + r) / 2
   if (!perfect) breakOverhang(me, s, l, r)
   settle(me, s, keptW, keptX, expected)
-  me.tower.push(s)
+  pushTower(me, s)
   if (perfect) me.perfectRun++
   else me.perfectRun = 0
   me.bestPerfect = Math.max(me.bestPerfect, me.perfectRun)
@@ -402,12 +476,13 @@ export const icetower: GameDef = {
         stars: s => (s.score >= 14 ? 3 : s.score >= 7 ? 2 : 1)
       })
 
+      const iceMat = new T.MeshPhysicalMaterial({
+        map: stage.keep(iceTex(T)), color: 0x5FA8D4, roughness: 0.16, metalness: 0,
+        clearcoat: 1, clearcoatRoughness: 0.06, emissive: 0x0A2236, envMapIntensity: 1.4
+      })
       const me: State = {
-        stage, T, CANNON, world, matIce, cable, RB,
-        iceMat: new T.MeshPhysicalMaterial({
-          map: stage.keep(iceTex(T)), color: 0x5FA8D4, roughness: 0.16, metalness: 0,
-          clearcoat: 1, clearcoatRoughness: 0.06, emissive: 0x0A2236, envMapIntensity: 1.4
-        }),
+        stage, T, CANNON, world, matIce, cable, RB, iceMat,
+        fonte: { list: [], nv: 0, box: new T.Box3() },
         game, fx: particles(stage, 500), shake: camShake(stage),
         blocks: [], tower: [], perfectRun: 0, bestPerfect: 0, swing: null, placed: 0, topY: 0.3,
         swingSpeed: c.byTier(1.5, 1.9, 2.3),
@@ -431,7 +506,7 @@ export const icetower: GameDef = {
             const b: Block = { mesh, body: new CANNON.Body({ mass: 0 }), w, x }
             me.world.addBody(b.body)
             settle(me, b, Math.min(BASE_W, w), x, me.topY + BLOCK_H / 2)
-            me.tower.push(b)
+            pushTower(me, b)
             me.topY += BLOCK_H
             me.placed++
             me.game.hit(1, { silent: true })

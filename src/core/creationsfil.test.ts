@@ -1,4 +1,4 @@
-/* @version 2026-12-04 14:25 */
+/* @version 2026-12-05 14:05 */
 import { describe, expect, it } from 'vitest'
 import { CREATIONS, cleCreation, estWebp, idCreation, lireCreations } from './creationsfil'
 import farmbuild from '../games/farmbuild.ts?raw'
@@ -8,6 +8,7 @@ import poterie from '../games/poterie.ts?raw'
 import chateau from '../games/chateau.ts?raw'
 import aquarium from '../games/aquarium.ts?raw'
 import coiffure from '../games/coiffure.ts?raw'
+import dominos from '../games/dominos.ts?raw'
 import monuments3d from './monuments3d.ts?raw'
 
 const octets = (...b: number[]) => new Uint8Array(b).buffer
@@ -16,6 +17,7 @@ const WEBP = octets(0x52, 0x49, 0x46, 0x46, 1, 0, 0, 0, 0x57, 0x45, 0x42, 0x50)
 describe('le fil des créations', () => {
   it('idCreation : un jeu de création, ou un monument connu', () => {
     expect(idCreation('construire')).toBe('construire')
+    expect(idCreation('dominos')).toBe('dominos')
     expect(idCreation('monuments', 'moai')).toBe('monuments-moai')
     expect(idCreation('monuments', 'atlantide')).toBeNull()
     expect(idCreation('monuments')).toBeNull()
@@ -23,7 +25,7 @@ describe('le fil des créations', () => {
   })
 
   it('chaque jeu de création y est, chaque monument aussi', () => {
-    for (const src of [farmbuild, cartable, monuments, poterie, chateau, aquarium, coiffure]) {
+    for (const src of [farmbuild, cartable, monuments, poterie, chateau, aquarium, coiffure, dominos]) {
       const jeu = /mine\('(\w+)'/.exec(src)?.[1]
       expect(jeu).toBeTruthy()
       if (jeu === 'monuments') continue

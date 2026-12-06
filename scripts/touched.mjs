@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:18 */
+/* @version 2026-12-06 10:41 */
 /* Les bots à faire jouer : ceux des jeux TOUCHÉS, et eux seuls (2/10).
 
    Le père, le 2/10 : « on ne valide via bot que les jeux que l'on touche
@@ -60,12 +60,15 @@ const OWN = {
   'chateau': ['src/games/chateau.ts', 'src/core/sand.ts', 'src/core/beach3d.ts'],
   'aquarium': ['src/games/aquarium.ts', 'src/core/fishtank.ts', 'src/core/aquarium3d.ts'],
   'coiffure': ['src/games/coiffure.ts', 'src/core/salon.ts', 'src/core/salon3d.ts', 'src/core/salonobj3d.ts', 'src/core/bust3d.ts', 'src/core/hair.ts', 'src/core/hair3d.ts', 'src/core/braid3d.ts'],
+  'dominos': ['src/games/dominos.ts', 'src/core/dominos.ts', 'src/core/dominosphys.ts', 'src/core/dominos3d.ts'],
   'tracteur': ['src/games/tracteur.ts', 'src/core/tracteur.ts'],
   'geoplan': ['src/games/geoplan.ts', 'src/core/geoplan.ts'],
+  'tri-dechets': ['src/games/tri.ts', 'src/core/tri.ts', 'src/core/tri3d.ts'],
   'echecs': ['src/games/echecs.ts', 'src/core/chess.ts', 'src/core/chess3d.ts'],
   'soleil': ['src/games/soleil.ts', 'src/core/soleil.ts'],
   'differences': ['src/games/differences.ts', 'src/core/differences.ts'],
   'bille': ['src/games/bille.ts', 'src/core/bille.ts', 'src/core/labyrinth.ts'],
+  'pont': ['src/games/pont.ts', 'src/core/pont.ts'],
   'mikado': ['src/games/mikado.ts', 'src/core/mikado.ts', 'src/core/mikadophys.ts', 'src/core/mikado3d.ts'],
   'courrier': ['src/games/courrier.ts', 'src/games/courrier-feuille.ts', 'src/games/courrier-envoi.ts', 'src/core/boites3d.ts', 'src/core/courrier.ts', 'src/core/courrierdb.ts', 'src/core/courrierfil.ts', 'src/core/courrierenligne.ts', 'src/core/saisie.ts', 'src/core/clavier.ts', 'src/core/vocal.ts'],
 }

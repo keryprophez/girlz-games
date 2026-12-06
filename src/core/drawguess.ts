@@ -1,3 +1,4 @@
+/* @version 2026-12-05 20:47 */
 /* 🎨 LE DEVINEUR de « Devine mon dessin » (8/10, le père : « DEVINE MON
    DESSIN ! ») : le chat de la ferme regarde le dessin et dit ce qu'il y voit.
    C'est Claude (l'API d'Anthropic) qui regarde : le SEUL endroit de l'app
@@ -22,8 +23,9 @@
 
 import { IMAGIER } from './imagier'
 
-/** Le mot de chaque photo de l'imagier, avec son article (`core/imagier.ts`). */
-export const WORDS: Record<string, [string, string]> = Object.fromEntries(IMAGIER.map(p => [p.id, [p.article, p.mot]]))
+/** Le mot de chaque photo de l'imagier, avec son article (`core/imagier.ts`) ;
+    sauf ce qu'on jette (les photos du Tri des déchets, 5/12) : on ne le dessine pas. */
+export const WORDS: Record<string, [string, string]> = Object.fromEntries(IMAGIER.filter(p => p.theme !== 'dechets').map(p => [p.id, [p.article, p.mot]]))
 
 /** Les défis par niveau : ce qu'une enfant sait dessiner, du plus simple au
     plus dur (29/10 : la colonne « dessin » de l'imagier, une centaine de

@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:18 */
+/* @version 2026-12-06 10:41 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -1130,6 +1130,61 @@ const geoplan = async (tier, manches) => {
 }
 await scenario('geoplan-fleur', () => geoplan('easy', 5))
 await scenario('geoplan-flamme', () => geoplan('exp', 6))
+
+/* ♻️ Le Tri des déchets (5/12) : à la fleur, la première carte touchée
+   (elle reste, la voix la redit), jetée deux fois dans une mauvaise
+   poubelle (elle revient ; au 2ᵉ raté la bonne luit), puis glissée au doigt
+   dans la bonne ; l'objet raté revient trois objets plus loin. Les autres
+   cartes : un toucher sur la bonne poubelle. À la flamme, douze objets. */
+const triDechets = async (tier, n) => {
+  await openGame('Le Tri des déchets', '__tri', tier)
+  const tri = (f, ...a) => page.evaluate(([k, args]) => { const v = window.__tri[k]; return typeof v === 'function' ? v(...args) : v }, [f, a])
+  const etat = () => page.evaluate(() => JSON.stringify({ objet: window.__tri.round, phase: window.__tri.phase, cle: window.__tri.key(), premiers: window.__tri.premiers, lueur: window.__tri.glow }))
+  const pret = r => page.waitForFunction(k => window.__tri.round === k && window.__tri.phase === 'wait', r, { timeout: 120000, polling: 200 })
+    .catch(async () => { throw new Error(`objet ${r + 1} jamais prêt (${await etat()})`) })
+  const total = await tri('total')
+  if (total !== n) throw new Error(`${total} objets au lieu de ${n}`)
+  const FLUX = ['jaune', 'verre', 'compost', 'gris']
+  let rate = null
+  for (let r = 0; r < total; r++) {
+    await pret(r)
+    const bon = await tri('flux')
+    if (r === 0 && tier === 'easy') {
+      // La carte touchée sans glisser : elle reste là
+      const c = await tri('card')
+      await page.mouse.click(c.x, c.y)
+      await page.waitForTimeout(400)
+      if ((await tri('round')) !== 0 || (await tri('phase')) !== 'wait') throw new Error(`la carte touchée part toute seule (${await etat()})`)
+      // Deux fois dans une mauvaise poubelle : elle revient, puis la bonne luit
+      rate = await tri('key')
+      const faux = FLUX.find(f => f !== bon)
+      for (const fois of [1, 2]) {
+        const p = await tri('at', faux)
+        await page.mouse.click(p.x, p.y)
+        await page.waitForFunction(() => window.__tri.phase === 'fly', null, { timeout: 5000, polling: 50 }).catch(() => {})
+        await pret(0)
+        const lueur = await tri('glow')
+        if (fois === 1 && lueur !== -1) throw new Error(`une poubelle luit dès le premier raté (${await etat()})`)
+        if (fois === 2 && lueur !== FLUX.indexOf(bon)) throw new Error(`la bonne poubelle ne luit pas au 2e raté (${await etat()})`)
+      }
+      // Glissée au doigt sur la bonne
+      const A = await tri('card'), B = await tri('at', bon)
+      await page.mouse.move(A.x, A.y); await page.mouse.down()
+      for (let i = 1; i <= 8; i++) await page.mouse.move(A.x + (B.x - A.x) * i / 8, A.y + (B.y - A.y) * i / 8)
+      await page.mouse.up()
+    } else {
+      if (r === 3 && rate && (await tri('key')) !== rate) throw new Error(`l'objet raté ne revient pas trois objets plus loin (${await etat()}, attendu ${rate})`)
+      const p = await tri('at', bon)
+      await page.mouse.click(p.x, p.y)
+    }
+    await page.waitForFunction(k => window.__tri.round > k, r, { timeout: 30000, polling: 200 })
+      .catch(async () => { throw new Error(`objet ${r + 1} : la bonne poubelle ne l'avale pas (${await etat()})`) })
+  }
+  if (tier === 'easy' && (await tri('premiers')) !== total - 1) throw new Error(`premiers coups mal comptés (${await etat()})`)
+  await finDe('Tout est trié', 60000)
+}
+await scenario('tri-dechets-fleur', () => triDechets('easy', 8))
+await scenario('tri-dechets-flamme', () => triDechets('exp', 12))
 
 /* ♟️ Les Échecs (21/11) : huit exercices jusqu'à l'écran de fin. Le jeu dit
    le bon coup (`next`) ; le bot le joue au doigt — un toucher sur la pièce
@@ -2493,6 +2548,130 @@ await scenario('aquarium', async () => {
   if (revu.f !== 1 || revu.d !== 2 || revu.d0 !== 1) throw new Error(`l'aquarium de Jade n'est pas gardé (${JSON.stringify(revu)})`)
 })
 
+/* 🁢 La Cascade de Dominos (5/12) : la table de Joyce ; une ligne tracée au
+   doigt (un domino tous les 0,45 m), un domino seul d'un toucher, une
+   clochette, la vache, la vague (un motif), la gomme sur le domino seul ;
+   Annuler le rend, Annuler encore retire la vague ; « Changer » : Jade a sa
+   table à elle, vide ; Joyce retrouve la sienne telle quelle. */
+await scenario('dominos', async () => {
+  await page.goto(URL, { waitUntil: 'networkidle' })
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:dominos')) localStorage.removeItem(k) })
+  await openGame('La Cascade de Dominos', '__dm')
+  const carte = async qui => {
+    await page.waitForFunction(() => window.__dm.cards, null, { timeout: 60000, polling: 300 })
+    await page.locator(`.dm-card[data-who="${qui}"]`).click({ force: true })
+  }
+  const pret = () => page.waitForFunction(() => window.__dm.ready, null, { timeout: 120000, polling: 300 })
+  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__dm.phase, t: window.__dm.tool, n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches, w: window.__dm.who, tb: window.__dm.tombes, to: window.__dm.touchees }))
+  const ecran = ([x, z]) => page.evaluate(([x, z]) => window.__dm.pt(x, z), [x, z])
+  const toucher = async (x, z) => { const q = await ecran([x, z]); await page.mouse.click(q.x, q.y) }
+  const glisse = async (a, b, n = 30) => {
+    const p = await ecran(a), q = await ecran(b)
+    await page.mouse.move(p.x, p.y); await page.mouse.down()
+    for (let i = 1; i <= n; i++) { await page.mouse.move(p.x + (q.x - p.x) * i / n, p.y + (q.y - p.y) * i / n); await page.waitForTimeout(30) }
+    await page.mouse.up()
+  }
+  const outil = async id => { await page.locator(`#${id}`).click({ force: true }); await page.waitForFunction(t => window.__dm.tool === t, id.slice(2).toLowerCase(), { timeout: 5000, polling: 100 }) }
+  const n = () => page.evaluate(() => window.__dm.n)
+  await carte('joyce')
+  await pret()
+  // Tracer (l'outil de départ) : une ligne de 6 m
+  await glisse([-4, 2], [2, 2])
+  const ligne = await n()
+  if (ligne < 12 || ligne > 15) throw new Error(`la ligne n'a pas 12 à 15 dominos (${await etat()})`)
+  // Un toucher, loin de la ligne : un domino seul
+  await toucher(-1, -4.3)
+  await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`un toucher ne pose pas un domino (${await etat()})`) })
+  const seul = ligne
+  // La clochette : sur le sixième domino de la ligne (touché sur son corps, pas à son pied)
+  await outil('dmCloche')
+  let q = await page.evaluate(() => window.__dm.dom(5))
+  await page.mouse.click(q.x, q.y)
+  await page.waitForFunction(() => window.__dm.cloches === 1, null, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`pas de clochette (${await etat()})`) })
+  // L'animal : la vache (celle de départ), au bout de la ligne
+  await outil('dmAnimal')
+  await toucher(3, 2)
+  await page.waitForFunction(() => window.__dm.betes === 1, null, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la vache ne se pose pas (${await etat()})`) })
+  // Les motifs : la vague
+  await outil('dmMotifs')
+  await page.locator('.dm-opt[data-motif="vague"]').click({ force: true })
+  await toucher(0, -3.5)
+  await page.waitForFunction(k => window.__dm.n >= k, ligne + 1 + 15, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la vague ne se pose pas (${await etat()})`) })
+  const avecVague = await n()
+  // La gomme : frottée sur le domino seul (sur son corps)
+  await outil('dmGomme')
+  q = await page.evaluate(i => window.__dm.dom(i), seul)
+  await page.mouse.move(q.x - 14, q.y); await page.mouse.down()
+  for (let i = 0; i <= 8; i++) { await page.mouse.move(q.x - 14 + i * 3.5, q.y + (i % 2 ? 4 : -4)); await page.waitForTimeout(30) }
+  await page.mouse.up()
+  await page.waitForFunction(k => window.__dm.n === k, avecVague - 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`la gomme n'enlève pas (juste) le domino seul (${await etat()})`) })
+  // Annuler : il revient ; encore : la vague s'en va
+  await page.locator('#dmAnnuler').click({ force: true })
+  await page.waitForFunction(k => window.__dm.n === k, avecVague, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`Annuler ne rend pas le domino gommé (${await etat()})`) })
+  await page.locator('#dmAnnuler').click({ force: true })
+  await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`Annuler ne retire pas la vague (${await etat()})`) })
+  const garde = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
+  // « Changer » : Jade a sa table à elle, vide
+  await page.locator('#dmMe').click({ force: true })
+  await carte('jade')
+  await pret()
+  if (await page.evaluate(() => window.__dm.n + window.__dm.betes) !== 0) throw new Error(`Jade a la table de Joyce (${await etat()})`)
+  // « Changer » : Joyce retrouve la sienne
+  await page.locator('#dmMe').click({ force: true })
+  await carte('joyce')
+  await pret()
+  const revu = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
+  if (JSON.stringify(revu) !== JSON.stringify(garde)) throw new Error(`la table de Joyce n'est pas gardée (${JSON.stringify(revu)} au lieu de ${JSON.stringify(garde)})`)
+  // Pousser : la ligne tombe pour de vrai, jusqu'à la vache qui saute
+  await page.evaluate(() => window.__dm.speed(3))
+  // Un double toucher (deux clics à quelques ms) : le premier pousse, le second ne relève pas la vague qui commence
+  await page.locator('#dmGo').dblclick({ force: true })
+  await page.waitForTimeout(200)
+  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`un double toucher sur Pousser ne laisse pas tomber la ligne (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.phase === 'fin', null, { timeout: 120000, polling: 300 })
+    .catch(async () => { throw new Error(`la cascade ne finit pas (${await etat()})`) })
+  const fin = await page.evaluate(() => ({ t: window.__dm.tombes, v: window.__dm.touchees }))
+  if (fin.t < 12 || fin.v !== 1) throw new Error(`la ligne ne tombe pas jusqu'à la vache (${JSON.stringify(fin)})`)
+  // Relever : le film à l'envers, puis tout est debout
+  await page.locator('#dmGo').click({ force: true })
+  if (await page.evaluate(() => window.__dm.phase) !== 'relever') throw new Error(`Relever ne fait rien (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.phase === 'make' && window.__dm.tombes === 0, null, { timeout: 60000, polling: 200 })
+    .catch(async () => { throw new Error(`les dominos ne se relèvent pas (${await etat()})`) })
+  // Un toucher sur le premier (le fanion) le pousse aussi ; la maison en pleine chute : la table est gardée debout
+  q = await page.evaluate(() => window.__dm.dom(0))
+  await page.mouse.click(q.x, q.y)
+  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`un toucher sur le premier ne le pousse pas (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.tombes >= 3, null, { timeout: 60000, polling: 100 })
+  await page.locator('.pbtn[aria-label="Menu"]').click()
+  await creationDe('joyce', 'dominos')
+  await openGame('La Cascade de Dominos', '__dm')
+  await page.waitForFunction(() => window.__dm.cards && document.querySelector('.dm-card[data-who="joyce"].last img'), null, { timeout: 60000, polling: 300 })
+    .catch(() => { throw new Error('la carte de Joyce n\'a pas sa photo, ou n\'est pas bordée') })
+  await carte('joyce')
+  await pret()
+  const debout = await page.evaluate(() => ({ n: window.__dm.n, t: window.__dm.tombes }))
+  if (debout.n !== garde.n || debout.t !== 0) throw new Error(`la table quittée en pleine chute n'est pas gardée debout (${JSON.stringify(debout)})`)
+  // La poubelle : un toucher l'arme, le second vide la table
+  const arme = await page.evaluate(() => {
+    const b = document.querySelector('#dmReset')
+    b.click()
+    const r = { arm: b.classList.contains('arm'), n: window.__dm.n }
+    b.click()
+    return r
+  })
+  if (!arme.arm || arme.n !== garde.n) throw new Error(`le premier toucher n'arme pas la poubelle, ou efface déjà (${JSON.stringify(arme)})`)
+  await page.waitForFunction(() => window.__dm.n === 0 && window.__dm.betes === 0, null, { timeout: 20000, polling: 200 })
+    .catch(async () => { throw new Error(`la poubelle ne vide pas la table (${await etat()})`) })
+  await sansCreation('joyce', 'dominos')
+})
+
 /* 💇 Le Salon de coiffure (25/11) : Jade choisit la tresse et suit les gestes
    que la main montre — brosser, une poignée lâchée à côté (elle retombe),
    rassembler, une mauvaise mèche (rien ne se passe), huit passages,
@@ -2711,6 +2890,53 @@ await scenario('mikado-quatre-tas', async () => {
   await page.evaluate(() => { window.__mk.auto = true })
   await page.waitForFunction(() => document.querySelector('#result.show'), null, { timeout: 600000, polling: 1000 })
     .catch(async () => { throw new Error(`pas d'écran de fin (${await etat()})`) })
+})
+
+/* 🌉 Le Pont du tracteur (5/12) : le premier pont posé AU DOIGT (une planche
+   glissée du boulon de la berge à sa voisine, retirée d'un toucher, reposée,
+   puis la suivante) ; ensuite les ponts de référence (`reference` de
+   core/pont.ts). Une fois, un tablier seul sur une rivière de 4 : il casse,
+   un cœur de moins, le pont revient tel quel ; on le renforce. Jusqu'aux six
+   rivières et à l'écran de fin. */
+await scenario('pont-six-rivieres', async () => {
+  await openGame('Le Pont du tracteur', '__pnt')
+  const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__pnt?.phase, w: window.__pnt?.width, u: window.__pnt?.used, b: window.__pnt?.budget, c: window.__pnt?.crossed, l: window.__pnt?.lives }))
+  const enConstruction = c => page.waitForFunction(c => window.__pnt.phase === 'build' && window.__pnt.crossed === c, c, { timeout: 150000, polling: 300 })
+    .catch(async () => { throw new Error(`pas de rivière ${c + 1} à construire (${await etat()})`) })
+  const poses = () => page.evaluate(() => window.__pnt.used)
+  await enConstruction(0)
+  const glisse = async (a, b) => {
+    const [p, q] = await page.evaluate(([a, b]) => [window.__pnt.pegScreen(...a), window.__pnt.pegScreen(...b)], [a, b])
+    await page.mouse.move(p.x, p.y)
+    await page.mouse.down()
+    for (let k = 1; k <= 8; k++) await page.mouse.move(p.x + (q.x - p.x) * k / 8, p.y + (q.y - p.y) * k / 8)
+    await page.mouse.up()
+  }
+  await glisse([0, 0], [0, 1])
+  if (await poses() !== 1) throw new Error(`le glissé du boulon à la cheville ne pose pas de planche (${await etat()})`)
+  const milieu = await page.evaluate(() => { const a = window.__pnt.pegScreen(0, 0), b = window.__pnt.pegScreen(0, 1); return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } })
+  await page.mouse.click(milieu.x, milieu.y)
+  if (await poses() !== 0) throw new Error(`toucher la planche ne la rend pas à la pile (${await etat()})`)
+  await glisse([0, 0], [0, 1])
+  await glisse([0, 1], [0, 2])
+  if (await poses() !== 2) throw new Error(`la route n'est pas posée au doigt (${await etat()})`)
+  await page.locator('.pnt-go').click({ force: true })
+  let casse = false
+  for (let c = 1; c < 6; c++) {
+    await enConstruction(c)
+    if (!casse && await page.evaluate(() => window.__pnt.width) >= 4) {
+      casse = true
+      const vies = await page.evaluate(() => window.__pnt.lives)
+      await page.evaluate(() => { const n = window.__pnt.width; window.__pnt.build(Array.from({ length: n }, (_, k) => [[0, k], [0, k + 1]])); window.__pnt.go() })
+      await page.waitForFunction(v => window.__pnt.lives === v - 1, vies, { timeout: 150000, polling: 300 })
+        .catch(async () => { throw new Error(`le tablier seul de 4 ne casse pas (${await etat()})`) })
+      await enConstruction(c)
+      if (await poses() !== await page.evaluate(() => window.__pnt.width)) throw new Error(`le pont cassé ne revient pas tel qu'il était (${await etat()})`)
+    }
+    await page.evaluate(() => { window.__pnt.build(window.__pnt.reference()); window.__pnt.go() })
+  }
+  if (!casse) throw new Error(`aucune rivière de 4 : la casse n'a pas été vue (${await etat()})`)
+  await finDe('Six rivières', 150000).catch(async () => { throw new Error(`pas d'écran de fin (${await etat()})`) })
 })
 
 

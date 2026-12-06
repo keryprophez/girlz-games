@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:18 */
+/* @version 2026-12-06 10:41 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -176,6 +176,13 @@ export const BADGE: Record<string, string> = {
     <path d="M22 40.5l-5.5-2.5v5zM22 40.5l5.5-2.5v5z" fill="${C.coral}"/><circle cx="22" cy="40.5" r="1.7" fill="${C.coralDark}"/>
     <rect x="33" y="10" width="9" height="16" rx="4.5" fill="${C.lilac}"/><path d="M35.800 25h3.4l1 15a2.7 2.7 0 0 1-5.4 0z" fill="${C.lilac}"/>
     <path d="M37.500 13.200l1.200 2.600 2.800.3-2.100 1.900.6 2.800-2.5-1.400-2.5 1.400.6-2.800-2.100-1.900 2.800-.3z" fill="${C.sun}"/>`),
+  // La Cascade de Dominos : trois dominos qui tombent sur la table, le dernier d'or à clochette
+  dominos: svg(`
+    <ellipse cx="24" cy="41" rx="21" ry="5" fill="${C.wood}"/>
+    <g transform="rotate(42 15 39)"><rect x="8" y="17" width="7" height="22" rx="2" fill="${C.coral}"/><rect x="9.5" y="27" width="4" height="2" rx="1" fill="${C.white}" opacity=".8"/></g>
+    <g transform="rotate(21 26 39)"><rect x="19" y="16" width="7" height="23" rx="2" fill="${C.sky}"/><rect x="20.5" y="26.5" width="4" height="2" rx="1" fill="${C.white}" opacity=".8"/></g>
+    <rect x="31" y="15" width="7" height="24" rx="2" fill="${C.sun}"/><rect x="32.5" y="26" width="4" height="2" rx="1" fill="${C.white}" opacity=".8"/>
+    <circle cx="34.5" cy="11.5" r="3.4" fill="${C.mangoDark}"/><circle cx="33.4" cy="10.4" r="1" fill="${C.white}" opacity=".7"/>`),
   // L'Aquarium : le bac de verre, le sable, une algue, un poisson-peluche et ses bulles
   /* Le Courrier (26/11) : une enveloppe et son cachet de cire en cœur */
   courrier: svg(`
@@ -349,6 +356,16 @@ export const BADGE: Record<string, string> = {
     <path d="M11 19l13-10 13 10" fill="none" stroke="${C.mango}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="M19 35v-8h8v8" fill="none" stroke="${C.meadowDark}" stroke-width="3" stroke-linejoin="round"/>
     <circle cx="24" cy="9" r="2" fill="${C.skyDark}"/>`),
+  // Le Tri des déchets : le bac jaune, couvercle entrouvert, une bouteille qui y entre
+  tri: svg(`
+    <ellipse cx="24" cy="44.5" rx="15" ry="2.5" fill="${C.ink}" opacity=".12"/>
+    <path d="M11.5 19h25l-2.6 22.5H14.1z" fill="${C.mangoDark}"/>
+    <path d="M11.5 19h22.4l-2.4 22.5H14.1z" fill="${C.sun}"/>
+    <circle cx="16.5" cy="42.5" r="3" fill="${C.ink}"/><circle cx="31.5" cy="42.5" r="3" fill="${C.ink}"/>
+    <rect x="9" y="12.5" width="28" height="5.5" rx="2.4" fill="${C.mango}" transform="rotate(-14 9 18)"/>
+    <circle cx="23.5" cy="30" r="6.6" fill="${C.white}"/>
+    <rect x="20.6" y="26.4" width="5.8" height="8.6" rx="2.2" fill="${C.sky}"/><rect x="22.1" y="24.4" width="2.8" height="2.6" rx="1" fill="${C.skyDark}"/>
+    <g transform="rotate(32 33 9)"><rect x="29.5" y="4" width="7" height="12" rx="2.8" fill="${C.meadow}"/><rect x="31.3" y="1.6" width="3.4" height="3" rx="1" fill="${C.meadowDark}"/></g>`),
 
   /* Une plaque à picots vue de dessus : un cœur en perles à repasser, la
      moitié gauche posée, la droite en cours, l'axe lumineux entre les deux. */
@@ -472,6 +489,24 @@ export const BADGE: Record<string, string> = {
     <circle cx="24" cy="19.5" r="4.6" fill="none" stroke="#6E7882" stroke-width="1"/>
     <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`),
 
+  /* Le Pont du tracteur (5/12) : deux berges, la rivière, un pont de planches
+     en triangles, le petit tracteur rouge dessus, son godet plein de foin */
+  pont: svg(`
+    <path d="M2 24h9.5l1 22H2zM46 24h-9.5l-1 22H46z" fill="#8A5A34"/>
+    <path d="M2 22h10v3H2zM36 22h10v3H36z" fill="${C.meadowDark}"/>
+    <rect x="12" y="37" width="24" height="9" fill="${C.sky}"/>
+    <path d="M13 39.5h22" stroke="${C.white}" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+    <path d="M12.5 26 18 33.5 24 26l6 7.5 5.5-7.5M18 33.5h12" fill="none" stroke="${C.woodDark}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="10" y="22.4" width="28" height="3.6" rx="1" fill="${C.wood}"/>
+    <circle cx="18" cy="33.5" r="1.4" fill="#4A4F57"/><circle cx="30" cy="33.5" r="1.4" fill="#4A4F57"/>
+    <rect x="15" y="9" width="6.5" height="7" rx="1" fill="${C.coralDark}"/>
+    <rect x="16.2" y="10.3" width="4" height="3.4" rx=".6" fill="${C.ice}"/>
+    <rect x="15" y="14.5" width="13" height="5" rx="1.6" fill="${C.coral}"/>
+    <path d="M27 15.5l4.5 2" stroke="${C.mangoDark}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M30.5 14.5h5l-.8 5.2h-4.2z" fill="${C.mango}"/>
+    <path d="M31 14.6c.8-1.6 3.4-1.8 4.3 0z" fill="${C.sun}"/>
+    <circle cx="18" cy="19.2" r="3.3" fill="${C.ink}"/><circle cx="18" cy="19.2" r="1.3" fill="${C.sun}"/>
+    <circle cx="26.2" cy="20.4" r="2.1" fill="${C.ink}"/><circle cx="26.2" cy="20.4" r=".8" fill="${C.sun}"/>`),
   /* Le Mikado (5/12) : le tas de baguettes peintes, pointues, deux bagues blanches ;
      la dorée à spirale bleu nuit posée dessus */
   mikado: svg(`

@@ -35,7 +35,10 @@ hasard, et à la flamme, cachées derrière la grange) ; le Labyrinthe à bille
 (un jouet en bois, des trous, une bille d'acier : on penche la tablette, ou
 le plateau suit le doigt) ; le Mikado (un tas de baguettes peintes sur la
 table de la ferme : on en retire une sans faire bouger les autres, et la
-voisine qui frémit s'allume en orange).
+voisine qui frémit s'allume en orange) ; le Pont du tracteur (une rivière en
+coupe : on pose les planches d'une cheville à l'autre, le petit tracteur de
+la ferme traverse — un pont mal fait plie, rougit, grince et casse ; un pont
+en triangles tient ; six rivières de plus en plus larges).
 
 **Apprendre** — sans sanction, la voix ne lit que le contenu : Quelle heure ?,
 le Potager (LE jeu des calculs : Jade ou Joyce, ses opérations + − × ÷ et
@@ -54,7 +57,10 @@ phrase avec le bon signe, et le point s'imprime tout seul), le Tracteur à
 programmer (une file de flèches pour aller chercher l'animal sur le pré
 quadrillé, comme le Bee-Bot de l'école ; à la flamme, la boucle « ×2 »),
 le Géoplan (des élastiques tendus d'un picot à l'autre pour reproduire une
-figure ; à la flamme, agrandie, tournée ou en miroir) et les Échecs (pas une
+figure ; à la flamme, agrandie, tournée ou en miroir), le Tri des déchets
+(des objets en photo à jeter dans la bonne des quatre poubelles de la ferme :
+le bac jaune, la colonne à verre, le composteur, le bac gris ; les consignes
+françaises d'aujourd'hui, et à la flamme les pièges) et les Échecs (pas une
 partie : ranger les pièces, les bouger, prendre, sortir d'un échec, faire
 mat, le roque — huit petits exercices sur un échiquier de bois).
 
@@ -108,7 +114,12 @@ creuse au doigt, la peinture en bandes, le four qui la ressort émaillée,
 l'étagère), le Château de sable (la pelle, les moules, les douves que le
 seau d'eau remplit, puis la marée qui monte au coucher du soleil) et
 l'Aquarium (son poisson dessiné devient une peluche qui nage, vient quand
-on tapote la vitre — sans Claude : rien ne quitte la tablette), et le
+on tapote la vitre — sans Claude : rien ne quitte la tablette), la
+Cascade de Dominos (on trace au doigt des lignes de dominos sur une grande
+table ronde, on pose des clochettes d'or, des motifs et les bêtes de la
+ferme, puis on pousse le premier : la vraie physique les fait tomber, les
+clochettes jouent une mélodie, la bête au bout saute et crie ; Relever
+remet tout debout comme un film à l'envers), et le
 Courrier (Joyce et Jade s'écrivent : une feuille où l'on dessine, écrit à
 notre clavier, colle des animaux, des émojis, des photos, ses créations en
 polaroïd et sa voix ; on la
@@ -128,8 +139,8 @@ enregistrées (« Bravo ! »), musique générative par univers qui s'enrichit
 quand le combo monte, vrais bruitages foley sur les chocs, mise à jour
 automatique de la PWA. Une seule sauvegarde pour la famille, sans prénom ni
 photo ; les jeux où chacune a SA création (la Ferme, le Cartable, les
-Monuments, la Poterie, le Château de sable, l'Aquarium) ouvrent sur deux
-cartes, Jade et Joyce.
+Monuments, la Poterie, le Château de sable, l'Aquarium, le Salon de
+coiffure, la Cascade de Dominos) ouvrent sur deux cartes, Jade et Joyce.
 
 **Ce qu'il n'y aura jamais** : monnaie, boutique, paliers de déblocage ni
 collection à compléter (l'album d'autocollants est sorti le 22/09), séries

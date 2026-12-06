@@ -2266,5 +2266,208 @@
     "auteur": "Petar Milošević",
     "licence": "CC BY-SA 4.0",
     "source": "https://commons.wikimedia.org/wiki/File:Asparagus_soup_(spargelsuppe).jpg"
+  },
+  "plasticbottle": {
+    "fr": "bouteille en plastique",
+    "titre": "Plastic Water Bottle.jpg",
+    "auteur": "Kykywinks",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Plastic_Water_Bottle.jpg"
+  },
+  "can": {
+    "fr": "canette",
+    "titre": "Northern Neck Ginger Ale.jpg",
+    "auteur": "Schützenpanzer",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Northern_Neck_Ginger_Ale.jpg"
+  },
+  "tincan": {
+    "fr": "boîte de conserve",
+    "titre": "Empty tin can2009-01-19.jpg",
+    "auteur": "Sun Ladder",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Empty_tin_can2009-01-19.jpg"
+  },
+  "milkcarton": {
+    "fr": "brique de lait",
+    "titre": "-2022-02-09 A 2 Litre carton of skimmed milk, Trimingham, Norfolk (1).JPG",
+    "auteur": "Kolforn",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:-2022-02-09_A_2_Litre_carton_of_skimmed_milk,_Trimingham,_Norfolk_(1).JPG"
+  },
+  "cardboard": {
+    "fr": "carton",
+    "titre": "Box.agr.jpg",
+    "auteur": "ArnoldReinhold",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Box.agr.jpg"
+  },
+  "newspaper": {
+    "fr": "journal",
+    "titre": "Belarusian newspapers on the table - 2022 AD.jpg",
+    "auteur": "Pracar",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Belarusian_newspapers_on_the_table_-_2022_AD.jpg"
+  },
+  "yogurtpot": {
+    "fr": "pot de yaourt",
+    "titre": "BananaYogurt.jpg",
+    "auteur": "Arthurfan828",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:BananaYogurt.jpg"
+  },
+  "chipsbag": {
+    "fr": "paquet de chips",
+    "titre": "Burts Sea Salt and Malt Vinegar Crisps.jpg",
+    "auteur": "Partonez",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Burts_Sea_Salt_and_Malt_Vinegar_Crisps.jpg"
+  },
+  "tray": {
+    "fr": "barquette",
+    "titre": "Empty punnets.jpg",
+    "auteur": "Beatrice Murch",
+    "licence": "CC BY-SA 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Empty_punnets.jpg"
+  },
+  "envelope": {
+    "fr": "enveloppe",
+    "titre": "Envelop Brouwerij Jooris - LEDE-106.jpg",
+    "auteur": "Erfgoedcel Denderland",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Envelop_Brouwerij_Jooris_-_LEDE-106.jpg"
+  },
+  "toothpaste": {
+    "fr": "tube de dentifrice",
+    "titre": "2023 Pasta do zębów Meridol.jpg",
+    "auteur": "Jacek Halicki",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2023_Pasta_do_z%C4%99b%C3%B3w_Meridol.jpg"
+  },
+  "coffeepod": {
+    "fr": "capsule de café",
+    "titre": "Lidl Bellarom Nespresso Classico cup.jpg",
+    "auteur": "Amin",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Lidl_Bellarom_Nespresso_Classico_cup.jpg"
+  },
+  "winebottle": {
+    "fr": "bouteille en verre",
+    "titre": "Achterzijde fles bordeauxwijn met illustratie 'Deerlijks drie groten' 02.jpg",
+    "auteur": "LTK",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Achterzijde_fles_bordeauxwijn_met_illustratie_%27Deerlijks_drie_groten%27_02.jpg"
+  },
+  "jamjar": {
+    "fr": "pot de confiture",
+    "titre": "Jam Kruipbraam.jpeg",
+    "auteur": "User:pdreijnders",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Jam_Kruipbraam.jpeg"
+  },
+  "jar": {
+    "fr": "bocal",
+    "titre": "Augurken.JPG",
+    "auteur": "Iijjccoo at Dutch Wikipedia",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Augurken.JPG"
+  },
+  "babyjar": {
+    "fr": "petit pot",
+    "titre": "Gerber Strained Peas.jpg",
+    "auteur": "Andrew Filer",
+    "licence": "CC BY-SA 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Gerber_Strained_Peas.jpg"
+  },
+  "bananapeel": {
+    "fr": "peau de banane",
+    "titre": "Banane-A-05 cropped.jpg",
+    "auteur": "Priwo",
+    "licence": "PUBLIC DOMAIN",
+    "source": "https://commons.wikimedia.org/wiki/File:Banane-A-05_cropped.jpg"
+  },
+  "applecore": {
+    "fr": "trognon de pomme",
+    "titre": "2020-03-14 23 59 12 A single Nature's Promise Organic Red Delicious Apple core in the Franklin Farm section of Oak Hill, Fairfax County, Virginia.jpg",
+    "auteur": "Famartin",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:2020-03-14_23_59_12_A_single_Nature%27s_Promise_Organic_Red_Delicious_Apple_core_in_the_Franklin_Farm_section_of_Oak_Hill,_Fairfax_County,_Virginia.jpg"
+  },
+  "peelings": {
+    "fr": "épluchures",
+    "titre": "Kitchen food waste, vegetable peelings & coffee grounds in biodegradable bag.jpg",
+    "auteur": "Tek monde",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Kitchen_food_waste,_vegetable_peelings_%26_coffee_grounds_in_biodegradable_bag.jpg"
+  },
+  "eggshell": {
+    "fr": "coquille d'œuf",
+    "titre": "Eggshell 001.jpg",
+    "auteur": "H. Zell",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Eggshell_001.jpg"
+  },
+  "coffeegrounds": {
+    "fr": "marc de café",
+    "titre": "Coarsely grounded coffee beans in white bowl with intact roasted bean.png",
+    "auteur": "Alorin",
+    "licence": "CC BY 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Coarsely_grounded_coffee_beans_in_white_bowl_with_intact_roasted_bean.png"
+  },
+  "wiltedflowers": {
+    "fr": "fleurs fanées",
+    "titre": "Poppies bouquet 2017 G1.jpg",
+    "auteur": "George Chernilevsky",
+    "licence": "PUBLIC DOMAIN",
+    "source": "https://commons.wikimedia.org/wiki/File:Poppies_bouquet_2017_G1.jpg"
+  },
+  "deadleaves": {
+    "fr": "feuilles mortes",
+    "titre": "Autumn leaves in Vienna.jpg",
+    "auteur": "Florian Prischl",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Autumn_leaves_in_Vienna.jpg"
+  },
+  "diaper": {
+    "fr": "couche",
+    "titre": "Couche culotte Couche-culotte Jetable Diaper Nappy Disposable Windel Einweg Pañal Desechables bébé baby bebé 01.jpg",
+    "auteur": "Ip19216811",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Couche_culotte_Couche-culotte_Jetable_Diaper_Nappy_Disposable_Windel_Einweg_Pa%C3%B1al_Desechables_b%C3%A9b%C3%A9_baby_beb%C3%A9_01.jpg"
+  },
+  "tissue": {
+    "fr": "mouchoir",
+    "titre": "Crumpled tissue paper.jpg",
+    "auteur": "Uraniumneptuniumplutonium929394",
+    "licence": "CC0",
+    "source": "https://commons.wikimedia.org/wiki/File:Crumpled_tissue_paper.jpg"
+  },
+  "sponge": {
+    "fr": "éponge",
+    "titre": "Small yellow green sponge.jpg",
+    "auteur": "Jiří Sedláček",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Small_yellow_green_sponge.jpg"
+  },
+  "toothbrush": {
+    "fr": "brosse à dents",
+    "titre": "Toothbrush 20050716 004.jpg",
+    "auteur": "Jonas Bergsten",
+    "licence": "PUBLIC DOMAIN",
+    "source": "https://commons.wikimedia.org/wiki/File:Toothbrush_20050716_004.jpg"
+  },
+  "drinkingglass": {
+    "fr": "verre à boire",
+    "titre": "Bohemian Glass 08.jpg",
+    "auteur": "Kritzolina",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Bohemian_Glass_08.jpg"
+  },
+  "brokenplate": {
+    "fr": "assiette cassée",
+    "titre": "Broken Plate 2.jpg",
+    "auteur": "ProjectManhattan",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Broken_Plate_2.jpg"
   }
 }
