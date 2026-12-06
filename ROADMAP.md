@@ -227,8 +227,11 @@ en révision) ; Jade sur ses additions.
 
 ## À mesurer sur la tablette (`?fps`)
 
-Rien n'a encore été relevé sur la Tab A9+ : la Tour de Glace (une cinquantaine
-de modèles du paysage d'hiver), le Chœur, le petit train, le Puzzle à 48
+Rien n'a encore été relevé sur la Tab A9+ : la Tour de Glace (décor et tour
+fondus : au sol 45 appels de dessin au lieu de 99, à 31 blocs 51 au lieu de
+132 ; sur le PC ralenti ×4, le rendu côté processeur divisé par 1,7 à 2,4 ;
+plus de triangles, sans coût mesuré sur le GPU du PC — à vérifier sur
+l'Adreno), le Chœur, le petit train, le Puzzle à 48
 pièces, le Feu d'artifice pendant le bouquet, Cache-Cache la nuit
 et sur la carte ×4, la Ferme à construire pleine (36 pièces, 20 animaux), la
 Cuisine (gâteau plein, la pizza), Mon cartable à paillettes, la Tour Eiffel
