@@ -1,3 +1,4 @@
+/* @version 2026-12-06 09:01 */
 import type { Stage } from './three3d'
 import { loadModel, dotTex } from './three3d'
 import { decor, ring } from './scene3d'
@@ -17,9 +18,100 @@ import { decor, ring } from './scene3d'
      aurore boréale au sommet. C'est la seule récompense de la hauteur : rien
      ne se débloque, on voit seulement le ciel changer.
    Rien n'est posé devant la caméra ni derrière la tour à hauteur des blocs :
-   le décor ne gêne jamais la visée. */
+   le décor ne gêne jamais la visée.
+
+   FONDU pour la tablette (5/12) : une fois posé, le décor tient en quelques
+   maillages — les modèles du kit par secteur de 15° (une matière par sorte),
+   le chalet, la roche et la neige des montagnes, les collines : la scène de
+   la Tour passe de 130 maillages à 24 et de 51 matières à 12 (`fondre`). */
 
 type T3 = Stage['T']
+type Mesh = import('three').Mesh
+type Geo = import('three').BufferGeometry
+
+/** Fond les maillages posés sous `root` en UN maillage par matière
+    équivalente (`key`) : un appel de dessin (et un dans la passe d'ombre) au
+    lieu d'un par pièce. Les pièces quittent la scène ; le résultat est rangé
+    sous `root`, dans son repère, avec la matière de la première pièce.
+    Les pièces en miroir (les pignons du chalet, `scale.x = −1`) ont leurs
+    triangles retournés : three.js retourne lui-même un OBJET miroir
+    (`frontFaceCW`), une géométrie fondue doit le porter — sinon, en double
+    face (le kit Holiday), le shader croit voir l'envers et retourne la
+    normale : une face éteinte. */
+function fondre(T: T3, root: import('three').Object3D, key: (m: Mesh) => string): Mesh[] {
+  root.updateWorldMatrix(true, true)
+  const inv = new T.Matrix4().copy(root.matrixWorld).invert()
+  const parts = new Map<string, { m: Mesh; geos: Geo[] }>()
+  const dead: Mesh[] = []
+  root.traverse(o => {
+    const m = o as Mesh
+    const src = m.geometry
+    if (!m.isMesh || Array.isArray(m.material) || !src.index ||
+      !src.getAttribute('normal') || !src.getAttribute('uv')) return
+    const rel = new T.Matrix4().multiplyMatrices(inv, m.matrixWorld)
+    const g = new T.BufferGeometry()
+    for (const a of ['position', 'normal', 'uv']) g.setAttribute(a, src.getAttribute(a).clone())
+    g.setIndex(src.index.clone())
+    g.applyMatrix4(rel)
+    if (rel.determinant() < 0) {
+      const ix = g.index!.array
+      for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t }
+    }
+    const k = key(m)
+    const p = parts.get(k)
+    if (p) p.geos.push(g)
+    else parts.set(k, { m, geos: [g] })
+    dead.push(m)
+  })
+  for (const m of dead) m.parent?.remove(m)
+  // Les groupes des modèles, vidés, partent aussi
+  for (const c of [...root.children]) if (!(c as Mesh).isMesh && !c.children.length) root.remove(c)
+  const out: Mesh[] = []
+  for (const { m, geos } of parts.values()) {
+    const mesh = new T.Mesh(bout(T, geos), m.material)
+    mesh.castShadow = m.castShadow
+    mesh.receiveShadow = m.receiveShadow
+    root.add(mesh)
+    out.push(mesh)
+  }
+  return out
+}
+
+/** Les géométries (déjà dans le même repère) mises bout à bout. */
+function bout(T: T3, geos: Geo[]): Geo {
+  let nv = 0, ni = 0
+  for (const g of geos) { nv += g.getAttribute('position').count; ni += g.index!.count }
+  const pos = new Float32Array(nv * 3), nrm = new Float32Array(nv * 3), uv = new Float32Array(nv * 2)
+  const idx = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni)
+  let v = 0, i = 0
+  for (const g of geos) {
+    const P = g.getAttribute('position'), N = g.getAttribute('normal'), U = g.getAttribute('uv'), I = g.index!
+    for (let k = 0; k < P.count; k++) {
+      const a = (v + k) * 3
+      pos[a] = P.getX(k); pos[a + 1] = P.getY(k); pos[a + 2] = P.getZ(k)
+      nrm[a] = N.getX(k); nrm[a + 1] = N.getY(k); nrm[a + 2] = N.getZ(k)
+      uv[(v + k) * 2] = U.getX(k); uv[(v + k) * 2 + 1] = U.getY(k)
+    }
+    for (let k = 0; k < I.count; k++) idx[i + k] = I.getX(k) + v
+    v += P.count; i += I.count
+    g.dispose()
+  }
+  const out = new T.BufferGeometry()
+  out.setAttribute('position', new T.BufferAttribute(pos, 3))
+  out.setAttribute('normal', new T.BufferAttribute(nrm, 3))
+  out.setAttribute('uv', new T.BufferAttribute(uv, 2))
+  out.setIndex(new T.BufferAttribute(idx, 1))
+  out.computeBoundingSphere()
+  return out
+}
+
+/** Deux pièces du kit Holiday vont ensemble si leurs matières (clonées pour
+    être assombries) sont pareilles : la même image `colormap.png` pour tout
+    le kit, seule la teinte change (le chalet est plus sombre). */
+const kitKey = (m: Mesh) => {
+  const x = m.material as import('three').MeshStandardMaterial
+  return [x.color.getHexString(), x.roughness, x.metalness, x.side, x.transparent, x.opacity, !!x.map, x.vertexColors].join('|')
+}
 
 export interface Winter {
   /** À appeler à chaque image : fumée, lanternes, aurore. */
@@ -163,6 +255,8 @@ function cloudTex(T: T3) {
 
 function clouds(T: T3, tex: import('three').Texture) {
   const list: import('three').Sprite[] = []
+  // Une seule matière : l'heure les teinte tous pareil
+  const mat = new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false })
   const n = 8
   for (let i = 0; i < n; i++) {
     // Hauts et loin, de part et d'autre : jamais derrière la visée (la
@@ -171,14 +265,14 @@ function clouds(T: T3, tex: import('three').Texture) {
     const a = Math.PI * (1.5 + side * (0.12 + ((i >> 1) + Math.random() * 0.5) / (n / 2) * 0.3))
     if (side > 0 && a > Math.PI * 1.6 && a < Math.PI * 1.72) continue
     const r = 70 + Math.random() * 30
-    const s = new T.Sprite(new T.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, fog: false }))
+    const s = new T.Sprite(mat)
     const w = 16 + Math.random() * 12
     s.scale.set(w, w * 0.5, 1)
     s.position.set(Math.cos(a) * r, 16 + Math.random() * 16, Math.sin(a) * r)
     s.renderOrder = -6
     list.push(s)
   }
-  return list
+  return { list, mat }
 }
 
 /** Des montagnes en facettes, coiffées de neige, sur tout l'horizon. */
@@ -203,12 +297,14 @@ function mountains(T: T3, scene: import('three').Scene) {
     peak.add(cap)
     g.add(peak)
   }
+  fondre(T, g, m => (m.material as import('three').Material).uuid)
   scene.add(g)
 }
 
 /** Des collines de neige douces entre la tour et les montagnes. */
 function hills(T: T3, scene: import('three').Scene, snowMat: import('three').Material) {
   const geo = new T.SphereGeometry(1, 28, 14, 0, Math.PI * 2, 0, Math.PI / 2)
+  const g = new T.Group()
   for (const [x, z, s, h] of [
     [-34, -38, 16, 3.2], [8, -50, 20, 4], [42, -28, 15, 2.8], [48, 10, 17, 3.4],
     [26, 44, 16, 3], [-20, 46, 18, 3.6], [-50, 8, 17, 3.2], [-44, -14, 12, 2.2]
@@ -217,8 +313,11 @@ function hills(T: T3, scene: import('three').Scene, snowMat: import('three').Mat
     m.scale.set(s, h, s * 0.8)
     m.position.set(x, -0.2, z)
     m.receiveShadow = true
-    scene.add(m)
+    g.add(m)
   }
+  fondre(T, g, () => 'neige')
+  geo.dispose()
+  scene.add(g)
 }
 
 /* ---- Le chalet : grille de 2 × 2 cases (une case = 1 unité Kenney) ----
@@ -294,8 +393,8 @@ export function winterScene(stage: Stage, o: {
   const au = aurora(T)
   scene.add(au.m)
   const cTex = stage.keep(cloudTex(T))
-  const cloudList = clouds(T, cTex)
-  cloudList.forEach(c => scene.add(c))
+  const cloudSet = clouds(T, cTex)
+  cloudSet.list.forEach(c => scene.add(c))
 
   // Tourné vers la caméra de la Tour (qui regarde −z depuis z ≈ 8)
   const faceCam = (x: number, z: number) => Math.atan2(-x, 8 - z)
@@ -338,7 +437,7 @@ export function winterScene(stage: Stage, o: {
   Promise.all([
     decor(stage, [...treeItems, ...spots]),
     cabin(T)
-  ]).then(([, cab]) => {
+  ]).then(([deco, cab]) => {
     if (!stage.alive) return
     const house = cab.obj
     house.scale.setScalar(CABIN.s)
@@ -347,14 +446,36 @@ export function winterScene(stage: Stage, o: {
     scene.add(house)
     house.updateMatrixWorld(true)
     smoke.from.copy(cab.chimney).applyMatrix4(house.matrixWorld)
+    // Une cinquantaine de modèles et une vingtaine de pièces du chalet : tous
+    // tirés du kit Holiday, la même image et la même matière (assombrie d'un
+    // cran de plus pour le chalet) → une matière, une texture. Le décor est
+    // fondu par secteur de 15° vu de la caméra : three.js écarte encore ce
+    // qui sort du champ (comme les modèles un par un avant) ; le chalet, lui,
+    // tient en un maillage
+    const at = new T.Vector3()
+    const secteur = (m: Mesh) => {
+      at.setFromMatrixPosition(m.matrixWorld)
+      return Math.floor(Math.atan2(at.x, 8.4 - at.z) / (Math.PI / 12))
+    }
+    const kits = fondre(T, deco, m => `${kitKey(m)}|${secteur(m)}`)
+    // Une matière par sorte (les sapins tels quels, le reste assombri), la même dans tous les secteurs
+    const sortes = new Map<string, import('three').Material>()
+    for (const k of kits) {
+      const mat = sortes.get(kitKey(k))
+      if (mat) k.material = mat
+      else sortes.set(kitKey(k), k.material as import('three').Material)
+    }
+    const [chalet] = fondre(T, house, kitKey)
+    if (kits.length && chalet) (chalet.material as import('three').MeshStandardMaterial).map = (kits[0].material as import('three').MeshStandardMaterial).map
     glows.forEach(g => { g.visible = true })
-  }).catch(() => { /* sans décor, le jeu tourne */ })
+  }).catch(err => console.error('[icetower] décor :', err))
 
   // Halos chauds des lanternes (le haut de la lanterne, là où est la flamme)
   const halo = dotTex(T, '#FFD58A')
   stage.keep(halo)
+  const glowMat = new T.SpriteMaterial({ map: halo, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending })
   const glows = LANTERNS.map(([x, z]) => {
-    const s = new T.Sprite(new T.SpriteMaterial({ map: halo, transparent: true, opacity: 0.55, depthWrite: false, blending: T.AdditiveBlending }))
+    const s = new T.Sprite(glowMat)
     s.position.set(x, 1.62, z)
     s.scale.setScalar(0.5)
     s.visible = false   // allumés quand les lanternes sont arrivées
@@ -396,13 +517,12 @@ export function winterScene(stage: Stage, o: {
       scene.environmentIntensity = a.env + (b.env - a.env) * t
       const cloud = mixHex(a.cloud, b.cloud, t, new T.Color())
       const night = Math.max(0, Math.min(1, (k - 0.62) / 0.33))
-      cloudList.forEach(c => {
-        const m = c.material as import('three').SpriteMaterial
-        m.color.copy(cloud)
-        m.opacity = 1 - night * 0.55   // la nuit, ils s'effacent devant l'aurore
-      })
-      starPts.forEach(p => { (p.material as import('three').PointsMaterial).opacity = night })
+      cloudSet.mat.color.copy(cloud)
+      cloudSet.mat.opacity = 1 - night * 0.55   // la nuit, ils s'effacent devant l'aurore
+      // Étoiles et lune : pas dessinées tant qu'elles sont transparentes (le jour)
+      starPts.forEach(p => { (p.material as import('three').PointsMaterial).opacity = night; p.visible = night > 0 })
       ;(mn.s.material as import('three').SpriteMaterial).opacity = night
+      mn.s.visible = night > 0
       au.u.uAlpha.value = Math.max(0, Math.min(1, (k - 0.8) / 0.2)) * 0.9
       au.m.visible = au.u.uAlpha.value > 0
       glowK = 1 + Math.max(0, (k - 0.4) / 0.6) * 1.6
@@ -413,8 +533,8 @@ export function winterScene(stage: Stage, o: {
       glows.forEach((g, i) => {
         const f = 0.85 + Math.sin(t * 5.3 + i * 1.7) * 0.06 + Math.sin(t * 11 + i) * 0.04
         g.scale.setScalar(0.5 * f * (0.8 + glowK * 0.35))
-        ;(g.material as import('three').SpriteMaterial).opacity = Math.min(1, 0.45 * glowK)
       })
+      glowMat.opacity = Math.min(1, 0.45 * glowK)
     }
   }
   out.setDusk(0)
