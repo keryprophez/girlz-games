@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-05 15:16 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -92,6 +92,24 @@ const STAGE = {
       await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
     },
     after: 300, zoom: 1.08, cy: 0.5
+  },
+  // Le Pont du tracteur : une rivière de 4, un pont en treillis, le tracteur au milieu
+  pont: {
+    ready: () => window.__pnt && window.__pnt.phase === 'build', wait: 1200,
+    act: async p => {
+      await p.evaluate(() => {
+        const P = window.__pnt
+        P.river(4, 8)
+        const spans = Array.from({ length: 4 }, (_, k) => [[0, k], [0, k + 1]])
+        for (let k = 0; k < 4; k++) spans.push([[0, k], [-1, k]], [[0, k + 1], [-1, k]])
+        for (let k = 0; k < 3; k++) spans.push([[-1, k], [-1, k + 1]])
+        P.build(spans)
+        P.go()
+      })
+      await p.waitForFunction(() => window.__pnt.tractorX > 1.7, null, { timeout: 120000, polling: 100 }).catch(() => {})
+      await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
+    },
+    after: 300, zoom: 1.1, cy: 0.52
   },
   // La Cuisine : la pizza et le gâteau, côte à côte sur la tuile
   cuisine: { variants: ['pizza', 'gateau'] },
