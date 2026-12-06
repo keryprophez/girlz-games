@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:05 */
+/* @version 2026-12-06 09:03 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -477,7 +477,26 @@ export const BADGE: Record<string, string> = {
     <circle cx="35" cy="31" r="3.8" fill="none" stroke="${C.sun}" stroke-width="1.6"/>
     <circle cx="24" cy="19.5" r="4.6" fill="#AEB8C2"/>
     <circle cx="24" cy="19.5" r="4.6" fill="none" stroke="#6E7882" stroke-width="1"/>
-    <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`)
+    <circle cx="22.4" cy="17.8" r="1.6" fill="${C.white}"/>`),
+
+  /* Le Pont du tracteur (5/12) : deux berges, la rivière, un pont de planches
+     en triangles, le petit tracteur rouge dessus, son godet plein de foin */
+  pont: svg(`
+    <path d="M2 24h9.5l1 22H2zM46 24h-9.5l-1 22H46z" fill="#8A5A34"/>
+    <path d="M2 22h10v3H2zM36 22h10v3H36z" fill="${C.meadowDark}"/>
+    <rect x="12" y="37" width="24" height="9" fill="${C.sky}"/>
+    <path d="M13 39.5h22" stroke="${C.white}" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+    <path d="M12.5 26 18 33.5 24 26l6 7.5 5.5-7.5M18 33.5h12" fill="none" stroke="${C.woodDark}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="10" y="22.4" width="28" height="3.6" rx="1" fill="${C.wood}"/>
+    <circle cx="18" cy="33.5" r="1.4" fill="#4A4F57"/><circle cx="30" cy="33.5" r="1.4" fill="#4A4F57"/>
+    <rect x="15" y="9" width="6.5" height="7" rx="1" fill="${C.coralDark}"/>
+    <rect x="16.2" y="10.3" width="4" height="3.4" rx=".6" fill="${C.ice}"/>
+    <rect x="15" y="14.5" width="13" height="5" rx="1.6" fill="${C.coral}"/>
+    <path d="M27 15.5l4.5 2" stroke="${C.mangoDark}" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M30.5 14.5h5l-.8 5.2h-4.2z" fill="${C.mango}"/>
+    <path d="M31 14.6c.8-1.6 3.4-1.8 4.3 0z" fill="${C.sun}"/>
+    <circle cx="18" cy="19.2" r="3.3" fill="${C.ink}"/><circle cx="18" cy="19.2" r="1.3" fill="${C.sun}"/>
+    <circle cx="26.2" cy="20.4" r="2.1" fill="${C.ink}"/><circle cx="26.2" cy="20.4" r=".8" fill="${C.sun}"/>`)
 }
 
 /** Les trois univers de l'accueil, dessinés eux aussi. */

@@ -1,4 +1,4 @@
-/* @version 2026-12-05 14:11 */
+/* @version 2026-12-06 09:03 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -2757,3 +2757,28 @@ body.playing .po-card{max-width:880px;}
 .dm-wrap:not([data-phase="make"]) .dm-tools,.dm-wrap:not([data-phase="make"]) .dm-pal,.dm-wrap:not([data-phase="make"]) .dm-tiroir,
 .dm-wrap:not([data-phase="make"]) .dm-me,.dm-wrap:not([data-phase="make"]) .dm-reset{opacity:0;pointer-events:none;}
 .dm-wrap[data-phase="relever"] .dm-big{opacity:.5;pointer-events:none;}
+
+/* ===== Le Pont du tracteur (5/12) ===== */
+.pnt-arena{position:relative;padding:0;overflow:hidden;background:#9ED4F2;touch-action:none;}
+.pnt-arena [hidden]{display:none !important;}
+.pnt-scene{position:absolute;inset:0;}
+.pnt-scene canvas{display:block;width:100%;height:100%;}
+.pnt-dots{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;}
+/* La pile de planches : on les compte en images, les posées en creux */
+.pnt-pilebox{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:14px;z-index:4;display:flex;align-items:flex-end;padding:10px 14px 8px;
+  border-radius:24px;background:rgba(255,253,246,.9);backdrop-filter:blur(6px);box-shadow:var(--e2);pointer-events:none;transition:opacity .25s;}
+.pnt-pilebox.off{opacity:0;}
+.pnt-pilebox.empty{animation:pntEmpty .45s ease;}
+@keyframes pntEmpty{25%{transform:translateX(-7px);}50%{transform:translateX(7px);}75%{transform:translateX(-4px);}}
+.pnt-pile{display:flex;gap:5px;align-items:flex-end;}
+.pnt-pl{display:block;width:20px;height:62px;}
+.pnt-pl svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 0 rgba(0,0,0,.15));}
+.pnt-pl.used{opacity:.22;filter:grayscale(1);}
+.pnt-pl.used svg{filter:none;}
+.pnt-goitem{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:14px;z-index:4;}
+.pnt-go{width:clamp(64px,7.5vw,88px);height:clamp(64px,7.5vw,88px);border-radius:50%;border:none;cursor:pointer;display:grid;place-items:center;padding:0;
+  background:#B9C2B0;color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.18);transition:background .2s,transform .12s;}
+.pnt-go .ico{width:52%;height:52%;}
+.pnt-go.on{background:linear-gradient(160deg,#6EDB8A,#3FA45E);box-shadow:0 5px 0 rgba(0,0,0,.18),0 0 0 6px rgba(255,255,255,.7);animation:pntGo 1.6s ease-in-out infinite;}
+@keyframes pntGo{50%{transform:scale(1.08);}}
+.pnt-go:active{transform:translateY(3px) scale(.94);}

@@ -1,3 +1,4 @@
+/* @version 2026-12-05 15:57 */
 /* LES PERLES À REPASSER EN 3D (30/09) — la plaque à picots, les perles, les
    pots, l'axe lumineux et le fer qui les fait fondre. Né avec les Perles
    Miroir (`games/mirror.ts`), pensé pour le futur Atelier des bijoux
@@ -662,6 +663,10 @@ export function ironModel(T: T3, L: number) {
 export interface Ironing {
   /** Avance l'animation ; renvoie true quand tout est fini (fer et papier partis). */
   update(dt: number): boolean
+  /** Remet le repassage au début, fer et papier cachés. Un seul fer pour
+      toutes les manches (les Perles Miroir, 5/12) : refait à chaque fois, il
+      reconstruisait ses formes et recompilait ses rendus en pleine partie. */
+  reset(): void
   dispose(): void
 }
 
@@ -796,6 +801,12 @@ export function ironing(T: T3, board: Pegboard, o: {
       }
       if (t >= T_END) { paper.visible = false; iron.group.visible = false; return true }
       return false
+    },
+    reset() {
+      t = 0; steamT = 0; sizzleT = 0; landed = false; lifted = false; melt = 0
+      paperMat.opacity = 0.66
+      paper.visible = false
+      iron.group.visible = false
     },
     dispose() {
       iron.dispose()
