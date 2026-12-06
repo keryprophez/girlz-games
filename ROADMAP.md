@@ -13,22 +13,23 @@ jeu par itération, livré, joué, capturé.
 
 ---
 
-## Le catalogue — 40 jeux
+## Le catalogue — 42 jeux
 
 | Univers | Jeux |
 |---|---|
-| **Jouer** (12) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille |
+| **Jouer** (13) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille · Le Pont du tracteur |
 | **Apprendre** (13) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Le Tri des déchets · Les Échecs |
-| **Créer** (15) — pas de note | Habille-toi · Les Bijoux · Petit Piano · Feu d'Artifice · L'Atelier · La Cuisine (pizza ou gâteau) · L'Animal qui répète · La Ferme à construire · Mon cartable · Les Monuments · La Poterie · Le Château de sable · L'Aquarium · Le Salon de coiffure · Le Courrier |
+| **Créer** (16) — pas de note | Habille-toi · Les Bijoux · Petit Piano · Feu d'Artifice · L'Atelier · La Cuisine (pizza ou gâteau) · L'Animal qui répète · La Ferme à construire · Mon cartable · Les Monuments · La Poterie · Le Château de sable · L'Aquarium · Le Salon de coiffure · La Cascade de Dominos · Le Courrier |
 
 **Archivés** (le code, l'affiche et le bot sont gardés, plus aucune tuile ;
 les filles n'aiment pas) : Le Flipper · 1, 2, 3… Soleil !
 
 Jeux en vraie 3D : la Tour, Cache-Cache, Labyrinthe, Puzzle,
-Memory, le Chœur, Perles Miroir, les Différences, la Bille, l'Espace,
+Memory, le Chœur, Perles Miroir, les Différences, la Bille, le Pont, l'Espace,
 Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, le Tri des déchets, les Échecs, Habille-toi, les
 Bijoux, la Cuisine, l'Animal qui répète, la Ferme à construire, Mon cartable,
-les Monuments, la Poterie, le Château de sable, l'Aquarium.
+les Monuments, la Poterie, le Château de sable, l'Aquarium, la Cascade de
+Dominos.
 
 ---
 
@@ -190,7 +191,7 @@ le timbre), la boîte aux lettres de sa sœur, son drapeau. Conception et plan :
    PC : le délai réel, la clochette, la place de la carte dans les jeux à
    outils en haut à droite.
 6. ✅ **Les photos des créations dans les lettres** (plan validé : « Oui,
-   validé ») : la photo de chacune des sept créations part en ligne en grand
+   validé ») : la photo de chacune des créations part en ligne en grand
    dès qu'on la quitte (R2, sous `creations/` : la règle 3 élargie aux
    photos ; les créations restent sur l'appareil) ; une création vide n'a pas
    de photo, la poubelle l'efface. Dans « Coller », l'onglet « Créations » :
@@ -225,13 +226,36 @@ et Découvre, on ne comprenait pas ce qu'on faisait.
 parties de suite (la table qu'elle apprend doit revenir souvent, les autres
 en révision) ; Jade sur ses additions.
 
+## Le Pont du tracteur (Jouer) — plan validé : « Oui, lot 1 »
+
+Un vrai jeu de construction physique : le tracteur de la ferme traverse une
+rivière sur un pont posé planche par planche (conception et plan dans
+`docs/superpowers/`).
+
+1. ✅ **Lot 1** : le treillis en triangles, la pose au doigt (d'une cheville
+   tenue vers une voisine, un toucher rend la planche), la vraie physique
+   (cannon-es : goupilles, ressorts de flexion, rupture progressive) ; six
+   rivières de plus en plus larges, la pile comptée en images, un cœur par
+   pont cassé (le pont revient tel qu'il était), le « presque » (l'animal
+   sue à grosses gouttes ; jamais un cœur, ce sont les vies), l'outro,
+   les trois niveaux ; vignette, affiche, main, bot.
+2. ⬜ **Lot 2** (sur demande du père) : un rocher au milieu pour les rivières
+   de 6 à 8 planches, les cordes, la charrette chargée (plus lourde), la
+   courbure dessinée dans la planche.
+
+À voir sur la tablette : le geste au doigt (le rayon de prise d'une
+cheville, un tiers de planche ; un doigt qui la rate un peu et glisse en
+tire quand même la planche), la lisibilité des couleurs de force, la fluidité
+pendant une traversée de 16 planches.
+
 ## À mesurer sur la tablette (`?fps`)
 
 Rien n'a encore été relevé sur la Tab A9+ : la Tour de Glace (une cinquantaine
 de modèles du paysage d'hiver), le Chœur, le petit train, le Puzzle à 48
 pièces, le Feu d'artifice pendant le bouquet, Cache-Cache la nuit
 et sur la carte ×4, la Ferme à construire pleine (36 pièces, 20 animaux), la
-Cuisine (gâteau plein, la pizza), Mon cartable à paillettes, la Tour Eiffel
+Cuisine (gâteau plein, la pizza), la Cascade de Dominos (la vague fluide avec
+la table pleine, 200 dominos), Mon cartable à paillettes, la Tour Eiffel
 des Monuments, les Bijoux (plaque pleine, douze pots), Perles Miroir (144
 perles), et les sept du 27/10 encore là — surtout le Jeu des différences (deux fermes ;
 ce qu'elles ont d'identique est dessiné une fois en double et l'ombre est
@@ -266,6 +290,30 @@ bots), les dessins gagnent (171 → 103 ms) mais les formes du jeu perdent
 voix sur la tablette, le premier vrai dessin de Devine mon dessin et de Mon
 dessin prend vie (puis régler les consignes sur de vrais dessins).
 
+## La Cascade de Dominos (Créer) — plan validé : « telle que sur les maquettes », « avec le Courrier »
+
+L'idée du lot de Gemini, refaite sans son coup de pouce : la chute est la
+vraie physique (cannon-es), un trou dans la ligne l'arrête pour de bon.
+Conception et plan : `docs/superpowers/`.
+
+1. ✅ **Construire** : tracer au doigt (un domino tous les 0,45 m, la ligne
+   continuée depuis son bout), un toucher pour un domino seul, la palette
+   (l'arc-en-ciel puis sept couleurs), les clochettes d'or, les dix bêtes de
+   la ferme, trois motifs (spirale, cœur, vague) qui tombent chacun en
+   entier, la gomme, Annuler (30 gestes), deux doigts qui tournent la table ;
+   200 dominos au plus.
+2. ✅ **La vague** : Pousser (ou un toucher sur le premier, celui du fanion),
+   la caméra qui suit le front, le « tac » du bois, la mélodie des
+   clochettes, la bête touchée qui saute et pousse son cri ; à la fin, la
+   caméra remonte et, si tout est tombé, les confettis ; Relever rembobine
+   comme un film à l'envers.
+3. ✅ **Une table par fille** (`core/mine.ts`) et la huitième création dont
+   la photo part en ligne pour le Courrier ; quittée en pleine chute, elle
+   est gardée debout.
+4. ⬜ **À voir sur la tablette** : la vague fluide avec la table pleine
+   (`?fps`), le tracé au doigt d'une enfant de 6 ans (l'écart de 0,45 m, le
+   toucher sur le premier), le volume des « tac ».
+
 ## Idées en attente (ni faites ni refusées)
 
 - **Partage** dans le Potager : la division avec les lapins, le reste que le
@@ -294,8 +342,6 @@ décision du père :
 - **Le Goûter** (fractions, Apprendre) : à refaire si les fractions sont
   voulues — la main y montrait la réponse, le partage se gagnait seul. Pose
   aussi la question du « seul jeu de calcul ».
-- **Cascade de Dominos** (Créer) : base saine, une dizaine de corrections
-  (double toucher, émojis, « Annuler », physique après la chute).
 - **Passes de fluidité** (Différences, Perles Miroir, Tour de Glace, décor
   instancié) : seulement pour un jeu qui rame vraiment au `?fps`.
 - Déconseillés : les modes « à deux » du Puzzle et de Cache-Cache (les jeux à

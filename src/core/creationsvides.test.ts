@@ -1,4 +1,4 @@
-/* @version 2026-12-04 19:12 */
+/* @version 2026-12-05 11:05 */
 import { describe, expect, it } from 'vitest'
 import { cleSauvegarde, creationVide } from './creationsvides'
 import { freshPot, packPot } from './pottery'
@@ -17,12 +17,12 @@ describe('la sauvegarde de chaque création', () => {
   })
 
   it('aucune sauvegarde : vide (sauf le Salon, jamais vide)', () => {
-    for (const id of ['construire', 'cartable', 'monuments-eiffel', 'poterie', 'chateau', 'aquarium']) expect(creationVide(id, null), id).toBe(true)
+    for (const id of ['construire', 'cartable', 'monuments-eiffel', 'poterie', 'chateau', 'aquarium', 'dominos']) expect(creationVide(id, null), id).toBe(true)
     expect(creationVide('coiffure', null)).toBe(false)
   })
 
   it('une sauvegarde illisible : pleine (dans le doute, la photo part)', () => {
-    for (const id of ['construire', 'cartable', 'monuments-eiffel', 'poterie', 'chateau', 'aquarium', 'coiffure']) expect(creationVide(id, '{abîmé'), id).toBe(false)
+    for (const id of ['construire', 'cartable', 'monuments-eiffel', 'poterie', 'chateau', 'aquarium', 'coiffure', 'dominos']) expect(creationVide(id, '{abîmé'), id).toBe(false)
   })
 
   it('la Ferme à construire : ni animal, ni chemin, ni clôture', () => {
@@ -59,6 +59,12 @@ describe('la sauvegarde de chaque création', () => {
     expect(creationVide('aquarium', j(packTank([], [])))).toBe(true)
     expect(creationVide('aquarium', j(packTank([{ d: 1, s: [{ c: '#FF8800', w: 4, p: [0, 0, 10, 10] }] }], [])))).toBe(false)
     expect(creationVide('aquarium', j(packTank([], [{ k: 'algue', x: 0, z: 0, r: 0 }])))).toBe(false)
+  })
+
+  it('la Cascade de Dominos : ni domino ni bête', () => {
+    expect(creationVide('dominos', j({ v: 1, d: [], a: [] }))).toBe(true)
+    expect(creationVide('dominos', j({ v: 1, d: [[0, 0, 0, 2, 0]], a: [] }))).toBe(false)
+    expect(creationVide('dominos', j({ v: 1, d: [], a: [['cow', 1, 1, 0]] }))).toBe(false)
   })
 
   it('Mon cartable et le Salon : une sauvegarde, une création (le cartable de départ est un vrai cartable)', () => {

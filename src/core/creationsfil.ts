@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:33 */
+/* @version 2026-12-05 11:05 */
 /* LE FIL des créations en ligne (4/12, choisi par le père : la troisième
    exception de la règle 3 élargie aux PHOTOS des créations) : la forme d'une
    photo de création telle qu'elle passe entre l'app et le Worker, ses clés
@@ -16,7 +16,7 @@ export type Taille = 'petite' | 'grande'
 const MONUMENTS = ['eiffel', 'pyramide', 'goldengate', 'pise', 'chateau', 'taj', 'bigben', 'moai']
 /** Les créations permises, dans l'ordre de la bande du Courrier. */
 export const CREATIONS: readonly string[] = [
-  'construire', 'cartable', ...MONUMENTS.map(m => 'monuments-' + m), 'poterie', 'chateau', 'aquarium', 'coiffure'
+  'construire', 'cartable', ...MONUMENTS.map(m => 'monuments-' + m), 'poterie', 'chateau', 'aquarium', 'coiffure', 'dominos'
 ]
 export const QUI_CREATION: readonly string[] = ['jade', 'joyce']
 export const TAILLES: readonly string[] = ['petite', 'grande']

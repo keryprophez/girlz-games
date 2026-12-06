@@ -1,4 +1,4 @@
-/* @version 2026-12-04 17:55 */
+/* @version 2026-12-05 11:05 */
 import { sfx } from '../core/sfx'
 import { FARM, FARM_MORE } from '../core/critters'
 import { critterPortraits } from '../core/portraits'
@@ -46,7 +46,7 @@ const FORMES = ['coeur', 'etoile'].flatMap(f => ['#E8414F', '#FFA94D', '#FFD43B'
 const THEMES: [Theme, string][] = [['ferme', 'Ferme'], ['monde', 'Animaux'], ['oiseaux', 'Oiseaux'], ['mer', 'Mer'], ['betes', 'Petites bêtes'], ['nature', 'Nature'], ['espace', 'Espace'], ['fruits', 'Fruits'], ['desserts', 'Gourmandises']]
 const UNDO = 12
 /** Les jeux de création, dans l'ordre de Créer (leurs affiches : la bande sans création). */
-const JEUX_CREATION = ['farmbuild', 'cartable', 'monuments', 'poterie', 'chateau', 'aquarium', 'coiffure']
+const JEUX_CREATION = ['farmbuild', 'cartable', 'monuments', 'poterie', 'chateau', 'aquarium', 'coiffure', 'dominos']
 const affiche = (id: string) => import.meta.env.BASE_URL + 'assets/affiches/' + id + '.webp'
 
 /** Les animaux de la ferme en images (rendus une fois, gardés sur le disque). */

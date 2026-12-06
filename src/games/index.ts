@@ -1,4 +1,4 @@
-/* @version 2026-12-05 20:47 */
+/* @version 2026-12-06 09:36 */
 import type { GameDef } from '../core/types'
 import { memory } from './memory'
 import { intrus } from './intrus'
@@ -33,6 +33,7 @@ import { poterie } from './poterie'
 import { chateau } from './chateau'
 import { aquarium } from './aquarium'
 import { coiffure } from './coiffure'
+import { dominos } from './dominos'
 import { tracteur } from './tracteur'
 import { geoplan } from './geoplan'
 import { tri } from './tri'
@@ -40,14 +41,15 @@ import { bille } from './bille'
 import { differences } from './differences'
 import { echecs } from './echecs'
 import { courrier } from './courrier'
+import { pont } from './pont'
 
 export const GAMES: GameDef[] = [
   icetower, ninja, hideseek, drawguess, maze, taquin, memory, simonGame,
   connect4,
   clock, potager, market, intrus, geoGame, space, patterns, mirror, letters, sentences,
   dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
-  poterie, chateau, aquarium, coiffure, tracteur, geoplan, echecs, courrier,
-  bille, differences, tri
+  poterie, chateau, aquarium, coiffure, dominos, tracteur, geoplan, echecs, courrier,
+  bille, differences, pont, tri
 ]
 
 /* L'accueil est découpé en trois univers. Chaque jeu vit dans
@@ -78,7 +80,7 @@ export const WORLDS: { id: string; label: string; icon: string; games: GameDef[]
     games: [
       icetower, ninja, hideseek, drawguess,
       maze, taquin, memory, simonGame, connect4, mirror,
-      differences, bille
+      differences, bille, pont
     ]
   },
   {
@@ -89,7 +91,7 @@ export const WORLDS: { id: string; label: string; icon: string; games: GameDef[]
     id: 'creer', label: 'Créer', icon: '🎨',
     games: [
       dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
-      poterie, chateau, aquarium, coiffure, courrier
+      poterie, chateau, aquarium, coiffure, dominos, courrier
     ]
   }
 ]

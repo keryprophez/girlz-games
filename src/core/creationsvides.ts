@@ -1,8 +1,9 @@
-/* @version 2026-12-04 19:12 */
+/* @version 2026-12-05 11:05 */
 import type { Who } from './mine'
 import { isBlank, readPot } from './pottery'
 import { unpackSand } from './sand'
 import { readTank } from './fishtank'
+import { estVide, lire } from './dominos'
 
 /* Une création vide d'après sa sauvegarde, telle que chaque jeu la relit
    (le même critère qu'à sa sortie, où une création vide n'a pas de photo en
@@ -42,6 +43,7 @@ export function creationVide(id: string, json: string | null): boolean {
     const t = readTank(v)
     return !t.fish.length && !t.deco.length
   }
+  if (id === 'dominos') return estVide(lire(v))
   // Mon cartable : son cartable de départ est déjà un cartable
   return false
 }
