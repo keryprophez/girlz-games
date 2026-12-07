@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:39 */
+/* @version 2026-12-07 14:29 */
 // LE COURRIER EN LIGNE (26/11, choisi par le père : troisième exception de la
 // règle 3) : les lettres que Jade et Joyce s'envoient, gardées sur le compte
 // Cloudflare `tld83` — le texte dans D1 (`girlz-games-courrier`, lisible dans
@@ -21,6 +21,8 @@
 //   leur contenu, que chaque appareil ouvert demande toutes les 15 s (la carte
 //   « Nouveau message de… », src/core/facteur.ts). Un index (migration 0002)
 //   leur fait lire ces quelques lignes, jamais toute la table.
+// - TOUTES (7/12) : la page du père (/admin) lit toutes les lettres, jetées
+//   comprises, et leurs fichiers par la route de l'app. Elle n'écrit rien.
 import {
   cleDe, fichiersDe, ID, lireArrivee, lireLettre, lirePrefs, MAX_LETTRE_OCTETS, MAX_CREATION_OCTETS, MAX_PEINTURE, MAX_VOIX_OCTETS, nomFichier,
   rang, texteDe, type EtatFil
@@ -68,18 +70,28 @@ interface Ligne {
   papier: string; env: string | null; objets: string; peinture: string | null; version: number
 }
 
+/** Les lignes relues par le fil. Une ligne illisible (abîmée à la main dans la console) est sautée, jamais une erreur. */
+const relire = (results: Ligne[]) => results.flatMap(r => {
+  try {
+    const l = lireLettre({ ...r, env: r.env === null ? null : JSON.parse(r.env), objets: JSON.parse(r.objets) }, r.id)
+    return l ? [l] : []
+  } catch {
+    return []
+  }
+})
+
 async function liste(db: D1Database): Promise<Response> {
   const { results } = await db.prepare('SELECT * FROM lettres WHERE jetee = 0 ORDER BY cree').all<Ligne>()
-  // Une ligne illisible (abîmée à la main dans la console) est sautée, jamais une erreur
-  const lettres = results.flatMap(r => {
-    try {
-      const l = lireLettre({ ...r, env: r.env === null ? null : JSON.parse(r.env), objets: JSON.parse(r.objets) }, r.id)
-      return l ? [l] : []
-    } catch {
-      return []
-    }
-  })
-  return json({ lettres })
+  return json({ lettres: relire(results) })
+}
+
+/** La page du père (/admin, 7/12) : TOUTES les lettres, jetées comprises (leurs id dans `jetees`).
+    Lecture seule : rien n'y change l'état d'une lettre. */
+async function toutes(db: D1Database): Promise<Response> {
+  const { results } = await db.prepare('SELECT * FROM lettres ORDER BY cree').all<Ligne & { jetee: number }>()
+  const lettres = relire(results)
+  const lues = new Set(lettres.map(l => l.id))
+  return json({ lettres, jetees: results.filter(r => r.jetee && lues.has(r.id)).map(r => r.id) })
 }
 
 async function arrivees(db: D1Database): Promise<Response> {
@@ -185,6 +197,7 @@ export async function courrier(request: Request, url: URL, env: CourrierEnv): Pr
   const seule = (permise: string, fn: () => Promise<Response>) => (m === permise ? fn() : vide(405, { allow: permise }))
   if (p[0] === 'lettres' && p.length === 1) return seule('GET', () => liste(db))
   if (p[0] === 'arrivees' && p.length === 1) return seule('GET', () => arrivees(db))
+  if (p[0] === 'toutes' && p.length === 1) return seule('GET', () => toutes(db))
   if (p[0] === 'lettres' && p.length === 2) return seule('PUT', () => ecrire(request, db, r2, p[1]))
   if (p[0] === 'lettres' && p.length === 3 && p[2] === 'jeter') return seule('POST', () => jeter(db, p[1]))
   if (p[0] === 'fichiers' && p[1] === 'lettres' && p.length === 4) {

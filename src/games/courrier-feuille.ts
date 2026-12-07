@@ -1,4 +1,4 @@
-/* @version 2026-12-05 11:05 */
+/* @version 2026-12-07 14:29 */
 import { sfx } from '../core/sfx'
 import { FARM, FARM_MORE } from '../core/critters'
 import { critterPortraits } from '../core/portraits'
@@ -105,8 +105,9 @@ export function habiller(el: HTMLElement, o: Objet, couleur: string, curseur: nu
   else el.innerHTML = barresHTML(o, couleur)
   poser(el, o)
 }
-/** Une voix touchée : elle joue (ou se tait), ses barres s'allument. */
-export function ecouter(el: HTMLElement, s: Son) {
+/** Une voix touchée : elle joue (ou se tait), ses barres s'allument. La musique reprend
+    ensuite (`musique` : null, elle ne reprend pas : la page du père). */
+export function ecouter(el: HTMLElement, s: Son, musique: string | null = 'meadow') {
   const b = el.querySelector<HTMLElement>('.voix-b')
   if (!b) return
   if (b.classList.contains('on')) { taire(); return }
@@ -119,7 +120,7 @@ export function ecouter(el: HTMLElement, s: Son) {
     if (p < 0 && !joue && son) b.classList.add('casse')
     b.classList.toggle('on', p >= 0)
     barres.forEach((x, i) => x.classList.toggle('lu', p >= 0 && i / barres.length <= p))
-  }, { musique: 'meadow' })
+  }, musique ? { musique } : {})
 }
 
 /** Pose le dessin gardé sur le canvas ; rend vrai s'il a pu être décodé. */
@@ -631,8 +632,9 @@ export function ecrire(hote: HTMLElement, x: Contexte, l0: Lettre, o: { envoyer(
 /* ---------- La feuille lue ---------- */
 
 /** La feuille en lecture : toucher une voix la joue, toucher un texte le fait lire (`dire`), toucher
-    une création l'ouvre en grand. Rend ce qui la referme (la vue en grand, les images libérées). */
-export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void } = {}): () => void {
+    une création l'ouvre en grand. Rend ce qui la referme (la vue en grand, les images libérées).
+    `sansMusique` : la musique ne reprend pas après une voix (la page du père, /admin). */
+export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void; sansMusique?: boolean } = {}): () => void {
   const images = new Images()
   let grand: HTMLElement | null = null
   const fermerGrand = () => { grand?.remove(); grand = null }
@@ -656,7 +658,7 @@ export function lire(hote: HTMLElement, l: Lettre, o: { dire?(t: string): void }
   for (const ob of l.objets) {
     const el = document.createElement('div')
     habiller(el, ob, whoOf(l.de).color, null, images)
-    if (ob.k === 'voix') el.onclick = () => ecouter(el, ob)
+    if (ob.k === 'voix') el.onclick = () => ecouter(el, ob, o.sansMusique ? null : 'meadow')
     if (ob.k === 'texte' && o.dire) el.onclick = () => { const t = sansEmojis(ob.t); if (!vide(t)) { taire(); o.dire!(t) } }
     if (ob.k === 'creation') el.onclick = () => ouvrirGrand(el.querySelector('img'), ob.r)
     objs.append(el)

@@ -204,10 +204,17 @@ dessins et les voix dans le compartiment R2 du même nom (privé). Rien n'est
 jamais effacé par l'app : une lettre jetée par une des filles est seulement
 cachée pour elle (`jetee = 1`).
 
-- **Le texte** : tableau de bord → Storage & Databases → D1 →
-  `girlz-games-courrier` → Console, puis :
+- **Les lettres entières** : https://girlz-games.tld83.workers.dev/admin
+  (le code de la famille, puis l'adresse tapée : aucun lien depuis l'app).
+  Toutes les lettres, de la plus récente à la plus ancienne, chacune telle
+  que les filles la voient (une voix se joue, une photo s'agrandit), avec
+  qui l'a écrite, à qui, quand, et son état. Trois filtres : Envoyées,
+  Jetées, Brouillons. La page ne change rien : une lettre lue là reste
+  « pas encore ouverte » pour sa destinataire.
+- **Le texte seul** : tableau de bord → Storage & Databases → D1 →
+  `girlz-games-courrier` → Console, puis (l'heure de Paris en hiver) :
   ```sql
-  SELECT id, de, a, etat, datetime(postee/1000,'unixepoch') AS quand, texte FROM lettres ORDER BY postee DESC
+  SELECT id, de, a, etat, datetime(postee/1000,'unixepoch','+1 hour') AS quand, texte FROM lettres WHERE postee > 0 ORDER BY postee DESC
   ```
 - **Un dessin, une voix ou une création collée** : R2 → `girlz-games-courrier` → dossier
   `lettres/<id>/` (l'`id` de la requête ci-dessus) (`peinture.png`, `voix-….webm`,

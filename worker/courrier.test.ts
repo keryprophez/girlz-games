@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:39 */
+/* @version 2026-12-07 14:29 */
 // Les routes du Courrier en ligne, sur une VRAIE base D1 et un VRAI
 // compartiment R2, locaux et en mémoire (getPlatformProxy de wrangler,
 // `worker/banc.jsonc`). La migration est celle que la CI applique.
@@ -234,5 +234,40 @@ describe('le Courrier en ligne : les arrivées (le facteur)', () => {
   it('la requête passe par l\'index (quelques lignes, jamais toute la table)', async () => {
     const plan = await banc.env.DB.prepare("EXPLAIN QUERY PLAN SELECT id, de, a, env FROM lettres WHERE etat = 'postee' AND jetee = 0 ORDER BY postee").all<{ detail: string }>()
     expect(plan.results.map(r => r.detail).join(' ')).toContain('lettres_etat')
+  })
+})
+
+describe('le Courrier en ligne : toutes les lettres (la page du père)', () => {
+  type T = { lettres: LettreFil[]; jetees: string[] }
+  const toutes = async () => (await (await req('GET', '/api/courrier/toutes')).json()) as T
+
+  it('les jetées aussi, marquées ; la liste des filles, elle, ne les a pas', async () => {
+    await ecrire(lettre('tt-1', { etat: 'postee', env: ENV, postee: 5, tour: 5, objets: [texte('Coucou', 100)] }))
+    await ecrire(lettre('tt-2', { etat: 'postee', env: ENV, postee: 6, tour: 6 }))
+    await ecrire(lettre('tt-3'))
+    expect((await req('POST', '/api/courrier/lettres/tt-2/jeter')).status).toBe(200)
+    const t = await toutes()
+    expect(t.lettres.filter(l => l.id.startsWith('tt-')).map(l => l.id)).toEqual(['tt-1', 'tt-2', 'tt-3'])
+    expect(t.lettres.find(l => l.id === 'tt-1')?.objets).toEqual([texte('Coucou', 100)])
+    expect(t.jetees).toContain('tt-2')
+    expect(t.jetees).not.toContain('tt-1')
+    expect((await liste()).map(l => l.id)).not.toContain('tt-2')
+  })
+  it('lire ne change rien : une postée reste postée', async () => {
+    await ecrire(lettre('tt-4', { etat: 'postee', env: ENV, postee: 7, tour: 7 }))
+    await toutes()
+    expect((await toutes()).lettres.find(l => l.id === 'tt-4')?.etat).toBe('postee')
+    expect((await (await req('GET', '/api/courrier/arrivees')).json() as { arrivees: { id: string }[] }).arrivees.map(x => x.id)).toContain('tt-4')
+  })
+  it('une ligne abîmée est sautée, jamais une erreur', async () => {
+    await banc.env.DB.prepare("INSERT INTO lettres (id, de, a, etat, cree, papier, objets, version, maj) VALUES ('tt-abimee', 'jade', 'joyce', 'postee', 1, '#FFF', '{pas du json', 1, 1)").run()
+    const r = await req('GET', '/api/courrier/toutes')
+    expect(r.status).toBe(200)
+    expect(((await r.json()) as T).lettres.map(l => l.id)).not.toContain('tt-abimee')
+  })
+  it('sans code : 401 ; autre méthode : 405 ; jamais gardé en cache', async () => {
+    expect((await handle(new Request(ORIGIN + '/api/courrier/toutes'), env())).status).toBe(401)
+    expect((await req('POST', '/api/courrier/toutes')).status).toBe(405)
+    expect((await req('GET', '/api/courrier/toutes')).headers.get('cache-control')).toBe('no-store')
   })
 })

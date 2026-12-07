@@ -9,6 +9,7 @@ export default defineConfig({
   build: {
     // Le code de l'app dans /app/ (derrière le code d'accès), les médias de
     // public/assets/ dans /assets/ (servis sans le Worker) : voir wrangler.jsonc
+    // La page du père (admin.html) a son propre build : vite.admin.config.ts
     assetsDir: 'app'
   },
   plugins: [
@@ -19,9 +20,9 @@ export default defineConfig({
       registerType: 'prompt',
       includeAssets: ['icon.svg'],
       workbox: {
-        // Le portail et l'API vont toujours au réseau : sans ça, le service
-        // worker répondrait la page de l'app à la place de la page du code
-        navigateFallbackDenylist: [/^\/acces/, /^\/api\//]
+        // Le portail, l'API et la page du père vont toujours au réseau : sans
+        // ça, le service worker répondrait la page de l'app à leur place
+        navigateFallbackDenylist: [/^\/acces/, /^\/api\//, /^\/admin/]
       },
       manifest: {
         name: 'La Ferme Magique',

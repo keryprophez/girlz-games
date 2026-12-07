@@ -271,6 +271,14 @@ tolérance) ; `?fps` sur le tas de 29 de la flamme, au lâcher.
 - ⬜ Vérifier sur la tablette : fluidité du carrousel (`?fps`), taille des cibles
 - ⬜ La pastille de la boîte compte les lettres en ligne seulement (sans réseau : pas de pastille)
 
+## La page du père (/admin) — plan validé (« ok pour un /admin », 7/12)
+
+- ✅ Toutes les lettres du Courrier, entières (la feuille du jeu), de la plus récente à la plus ancienne : qui, à qui, quand, l'état
+- ✅ Trois filtres : Envoyées, Jetées, Brouillons ; les fichiers chargés lettre par lettre au défilement
+- ✅ Lecture seule (`/api/courrier/toutes`, testé) : une lettre lue reste « pas encore ouverte » pour sa destinataire
+- ✅ Une page à part, son propre build, aucun lien depuis l'app, derrière le code de la famille
+- ⬜ Essayer sur le téléphone du père (la feuille au doigt, le zoom)
+
 ## À mesurer sur la tablette (`?fps`)
 
 Rien n'a encore été relevé sur la Tab A9+ : la Tour de Glace (décor et tour

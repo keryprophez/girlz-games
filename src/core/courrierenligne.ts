@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:39 */
+/* @version 2026-12-07 14:29 */
 import type { Who } from './mine'
 import type { Creation, Lettre, Objet, Prefs, Vocal } from './courrier'
 import type { Coffre } from './courrierdb'
@@ -48,7 +48,8 @@ function stockage(): Marque {
 const hasard = () => (Math.random().toString(36).slice(2) + '00000000').slice(0, 8)
 const vide = (p: Prefs) => !p.envois && !p.env && !p.faits.length
 
-const versLettre = (f: LettreFil): Lettre => {
+/** Une lettre du fil, sans ses fichiers (`aCharger`) : `completer` les apporte. La page du père s'en sert aussi. */
+export const versLettre = (f: LettreFil): Lettre => {
   const objets: Objet[] = f.objets.map(o => (o.k === 'voix'
     ? { k: 'voix', x: o.x, y: o.y, s: o.s, r: o.r, pics: [...o.pics], duree: o.duree, cle: o.cle, audio: new Blob([], { type: 'audio/webm' }) }
     : o.k === 'creation'

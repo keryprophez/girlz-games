@@ -49,8 +49,8 @@ L'histoire de chaque jeu est dans l'en-tête de son fichier et dans `git log`.
    du Courrier** — texte, dessins, voix, sans autre donnée — sont gardées sur
    le compte Cloudflare `tld83` du père (D1 et R2 `girlz-games-courrier`),
    accessibles seulement à travers notre Worker (`worker/courrier.ts`),
-   derrière le code d'accès de la famille ; il les lit dans le tableau de
-   bord (`README.md`). **Élargie par le père (4/12) aux PHOTOS des huit
+   derrière le code d'accès de la famille ; il les lit sur `/admin` (la page
+   du père, 7/12 : lecture seule) ou dans le tableau de bord (`README.md`). **Élargie par le père (4/12) aux PHOTOS des huit
    créations** (Ferme à construire, Mon cartable, Monuments, Poterie,
    Château de sable, Aquarium, Salon de coiffure, Cascade de Dominos ;
    prises par le jeu en les quittant) : le même R2, sous `creations/` (`worker/creations.ts`), pour
@@ -80,10 +80,15 @@ src/components/ Home (accueil) · GameHost (coquille d'un jeu) · PlayTimer
                 (minuteur parental) · VoiceStudio · Ambient (le pré de l'accueil)
                 · Facteur (la carte « Nouveau message de… »)
 src/games/      un fichier par jeu + index.ts (le catalogue et les trois univers)
+src/admin/      la page du père (/admin, 7/12) : toutes les lettres du Courrier,
+                entières, en lecture seule ; `admin.html` à la racine, son
+                propre build (`vite.admin.config.ts`, après celui de l'app :
+                l'app sort à l'octet près, PIEGES.md), aucun lien depuis l'app
 worker/         le Worker Cloudflare qui sert l'app (wrangler.jsonc) : index.ts
                 (routes) · access.ts + access-page.ts (le code d'accès, cookie
                 signé) · devine.ts (l'appel à Claude, partagé) · vivant.ts ·
-                courrier.ts + migrations/ (les lettres du Courrier, D1 et R2) ·
+                courrier.ts + migrations/ (les lettres du Courrier, D1 et R2 ;
+                `toutes` : celles de /admin, jetées comprises) ·
                 creations.ts (les photos des créations, R2) · headers.ts ·
                 worker.test.ts · courrier.test.ts · creations.test.ts (sur
                 une vraie D1 et un vrai R2 locaux : banc.jsonc, PIEGES.md)
