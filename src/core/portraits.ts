@@ -42,7 +42,7 @@ export async function withRenderer<R>(w: number, h: number, fn: (T: T3, r: Rende
   renderer.toneMappingExposure = 1.05
   renderer.outputColorSpace = T.SRGBColorSpace
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  renderer.shadowMap.type = T.PCFShadowMap // pas PCFSoftShadowMap, déprécié (three3d.ts)
   const pmrem = new T.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const env = pmrem.fromScene(room as unknown as import('three').Scene, 0.04)

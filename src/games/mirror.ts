@@ -1,4 +1,4 @@
-/* @version 2026-12-05 15:57 */
+/* @version 2026-12-07 07:59 */
 import type { GameContext, GameDef } from '../core/types'
 import { sfx, preloadSfx } from '../core/sfx'
 import { sSteam, sWin } from '../core/audio'
@@ -582,13 +582,9 @@ export const mirror: GameDef = {
          processeur ×4), et le premier fer encore un, quand il arrive (5/12).
          Sans l'extension qui compile en arrière-plan, ils se préparent à la
          première image, comme avant. Quatre secondes au plus : au-delà, la
-         partie part, et le reste se prépare en jouant.
-         L'ombre « douce » (`PCFSoftShadowMap`, posée par createStage) est
-         dépréciée : three.js la remplace par `PCFShadowMap` à la première
-         ombre dessinée. Avant elle, les rendus se préparaient pour une autre
-         ombre (`BASIC`), et tout se recompilait à la première image. La même
-         ombre, posée d'avance. */
-      if (stage.renderer.shadowMap.type === T.PCFSoftShadowMap) stage.renderer.shadowMap.type = T.PCFShadowMap
+         partie part, et le reste se prépare en jouant. (L'ombre est posée
+         d'avance par createStage depuis le 7/12 : les rendus préparés ici
+         sont ceux de la première image.) */
       await Promise.race([
         stage.renderer.compileAsync(stage.scene, stage.camera),
         new Promise<void>(ok => { c.after(4000, ok) })

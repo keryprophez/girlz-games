@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-07 07:59 */
 /* Socle 3D partagé — tout ce que `stand3d.ts` avait inventé, mis en commun pour
    que chaque jeu 3D parte avec le même niveau de rendu :
    éclairage physique, ombres douces, tone mapping cinéma, brouillard,
@@ -107,7 +107,11 @@ export async function createStage(arena: HTMLElement, o: StageOpts): Promise<Sta
   renderer.setSize(W, H)
   renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio)) // Tab A9+ : Adreno 619, 2× est trop
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = T.PCFSoftShadowMap
+  // PCFShadowMap, pas PCFSoftShadowMap : déprécié par three.js r185, qui le
+  // remplace par celui-ci à la première ombre dessinée — tout rendu préparé
+  // avant (compileAsync pendant l'écran d'attente) se recompilait alors à la
+  // première image (7/12, PIEGES.md). La même ombre, posée d'avance
+  renderer.shadowMap.type = T.PCFShadowMap
   renderer.toneMapping = T.ACESFilmicToneMapping
   renderer.toneMappingExposure = o.exposure ?? 1.05
   renderer.outputColorSpace = T.SRGBColorSpace
