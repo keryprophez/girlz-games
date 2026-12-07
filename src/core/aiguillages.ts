@@ -100,30 +100,30 @@ function makeSeg(id: number, a: Pt2, c: Pt2, b: Pt2, next: TrackSeg['next']): Tr
 }
 
 const STATIONS_3: StationDef[] = [
-  { id: 0, animal: 'cow', color: '#D6453A', roof: '#B82E24', pos: [4.6, -2.5] },
-  { id: 1, animal: 'pig', color: '#DF6494', roof: '#BD4272', pos: [4.6, 0.2] },
-  { id: 2, animal: 'duck', color: '#E0A824', roof: '#BA8510', pos: [4.6, 2.7] }
+  { id: 0, animal: 'cow', color: '#D6453A', roof: '#B82E24', pos: [5.15, -2.5] },
+  { id: 1, animal: 'pig', color: '#DF6494', roof: '#BD4272', pos: [5.15, 0.15] },
+  { id: 2, animal: 'duck', color: '#E0A824', roof: '#BA8510', pos: [5.15, 2.7] }
 ]
 
 const STATIONS_4: StationDef[] = [
-  { id: 0, animal: 'cow', color: '#D6453A', roof: '#B82E24', pos: [4.8, -2.8] },
-  { id: 1, animal: 'sheep', color: '#3988CC', roof: '#2269A8', pos: [4.8, -0.95] },
-  { id: 2, animal: 'pig', color: '#DF6494', roof: '#BD4272', pos: [4.8, 0.95] },
-  { id: 3, animal: 'duck', color: '#E0A824', roof: '#BA8510', pos: [4.8, 2.8] }
+  { id: 0, animal: 'cow', color: '#D6453A', roof: '#B82E24', pos: [5.25, -2.8] },
+  { id: 1, animal: 'sheep', color: '#3988CC', roof: '#2269A8', pos: [5.25, -0.95] },
+  { id: 2, animal: 'pig', color: '#DF6494', roof: '#BD4272', pos: [5.25, 0.95] },
+  { id: 3, animal: 'duck', color: '#E0A824', roof: '#BA8510', pos: [5.25, 2.8] }
 ]
 
-/** Construit le réseau adapté à la difficulté. */
+/** Construit le réseau adapté à la difficulté (longue ligne droite au départ pour voir le train). */
 export function buildNetwork(tier: Tier): RailNet {
   if (tier === 'easy') {
-    const pStart: Pt2 = [-5.0, 0.0]
-    const pS0: Pt2 = [-1.6, 0.0]
-    const pS1: Pt2 = [1.4, 1.35]
+    const pStart: Pt2 = [-5.85, 0.0]
+    const pS0: Pt2 = [-0.55, 0.0]
+    const pS1: Pt2 = [2.25, 1.35]
     const segs: TrackSeg[] = [
-      makeSeg(0, pStart, [-3.3, 0.0], pS0, { kind: 'switch', id: 0 }),
-      makeSeg(1, pS0, [0.8, -2.2], STATIONS_3[0].pos, { kind: 'station', id: 0 }),
-      makeSeg(2, pS0, [-0.1, 1.2], pS1, { kind: 'switch', id: 1 }),
-      makeSeg(3, pS1, [2.9, 0.3], STATIONS_3[1].pos, { kind: 'station', id: 1 }),
-      makeSeg(4, pS1, [2.9, 2.55], STATIONS_3[2].pos, { kind: 'station', id: 2 })
+      makeSeg(0, pStart, [-3.2, 0.0], pS0, { kind: 'switch', id: 0 }),
+      makeSeg(1, pS0, [1.8, -2.2], STATIONS_3[0].pos, { kind: 'station', id: 0 }),
+      makeSeg(2, pS0, [0.85, 1.15], pS1, { kind: 'switch', id: 1 }),
+      makeSeg(3, pS1, [3.6, 0.25], STATIONS_3[1].pos, { kind: 'station', id: 1 }),
+      makeSeg(4, pS1, [3.6, 2.55], STATIONS_3[2].pos, { kind: 'station', id: 2 })
     ]
     return {
       tier, entrySeg: 0, segs,
@@ -132,22 +132,22 @@ export function buildNetwork(tier: Tier): RailNet {
         { id: 1, pos: pS1, out: [3, 4] }
       ],
       stations: STATIONS_3,
-      totalTrains: 10, baseSpeed: 1.55, spawnEvery: 5.4, maxSimultaneous: 1
+      totalTrains: 8, baseSpeed: 1.05, spawnEvery: 5.8, maxSimultaneous: 1
     }
   }
-  // Éclair et Flamme : arbre équilibré à 4 gares et 3 aiguillages
-  const pStart: Pt2 = [-5.1, 0.0]
-  const pS0: Pt2 = [-2.1, 0.0]
-  const pS1: Pt2 = [1.2, -1.85]
-  const pS2: Pt2 = [1.2, 1.85]
+  // Éclair et Flamme : arbre équilibré à 4 gares et 3 aiguillages, longue approche avant le 1er aiguillage
+  const pStart: Pt2 = [-5.9, 0.0]
+  const pS0: Pt2 = [-0.95, 0.0]
+  const pS1: Pt2 = [2.1, -1.8]
+  const pS2: Pt2 = [2.1, 1.8]
   const segs: TrackSeg[] = [
-    makeSeg(0, pStart, [-3.6, 0.0], pS0, { kind: 'switch', id: 0 }),
-    makeSeg(1, pS0, [-0.5, -1.7], pS1, { kind: 'switch', id: 1 }),
-    makeSeg(2, pS0, [-0.5, 1.7], pS2, { kind: 'switch', id: 2 }),
-    makeSeg(3, pS1, [3.0, -2.85], STATIONS_4[0].pos, { kind: 'station', id: 0 }),
-    makeSeg(4, pS1, [3.0, -0.95], STATIONS_4[1].pos, { kind: 'station', id: 1 }),
-    makeSeg(5, pS2, [3.0, 0.95], STATIONS_4[2].pos, { kind: 'station', id: 2 }),
-    makeSeg(6, pS2, [3.0, 2.85], STATIONS_4[3].pos, { kind: 'station', id: 3 })
+    makeSeg(0, pStart, [-3.4, 0.0], pS0, { kind: 'switch', id: 0 }),
+    makeSeg(1, pS0, [0.5, -1.65], pS1, { kind: 'switch', id: 1 }),
+    makeSeg(2, pS0, [0.5, 1.65], pS2, { kind: 'switch', id: 2 }),
+    makeSeg(3, pS1, [3.65, -2.85], STATIONS_4[0].pos, { kind: 'station', id: 0 }),
+    makeSeg(4, pS1, [3.65, -0.95], STATIONS_4[1].pos, { kind: 'station', id: 1 }),
+    makeSeg(5, pS2, [3.65, 0.95], STATIONS_4[2].pos, { kind: 'station', id: 2 }),
+    makeSeg(6, pS2, [3.65, 2.85], STATIONS_4[3].pos, { kind: 'station', id: 3 })
   ]
   const exp = tier === 'exp'
   return {
@@ -158,9 +158,9 @@ export function buildNetwork(tier: Tier): RailNet {
       { id: 2, pos: pS2, out: [5, 6] }
     ],
     stations: STATIONS_4,
-    totalTrains: exp ? 16 : 12,
-    baseSpeed: exp ? 2.05 : 1.75,
-    spawnEvery: exp ? 3.5 : 4.6,
+    totalTrains: exp ? 14 : 11,
+    baseSpeed: exp ? 1.48 : 1.22,
+    spawnEvery: exp ? 4.3 : 5.4,
     maxSimultaneous: exp ? 3 : 2
   }
 }

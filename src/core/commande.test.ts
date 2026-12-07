@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CAKE_DECOS, CAKE_GLAZES, CAKE_SHAPES, CLIENTS, PIZZA_SAUCES, PIZZA_TOPPINGS,
-  tirerCommandeGateau, tirerCommandePizza, verifierGateau, verifierPizza
+  CAKE_DECOS, CAKE_GLAZES, CAKE_SHAPES, CLIENT_NAME, CLIENTS, PIZZA_SAUCES, PIZZA_TOPPINGS,
+  tirerCommandeGateau, tirerCommandePizza, titreRegal, verifierGateau, verifierPizza
 } from './commande'
 
 function seqRng(vals: number[]) {
@@ -38,5 +38,11 @@ describe('Commandes des animaux (La Cuisine)', () => {
 
     expect(verifierGateau(cmd, cmd.shape, new Set(), new Set())).toEqual([true, false, false])
     expect(verifierGateau(cmd, cmd.shape, new Set([cmd.glaze]), new Set([cmd.deco]))).toEqual([true, true, true])
+  })
+
+  it('nomme chaque client et accorde le titre de dégustation', () => {
+    for (const c of CLIENTS) expect(CLIENT_NAME[c].length).toBeGreaterThan(3)
+    expect(titreRegal('cow')).toBe('La vache s’est régalée !')
+    expect(titreRegal('pig')).toBe('Le cochon s’est régalé !')
   })
 })

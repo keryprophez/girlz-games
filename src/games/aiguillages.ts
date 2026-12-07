@@ -69,8 +69,8 @@ export const aiguillages: GameDef = {
 
     ;(async () => {
       const stage = await createStage(arena, {
-        sky: '#A9DCFA', fog: [22, 44], fogColor: '#C5E6FA',
-        cam: [0.35, 11.4, 8.8], target: [0.35, 0, 0.15], fov: 40,
+        sky: '#A9DCFA', fog: [24, 48], fogColor: '#C5E6FA',
+        cam: [0.15, 11.9, 9.2], target: [0.15, 0, 0.15], fov: 41,
         hemi: ['#E4F4FF', '#588242', 1.0],
         sun: { pos: [5, 13, 6], color: '#FFF2D6', intensity: 2.2, area: 8, far: 30 },
         fill: 0.45, exposure: 1.0
@@ -105,7 +105,7 @@ export const aiguillages: GameDef = {
         plainScore: true,
         ramp: { every: 3, max: 5 },
         stars: st => (st.lives <= 0 ? 1 : st.lives >= 3 ? 3 : 2),
-        onLevel: lvl => { sim.ramp = Math.min(1.42, 1 + lvl * 0.08) }
+        onLevel: lvl => { sim.ramp = Math.min(1.24, 1 + lvl * 0.045) }
       })
 
       const s: State = {
@@ -148,7 +148,7 @@ export const aiguillages: GameDef = {
           return
         }
         // Tolérance généreuse à l'écran (doigt d'une enfant de 6 ans)
-        let best = -1, bestD = 72
+        let best = -1, bestD = 84
         for (const sw of world.switches) {
           const pt = toScreen(stage, sw.knob.getWorldPosition(new stage.T.Vector3()))
           const d = Math.hypot(pt.x - e.clientX, pt.y - e.clientY)
@@ -267,7 +267,7 @@ export const aiguillages: GameDef = {
           }
         }
 
-        stage.camera.position.set(0.35, 11.4, 8.8)
+        stage.camera.position.set(0.15, 11.9, 9.2)
         s.shake.apply(dt)
         s.fx.update(dt)
       })

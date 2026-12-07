@@ -7,7 +7,8 @@ import { sfx, preloadSfx } from '../core/sfx'
 import { sCrunch, tone } from '../core/audio'
 import { visible, handNow } from '../core/hand'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
-import { mountCommande, tirerCommandeGateau, verifierGateau, type CommandeGateau, type CommandeUI } from '../core/commande'
+import { mountCommande, tirerCommandeGateau, titreRegal, verifierGateau, type ClientAnimal, type CommandeGateau, type CommandeUI } from '../core/commande'
+import { critterKit, type Critter, type CritterKit } from '../core/critters'
 
 /* 🎂 LE GÂTEAU de la Cuisine (c'était la Pâtisserie, du 5/10 au 27/10) —
    un gâteau sur son présentoir, dans une
@@ -138,6 +139,9 @@ interface State {
   glazesUsed: Set<string>
   decosUsed: Set<string>
   cmd: CommandeUI<CommandeGateau> | null
+  clientKit: CritterKit | null
+  client: Critter | null
+  clientChomp: number
 }
 
 /** La répétition du repas : les copies à préparer (sous le comptoir), si
@@ -749,10 +753,24 @@ function gone(s: State, e: Eat, p: Part) {
   p.mats.forEach(m => m.dispose())
   p.spr?.im.dispose()
   e.eaten++
+  s.cmd?.feed(e.eaten, PARTS)
+  if (s.client) {
+    s.clientChomp = 1.15
+    s.fx.burst({ x: s.client.obj.position.x, y: 1.1, z: s.client.obj.position.z }, {
+      count: 10, color: ['#FF6B8B', '#FFD34D', '#FFFFFF'], speed: 0.85, spread: 1, life: 0.9, size: 0.06, gravity: -0.6
+    })
+  }
   tone(520 + e.eaten * 30, 0.09, 'triangle', 0.08); tone(780 + e.eaten * 30, 0.14, 'triangle', 0.08, 0.11)
   if (e.eaten >= PARTS) {
     s.phase = 'done'
-    ctx.after(900, () => { if (me === s) ctx.finish({ title: 'Gâteau dévoré !', msg: 'Il n’en reste pas une miette', stars: 3 }) })
+    const an = s.cmd?.animal
+    ctx.after(900, () => {
+      if (me === s) ctx.finish({
+        title: an ? titreRegal(an) : 'Gâteau dévoré !',
+        msg: an && s.cmd?.satisfied ? 'Un gâteau exactement comme dans sa commande !' : 'Il n’en reste pas une miette',
+        stars: 3
+      })
+    })
   }
 }
 
@@ -768,9 +786,10 @@ function mouthPose(s: State, p: Part) {
   const up = new T.Vector3().crossVectors(right, fwd)
   const q = new T.Quaternion().setFromAxisAngle(right, 0.22).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), yaw))
   const D = 2.1 + 0.9 * Math.max(p.L, p.H - PLATE_Y)
-  // Le cadre à cette distance : la part un peu à droite, un peu haut
+  // Le cadre à cette distance : centré si un client 3D mange à droite, sinon un peu à droite
   const hh = Math.tan(s.stage.camera.fov * Math.PI / 360) * D, ww = hh * s.stage.camera.aspect
-  const at = cam.position.clone().addScaledVector(fwd, D).addScaledVector(right, ww * 0.3).addScaledVector(up, hh * 0.08)
+  const sideShift = s.client ? -0.02 : 0.3
+  const at = cam.position.clone().addScaledVector(fwd, D).addScaledVector(right, ww * sideShift).addScaledVector(up, hh * 0.08)
   const c = new T.Vector3(Math.cos(p.mid) * p.L * 0.5, (PLATE_Y + p.H) / 2, Math.sin(p.mid) * p.L * 0.5).applyQuaternion(q)
   const along = new T.Vector3(Math.cos(p.mid), 0, Math.sin(p.mid)).applyQuaternion(q)
   return { p: at.sub(c), q, fwd, along }
@@ -796,8 +815,8 @@ function stepPart(s: State, e: Eat, p: Part, dt: number) {
     // Croc : elle part un peu sous les dents, et revient
     p.jolt = Math.max(0, p.jolt - dt * 6)
     p.g.position.addScaledVector(m.along, 0.08 * Math.sin(p.jolt * Math.PI))
-    if (t >= BITE1 && p.bites === 0) bite(s, e, p, 0)
-    if (t >= BITE2 && p.bites === 1) bite(s, e, p, 1)
+    if (t >= BITE1 && p.bites === 0) { bite(s, e, p, 0); if (s.client) s.clientChomp = Math.max(s.clientChomp, 0.75) }
+    if (t >= BITE2 && p.bites === 1) { bite(s, e, p, 1); if (s.client) s.clientChomp = Math.max(s.clientChomp, 0.85) }
     if (t >= GULP) {
       // Avalée : ce qui reste file vers nous en rapetissant
       const g = Math.min(1, (t - GULP) / (GONE - GULP))
@@ -940,6 +959,18 @@ function frame(s: State, dt: number) {
     startEat(s)
   }
   if (s.phase === 'eat' || s.phase === 'done') stepEat(s, dt)
+  // Le client 3D sur le comptoir : cligne des yeux et croque avec enthousiasme
+  if (s.client && s.clientKit) {
+    s.clientKit.blink(s.client, dt)
+    if (s.clientChomp > 0) {
+      s.clientChomp = Math.max(0, s.clientChomp - dt * 1.8)
+      s.client.obj.position.y = Math.abs(Math.sin(s.clientChomp * Math.PI * 2)) * 0.22
+      s.client.obj.rotation.x = Math.sin(s.clientChomp * Math.PI * 3) * 0.2
+    } else {
+      s.client.obj.position.y = Math.abs(Math.sin(s.t * 2.4)) * 0.025
+      s.client.obj.rotation.x = 0
+    }
+  }
   s.fx.update(dt)
 }
 
@@ -1029,7 +1060,8 @@ async function build(c: GameContext, arena: HTMLElement): Promise<State | null> 
     step: 'base', glaze: GLAZES[1][0], cream: CREAMS[0][0], drop: false, deco: 'fraise', candle: CANDLES[0][0],
     rot: 0.35, vRot: 0, phase: 'make', phaseT: 0, leaving: [], prepWant: 0,
     fx: particles(stage, 500), ray: new T.Raycaster(), t: 0, eat: null, stand: standMeshes, warm: null,
-    glazesUsed: new Set(), decosUsed: new Set(), cmd: null
+    glazesUsed: new Set(), decosUsed: new Set(), cmd: null,
+    clientKit: null, client: null, clientChomp: 0
   }
   buildBase(s)
   return s
@@ -1162,10 +1194,13 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
     const askToEat = () => {
       const s = me
       if (!s || s.phase !== 'make') return
-      s.cmd?.setVisible(false)
+      s.cmd?.setMode('eat')
       sfx('confirm', { vol: 0.4 })
       prepEat(s)
     }
+
+    const glazeName = (col: string) => GLAZES.find(([c]) => c === col)?.[1] ?? 'Glaçage'
+    const decoName = (d: Deco) => DECOS.find(([id]) => id === d)?.[1] ?? d
 
     const hideLoader = loader(arena, 'bakery')
     ;(async () => {
@@ -1173,22 +1208,47 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
       hideLoader()
       if (!s || dead) { if (s) { s.kit.dispose(); s.stage.dispose() } return }
       me = s
+      const setClient3D = (animal: ClientAnimal | null) => {
+        if (s.client) { s.stage.scene.remove(s.client.obj); s.client = null }
+        if (!animal) return
+        if (!s.clientKit) s.clientKit = critterKit(s.T)
+        const cr = s.clientKit.make(animal, 1.02)
+        cr.obj.position.set(1.92, 0, -0.05)
+        cr.obj.rotation.y = -0.68
+        s.stage.scene.add(cr.obj)
+        s.client = cr
+        s.clientChomp = 0.75
+      }
       s.cmd = mountCommande<CommandeGateau>({
-        arena, side: 'right',
+        arena,
         draw: prev => tirerCommandeGateau(Math.random, prev),
         animalOf: o => o.animal,
         itemsOf: o => [
-          SHAPE_ICON[o.shape],
-          pot(o.glaze),
-          o.deco === 'vermicelles' ? SPRINKLE_ICON : img(o.deco, `<span class="bk-dot" style="background:#D2203A"></span>`)
+          { icon: SHAPE_ICON[o.shape], label: SHAPE_NAME[o.shape] },
+          { icon: pot(o.glaze), label: glazeName(o.glaze) },
+          { icon: o.deco === 'vermicelles' ? SPRINKLE_ICON : img(o.deco, `<span class="bk-dot" style="background:#D2203A"></span>`), label: decoName(o.deco) }
         ],
-        checksOf: o => verifierGateau(o, s.shape, s.glazesUsed, s.decosUsed)
+        checksOf: o => verifierGateau(o, s.shape, s.glazesUsed, s.decosUsed),
+        onPickItem: (o, idx) => {
+          if (s.phase !== 'make') return
+          if (idx === 0) {
+            s.shape = o.shape; buildBase(s); setStep('base'); s.cmd?.sync(); sfx('pluck', { vol: 0.6, rate: 0.9 })
+          } else if (idx === 1) {
+            s.glaze = o.glaze; setStep('glacage'); sfx('select', { vol: 0.5 })
+          } else {
+            s.deco = o.deco; setStep('decor'); sfx('select', { vol: 0.5 })
+          }
+        },
+        onServe: () => askToEat(),
+        serveLabel: 'Servir !',
+        onClientChange: setClient3D,
+        slices: PARTS
       })
       showPal()
       s.stage.start(dt => { if (me === s) frame(s, dt) })
       // Les vignettes (un second contexte 3D, une douzaine de rendus) : pas pour les bots,
       // dont elles bloquent les premiers clics sous la 3D logicielle ; ils voient des pastilles
-      if (!(window as unknown as { __BOT?: boolean }).__BOT) renderThumbs(96).then(() => { if (!dead) { showPal(); s.cmd?.sync() } })
+      if (!(window as unknown as { __BOT?: boolean }).__BOT) renderThumbs(96).then(() => { if (!dead) { showPal(); s.cmd?.refresh() } })
     })().catch(() => { hideLoader(); c.toast('La 3D n\'est pas disponible ici') })
 
     // Les boutons
@@ -1322,6 +1382,7 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
       me = null
       if (s) {
         s.cmd?.dispose()
+        s.clientKit?.dispose()
         s.kit.dispose()
         try { s.stage.dispose() } catch { /* déjà démonté */ }
       }

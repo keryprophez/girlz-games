@@ -9,7 +9,8 @@ import {
 import { particles, decor, type Particles, toScreen } from '../core/scene3d'
 import { ICON } from '../core/icons'
 import { sfx, preloadSfx } from '../core/sfx'
-import { mountCommande, tirerCommandePizza, verifierPizza, type CommandePizza, type CommandeUI } from '../core/commande'
+import { mountCommande, tirerCommandePizza, titreRegal, verifierPizza, type ClientAnimal, type CommandePizza, type CommandeUI } from '../core/commande'
+import { critterKit, type Critter, type CritterKit } from '../core/critters'
 
 /* 🍕 La pizza de la Cuisine (c'était la Pizzeria jusqu'au 27/10) — refaite le 23/09 (« le jeu de pizza est absolument
    éclaté », les filles). Ce qui n'allait pas : des ingrédients illisibles
@@ -148,6 +149,9 @@ interface State {
   saucesUsed: Set<Sauce>
   toppingsUsed: Set<Topping>
   cmd: CommandeUI<CommandePizza> | null
+  clientKit: CritterKit | null
+  client: Critter | null
+  clientChomp: number
 }
 
 let ctx: GameContext
@@ -486,12 +490,14 @@ function setPhase(me: State, p: Phase) {
   arena.classList.toggle('cuisson', p === 'cuisson')
   arena.classList.toggle('servi', p === 'servi')
   $('pzCook').classList.toggle('on', p === 'cuisson')
-  me.cmd?.setVisible(p === 'garnir')
+  me.cmd?.setMode(p === 'garnir' ? 'order' : p === 'cuisson' ? 'cook' : 'eat')
   const T = me.stage.T
   // Où regarde la caméra (elle y glisse en douceur)
   if (p === 'cuisson') { me.cam.pos.set(0, 0.78, -0.32); me.cam.look.set(0, 0.06, OVEN_Z) }
-  else if (p === 'servi') { me.cam.pos.set(0, 1.28, 0.95); me.cam.look.set(0, 0.02, 0.02) }
-  else { me.cam.pos.set(0, 1.42, 0.88); me.cam.look.set(0, 0, 0.04) }
+  else if (p === 'servi') {
+    if (me.client) { me.cam.pos.set(0.08, 1.06, 1.24); me.cam.look.set(0.12, 0.12, 0.02) }
+    else { me.cam.pos.set(0, 1.28, 0.95); me.cam.look.set(0, 0.02, 0.02) }
+  } else { me.cam.pos.set(0, 1.42, 0.88); me.cam.look.set(0, 0, 0.04) }
   void T
 }
 function toOven(me: State) {
@@ -577,9 +583,14 @@ function finish(me: State) {
   me.ended = true
   confetti(); sWin()
   const burnt = me.bake > PERFECT_TO
+  const an = me.cmd?.animal
   ctx.finish({
-    title: me.eaten >= SLICES ? (burnt ? 'Toute noire… et dévorée !' : 'Pizza dévorée !') : 'Quelle belle pizza !',
-    msg: `Tu as posé ${me.pieces} ingrédient${me.pieces > 1 ? 's' : ''}`,
+    title: an && me.eaten >= SLICES
+      ? titreRegal(an)
+      : me.eaten >= SLICES ? (burnt ? 'Toute noire… et dévorée !' : 'Pizza dévorée !') : 'Quelle belle pizza !',
+    msg: an && me.cmd?.satisfied
+      ? 'Sa commande était exactement comme il la rêvait !'
+      : `Tu as posé ${me.pieces} ingrédient${me.pieces > 1 ? 's' : ''}`,
     stars: 3
   })
 }
@@ -827,14 +838,41 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
         fx: particles(stage, 300), flames, fireLight,
         cam: { pos: new T.Vector3(0, 1.42, 0.88), look: new T.Vector3(0, 0, 0.04), lookNow: new T.Vector3(0, 0, 0.04) },
         strandGeo: new T.CylinderGeometry(0.009, 0.009, 1, 8), strandMat,
-        saucesUsed: new Set(), toppingsUsed: new Set(), cmd: null
+        saucesUsed: new Set(), toppingsUsed: new Set(), cmd: null,
+        clientKit: null, client: null, clientChomp: 0
+      }
+      const selectBowl = (t: ToolId) => {
+        if (me.phase !== 'garnir') return
+        me.tool = t
+        arena.querySelectorAll<HTMLElement>('.pz-bowl').forEach(x => x.classList.toggle('sel', x.dataset.t === t))
+        sPop()
+      }
+      const setClient3D = (animal: ClientAnimal | null) => {
+        if (me.client) { scene.remove(me.client.obj); me.client = null }
+        if (!animal) return
+        if (!me.clientKit) me.clientKit = critterKit(T)
+        const cr = me.clientKit.make(animal, 0.34)
+        cr.obj.position.set(0.74, 0, 0.12)
+        cr.obj.rotation.y = -0.82
+        scene.add(cr.obj)
+        me.client = cr
+        me.clientChomp = 0.7
       }
       me.cmd = mountCommande<CommandePizza>({
-        arena, side: 'left',
+        arena,
         draw: prev => tirerCommandePizza(Math.random, prev),
         animalOf: o => o.animal,
-        itemsOf: o => [BOWL[o.sauce], BOWL[o.toppings[0]], BOWL[o.toppings[1]]],
-        checksOf: o => verifierPizza(o, me.saucesUsed, me.toppingsUsed)
+        itemsOf: o => [
+          { icon: BOWL[o.sauce], label: BOWL_CAP[o.sauce] },
+          { icon: BOWL[o.toppings[0]], label: BOWL_CAP[o.toppings[0]] },
+          { icon: BOWL[o.toppings[1]], label: BOWL_CAP[o.toppings[1]] }
+        ],
+        checksOf: o => verifierPizza(o, me.saucesUsed, me.toppingsUsed),
+        onPickItem: (o, idx) => selectBowl(idx === 0 ? o.sauce : o.toppings[idx - 1]),
+        onServe: () => toOven(me),
+        serveLabel: 'Au four !',
+        onClientChange: setClient3D,
+        slices: SLICES
       })
       me.strandGeo.translate(0, 0.5, 0) // le fil part de son ancre
       for (const k of Object.values(kit)) for (const m of k.mats) me.baseCols.set(m, m.color.clone())
@@ -890,9 +928,7 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
       arena.querySelectorAll<HTMLElement>('.pz-bowl').forEach(b => {
         b.onclick = () => {
           if (S !== me || me.phase !== 'garnir') return
-          me.tool = b.dataset.t as ToolId
-          arena.querySelectorAll('.pz-bowl').forEach(x => x.classList.toggle('sel', x === b))
-          sPop()
+          selectBowl(b.dataset.t as ToolId)
         }
       })
       $('pzOven').onclick = () => toOven(me)
@@ -1002,19 +1038,29 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
           if (w.lift === 0) w.group.position.set(Math.cos(mid) * gap, 0, -Math.sin(mid) * gap)
         }
 
-        // Une part qu'on tire : elle monte vers nous, le fromage file, puis croc !
+        // Une part qu'on tire : elle monte, le fromage file, puis vole vers le client (ou vers nous) et croc !
         for (const w of me.wedges) {
           if (w.lift <= 0 || w.eaten) continue
           w.lift = Math.min(1.35, w.lift + dt * 0.8)
           const mid = w.a0 + Math.PI / SLICES
           const e = Math.min(1, w.lift)
           const ease = e * e * (3 - 2 * e)
-          // Elle monte et s'écarte (sans pivoter : son centre de rotation est
-          // celui de la pizza, elle montrerait son dessous), puis la bouchée
           const out = 0.02 + ease * 0.12
-          w.group.position.set(Math.cos(mid) * out, ease * 0.24, -Math.sin(mid) * out)
-          const bite = Math.max(0, (w.lift - 1) / 0.35)
-          w.group.scale.setScalar(1 - bite * bite)
+          let wx = Math.cos(mid) * out, wy = ease * 0.24, wz = -Math.sin(mid) * out
+          if (me.client && w.lift > 0.45) {
+            // La part file directement dans la bouche de l'animal 3D au comptoir !
+            const f = Math.min(1, (w.lift - 0.45) / 0.65)
+            const fe = f * f * (3 - 2 * f)
+            const mx = me.client.obj.position.x - 0.28 - Math.cos(mid) * 0.28
+            const my = 0.25
+            const mz = me.client.obj.position.z + 0.06 + Math.sin(mid) * 0.28
+            wx += (mx - wx) * fe
+            wy += (my - wy) * fe + Math.sin(f * Math.PI) * 0.16
+            wz += (mz - wz) * fe
+          }
+          w.group.position.set(wx, wy, wz)
+          const shrink = me.client && w.lift > 0.65 ? Math.min(1, (w.lift - 0.65) / 0.7) : Math.max(0, (w.lift - 1) / 0.35)
+          w.group.scale.setScalar(Math.max(0.01, 1 - shrink * shrink))
           for (let si = w.strands.length - 1; si >= 0; si--) {
             const s = w.strands[si]
             tmpA.copy(s.a)
@@ -1031,17 +1077,49 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
             s.mesh.scale.set(thin, Math.max(0.001, len), thin)
           }
           if (w.lift >= 1.35) {
-            // Croc ! La part disparaît dans un nuage de miettes
+            // Croc ! La part disparaît dans un nuage de miettes (chez le client s'il est là)
             w.eaten = true
             w.group.visible = false
             for (const s of w.strands) me.pizza.remove(s.mesh)
             w.strands = []
-            const p = w.group.getWorldPosition(tmpA)
-            me.fx.burst({ x: p.x, y: p.y + 0.05, z: p.z }, { count: 10, color: [0xE7C487, 0xC8321F, 0xFFF4D2], speed: 0.5, spread: 1, life: 0.6, size: 0.04, gravity: 1.2 })
+            const bp = me.client
+              ? { x: me.client.obj.position.x - 0.1, y: 0.22, z: me.client.obj.position.z + 0.05 }
+              : (() => { const p = w.group.getWorldPosition(tmpA); return { x: p.x, y: p.y + 0.05, z: p.z } })()
+            me.fx.burst(bp, { count: 12, color: [0xE7C487, 0xC8321F, 0xFFF4D2], speed: 0.55, spread: 1, life: 0.65, size: 0.04, gravity: 1.2 })
+            if (me.client) {
+              me.clientChomp = 1
+              me.fx.burst({ x: me.client.obj.position.x, y: 0.38, z: me.client.obj.position.z }, {
+                count: 8, color: [0xFF6B8B, 0xFFD34D, 0xFFFFFF], speed: 0.6, spread: 0.9, life: 0.85, size: 0.045, gravity: -0.45
+              })
+            }
             sCrunch()
             me.eaten++
+            me.cmd?.feed(me.eaten, SLICES)
             tone(300 + me.eaten * 40, 0.1, 'triangle', 0.1)
             if (me.eaten >= SLICES) ctx.after(700, () => { if (S === me) finish(me) })
+          }
+        }
+
+        // Le client 3D au comptoir : cligne des yeux, s'approche au service, saute à chaque bouchée
+        if (me.client && me.clientKit) {
+          me.clientKit.blink(me.client, dt)
+          const wantX = me.phase === 'servi' ? 0.84 : 0.72
+          const wantZ = me.phase === 'servi' ? -0.02 : -0.22
+          const wantRot = me.phase === 'servi' ? -0.62 : -0.78
+          const wantScale = me.phase === 'servi' ? 1.24 : 0.92
+          me.client.obj.position.x += (wantX - me.client.obj.position.x) * Math.min(1, dt * 3.5)
+          me.client.obj.position.z += (wantZ - me.client.obj.position.z) * Math.min(1, dt * 3.5)
+          me.client.obj.rotation.y += (wantRot - me.client.obj.rotation.y) * Math.min(1, dt * 3.5)
+          const sc = me.client.obj.scale.x + (wantScale - me.client.obj.scale.x) * Math.min(1, dt * 3.5)
+          me.client.obj.scale.setScalar(sc)
+          if (me.clientChomp > 0) {
+            me.clientChomp = Math.max(0, me.clientChomp - dt * 1.9)
+            const bounce = Math.sin(me.clientChomp * Math.PI * 2)
+            me.client.obj.position.y = Math.abs(bounce) * 0.08
+            me.client.obj.rotation.x = Math.sin(me.clientChomp * Math.PI * 3) * 0.22
+          } else {
+            me.client.obj.position.y = Math.abs(Math.sin(now * 0.0025)) * 0.012
+            me.client.obj.rotation.x = 0
           }
         }
 
@@ -1064,6 +1142,7 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
           me.fx.dispose()
           me.strandGeo.dispose()
           me.cmd?.dispose()
+          me.clientKit?.dispose()
           delete (window as { __pz?: unknown }).__pz
         }
       })

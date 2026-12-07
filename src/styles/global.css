@@ -2720,30 +2720,61 @@ body.playing .po-card{max-width:880px;}
 @keyframes pntGo{50%{transform:scale(1.08);}}
 .pnt-go:active{transform:translateY(3px) scale(.94);}
 
-/* ===== La Commande d'un animal (La Cuisine, 7/12) ===== */
-.cm-wrap{position:absolute;top:14px;z-index:6;display:flex;align-items:flex-start;gap:10px;pointer-events:none;}
+/* ===== La Commande d'un animal (La Cuisine, 7/12 — grande bulle interactive + dégustation) ===== */
+.cm-wrap{position:absolute;top:12px;left:50%;transform:translateX(-50%);z-index:7;display:flex;align-items:flex-start;justify-content:center;gap:10px;pointer-events:none;max-width:calc(100vw - 260px);}
 .cm-wrap [hidden]{display:none !important;}
-.cm-wrap.cm-left{left:max(78px,calc(env(safe-area-inset-left,0px) + 72px));}
-.cm-wrap.cm-right{right:max(198px,calc(env(safe-area-inset-right,0px) + 190px));flex-direction:row-reverse;}
 .cm-wrap .tool-item,.cm-card{pointer-events:auto;}
-.cm-bell{width:54px !important;height:54px !important;border-radius:50% !important;}
-.cm-card{display:flex;align-items:center;gap:8px;padding:6px 10px 6px 6px;border-radius:28px;background:rgba(255,252,245,.94);
-  border:3px solid #EBC47A;box-shadow:var(--e2);animation:cmPop .3s var(--spring);}
-.cm-card.happy{border-color:#4CC46E;background:#F0FFF3;animation:cmJoy .55s var(--spring);}
+.cm-bell{width:60px !important;height:60px !important;border-radius:50% !important;border:3px solid #F0C46B !important;background:linear-gradient(160deg,#FFFBF0,#FFEAB8) !important;box-shadow:0 6px 18px rgba(69,54,42,.24) !important;}
+.cm-card{display:flex;align-items:center;gap:12px;padding:8px 14px 8px 10px;border-radius:34px;background:rgba(255,252,245,.96);
+  border:3.5px solid #EBC47A;box-shadow:0 10px 28px rgba(69,54,42,.24);animation:cmPop .3s var(--spring);}
+.cm-card.happy{border-color:#3FC064;background:#F1FFF4;animation:cmJoy .55s var(--spring);}
+.cm-wrap[data-mode="eat"] .cm-card{border-color:#FF7D9C;background:#FFF7FA;padding:10px 18px 10px 12px;}
+.cm-wrap[data-mode="cook"] .cm-card{padding:6px 16px 6px 8px;}
 @keyframes cmPop{0%{transform:scale(.75);opacity:0}}
-@keyframes cmJoy{35%{transform:scale(1.08) rotate(-2deg)}70%{transform:scale(.97) rotate(1.5deg)}}
-.cm-who{width:52px;height:52px;border-radius:50%;overflow:hidden;background:#FFF0D6;border:2px solid #F0C46B;flex-shrink:0;}
-.cm-face{width:100%;height:100%;object-fit:cover;display:block;}
-.cm-wants{display:flex;align-items:center;gap:6px;}
-.cm-want{position:relative;width:44px;height:44px;border-radius:14px;background:#FFF7EB;border:2px solid rgba(120,80,40,.14);display:grid;place-items:center;}
-.cm-want i{display:grid;place-items:center;width:36px;height:36px;font-style:normal;}
-.cm-want i svg,.cm-want i img{width:34px;height:34px;object-fit:contain;display:block;}
-.cm-want .bk-dot{width:24px;height:24px;}
-.cm-want .cm-ok{position:absolute;right:-5px;bottom:-5px;opacity:0;transform:scale(.3);transition:opacity .2s,transform .28s var(--spring);}
-.cm-want.done{border-color:#46B966;background:#EAFCEF;}
+@keyframes cmJoy{35%{transform:scale(1.06) rotate(-1.5deg)}70%{transform:scale(.98) rotate(1deg)}}
+.cm-who{position:relative;width:86px;height:86px;border-radius:50%;border:3.5px solid #F0C46B;background:#FFF0D6;padding:0;cursor:pointer;flex-shrink:0;
+  box-shadow:0 4px 12px rgba(69,54,42,.16);transition:transform .15s;}
+.cm-wrap[data-mode="eat"] .cm-who{width:94px;height:94px;border-color:#FF7D9C;}
+.cm-who:active{transform:scale(.93);}
+.cm-who.chomp{animation:cmChomp .48s var(--spring);}
+@keyframes cmChomp{0%{transform:scale(1)}30%{transform:scale(1.18) rotate(-6deg)}60%{transform:scale(.94) rotate(5deg)}100%{transform:scale(1)}}
+.cm-face{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%;}
+.cm-name{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);white-space:nowrap;padding:2px 9px;border-radius:999px;
+  background:#5A3E28;color:#FFF9F0;font-family:'Baloo 2';font-weight:800;font-size:12px;line-height:1.2;box-shadow:0 2px 6px rgba(0,0,0,.22);}
+.cm-float{position:absolute;left:50%;top:-10px;transform:translate(-50%,0) scale(.5);opacity:0;pointer-events:none;white-space:nowrap;
+  padding:3px 10px;border-radius:999px;background:#FF6B8B;color:#fff;font-family:'Baloo 2';font-weight:800;font-size:15px;box-shadow:0 4px 10px rgba(0,0,0,.2);}
+.cm-float.pop{animation:cmFloat 1.05s ease-out forwards;}
+@keyframes cmFloat{0%{opacity:0;transform:translate(-50%,6px) scale(.6)}20%{opacity:1;transform:translate(-50%,-12px) scale(1.08)}100%{opacity:0;transform:translate(-50%,-36px) scale(.95)}}
+.cm-bubble{display:flex;align-items:center;gap:10px;}
+.cm-wants{display:flex;align-items:center;gap:10px;}
+.cm-want{position:relative;min-width:78px;height:86px;padding:6px 6px 4px;border-radius:20px;background:#FFF7EB;border:2.5px solid rgba(120,80,40,.18);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;cursor:pointer;
+  box-shadow:0 3px 0 rgba(120,80,40,.12);transition:transform .16s var(--spring),border-color .2s,background .2s;}
+.cm-want:hover{transform:translateY(-2px);border-color:#E5A84B;}
+.cm-want:active,.cm-want.tap{transform:scale(.92);}
+.cm-ico{display:grid;place-items:center;width:50px;height:50px;font-style:normal;}
+.cm-ico svg,.cm-ico img{width:48px;height:48px;object-fit:contain;display:block;}
+.cm-want .bk-dot{width:32px;height:32px;}
+.cm-lbl{font-family:'Baloo 2';font-weight:800;font-size:12.5px;line-height:1.05;color:#5A3E28;max-width:74px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.cm-want .cm-ok{position:absolute;right:-7px;top:-7px;opacity:0;transform:scale(.3);transition:opacity .2s,transform .28s var(--spring);pointer-events:none;}
+.cm-want.done{border-color:#3BB85E;background:#E8FCEB;}
 .cm-want.done .cm-ok{opacity:1;transform:scale(1);}
-.cm-next{width:32px;height:32px;border-radius:50%;border:none;background:#F3E6D3;display:grid;place-items:center;cursor:pointer;padding:0;flex-shrink:0;}
+.cm-serve{display:flex;align-items:center;gap:6px;height:52px;padding:0 16px;border-radius:999px;border:3px solid #fff;
+  background:linear-gradient(135deg,#66D982,#29A34E);color:#fff;font-family:'Baloo 2';font-weight:800;font-size:17px;cursor:pointer;
+  box-shadow:0 6px 16px rgba(41,163,78,.36);animation:cmGlow 1.5s ease-in-out infinite;white-space:nowrap;}
+@keyframes cmGlow{50%{box-shadow:0 6px 18px rgba(41,163,78,.5),0 0 0 7px rgba(102,217,130,.4);}}
+.cm-serve:active{transform:scale(.94);}
+.cm-cookmsg{font-family:'Baloo 2';font-weight:800;font-size:20px;color:#B8581E;padding:0 6px;}
+.cm-eatbar{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:0 4px;}
+.cm-eatcap{font-family:'Baloo 2';font-weight:800;font-size:18px;color:#A83A5E;line-height:1.1;}
+.cm-hearts{display:flex;align-items:center;gap:6px;}
+.cm-heart{display:grid;place-items:center;color:rgba(168,58,94,.2);transform:scale(.88);transition:color .2s,transform .3s var(--spring);}
+.cm-heart.on{color:#FF4F7B;transform:scale(1.16);}
+.cm-acts{display:flex;flex-direction:column;gap:6px;flex-shrink:0;}
+.cm-next,.cm-close{width:38px;height:38px;border-radius:50%;border:none;background:#F3E6D3;display:grid;place-items:center;cursor:pointer;padding:0;transition:transform .15s;}
+.cm-close{width:34px;height:34px;background:#EFE4D8;}
 .cm-next:active{transform:scale(.9) rotate(45deg);}
+.cm-close:active{transform:scale(.9);}
 
 /* ===== Les Aiguillages de la Ferme (7/12) ===== */
 .ag-arena{position:relative;padding:0;overflow:hidden;background:#A9DCFA;touch-action:none;}

@@ -111,9 +111,9 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
   const disposables: { dispose(): void }[] = []
   const keep = <R extends { dispose(): void }>(r: R) => { disposables.push(r); return r }
 
-  // Table de jeu en pré vert entourée d'un cadre en bois
+  // Table de jeu en pré vert entourée d'un cadre en bois (élargie pour aérer l'entrée)
   const meadow = new T.Mesh(
-    keep(new T.BoxGeometry(12.6, 0.35, 8.6)),
+    keep(new T.BoxGeometry(14.0, 0.35, 8.8)),
     keep(new T.MeshStandardMaterial({ color: 0x629944, roughness: 0.92 }))
   )
   meadow.position.set(0, -0.175, 0)
@@ -122,8 +122,8 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
 
   const borderMat = keep(new T.MeshStandardMaterial({ map: stage.keep(woodTex(T, '#9F6D3F', 2)), roughness: 0.65 }))
   for (const [w, d, x, z] of [
-    [13.0, 0.32, 0, -4.42], [13.0, 0.32, 0, 4.42],
-    [0.32, 8.6, -6.42, 0], [0.32, 8.6, 6.42, 0]
+    [14.4, 0.32, 0, -4.52], [14.4, 0.32, 0, 4.52],
+    [0.32, 8.8, -7.12, 0], [0.32, 8.8, 7.12, 0]
   ]) {
     const b = new T.Mesh(keep(new T.BoxGeometry(w, 0.52, d)), borderMat)
     b.position.set(x, 0.04, z)
@@ -131,20 +131,20 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
     root.add(b)
   }
 
-  // Petite colline et tunnel en pierre à gauche (d'où sortent les trains)
+  // Petite colline et tunnel en pierre tout à gauche (loin du premier aiguillage)
   const hill = new T.Mesh(
-    keep(new T.SphereGeometry(2.1, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52)),
+    keep(new T.SphereGeometry(1.75, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52)),
     keep(new T.MeshStandardMaterial({ color: 0x568C3B, roughness: 0.92 }))
   )
-  hill.scale.set(0.85, 0.72, 1.05)
-  hill.position.set(-5.7, -0.05, 0)
+  hill.scale.set(0.7, 0.68, 0.95)
+  hill.position.set(-6.45, -0.05, 0)
   hill.receiveShadow = true; hill.castShadow = true
   root.add(hill)
 
   const stoneMat = keep(new T.MeshStandardMaterial({ color: 0x7A746C, roughness: 0.88 }))
   const arch = new T.Mesh(keep(new T.TorusGeometry(0.62, 0.16, 10, 20, Math.PI)), stoneMat)
   arch.rotation.y = Math.PI / 2
-  arch.position.set(-4.65, 0.05, 0)
+  arch.position.set(-5.55, 0.05, 0)
   arch.castShadow = true
   root.add(arch)
 
@@ -153,7 +153,7 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
     keep(new T.MeshBasicMaterial({ color: 0x161214 }))
   )
   darkHole.rotation.y = Math.PI / 2
-  darkHole.position.set(-4.72, 0.05, 0)
+  darkHole.position.set(-5.62, 0.05, 0)
   root.add(darkHole)
 
   // Rails en bois + ruban lumineux discret pour montrer la voie active
@@ -171,15 +171,15 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
     segGlows.push(glow)
   }
 
-  // Aiguillages tactiles (disque bois + flèche jaune brillante + zone de clic généreuse)
-  const swBaseGeo = keep(new T.CylinderGeometry(0.46, 0.52, 0.12, 24))
-  const swRingGeo = keep(new T.TorusGeometry(0.48, 0.045, 10, 24))
+  // Aiguillages tactiles (disque bois plus grand + flèche dorée bien lisible + zone de clic généreuse)
+  const swBaseGeo = keep(new T.CylinderGeometry(0.54, 0.6, 0.13, 24))
+  const swRingGeo = keep(new T.TorusGeometry(0.56, 0.055, 10, 24))
   const swBaseMat = keep(new T.MeshStandardMaterial({ color: 0xD89B4A, roughness: 0.45 }))
-  const swRingMat = keep(new T.MeshStandardMaterial({ color: 0xFFE27A, emissive: 0xB88212, emissiveIntensity: 0.35, roughness: 0.3 }))
-  const arrowShaftGeo = keep(new T.BoxGeometry(0.14, 0.07, 0.38))
-  const arrowHeadGeo = keep(new T.ConeGeometry(0.19, 0.28, 4))
-  const arrowMat = keep(new T.MeshStandardMaterial({ color: 0xFFF3B0, emissive: 0xD49218, emissiveIntensity: 0.45, roughness: 0.25 }))
-  const hitGeo = keep(new T.CylinderGeometry(0.95, 0.95, 0.6, 14))
+  const swRingMat = keep(new T.MeshStandardMaterial({ color: 0xFFE27A, emissive: 0xB88212, emissiveIntensity: 0.4, roughness: 0.28 }))
+  const arrowShaftGeo = keep(new T.BoxGeometry(0.17, 0.08, 0.44))
+  const arrowHeadGeo = keep(new T.ConeGeometry(0.24, 0.34, 4))
+  const arrowMat = keep(new T.MeshStandardMaterial({ color: 0xFFF5B8, emissive: 0xD89618, emissiveIntensity: 0.5, roughness: 0.22 }))
+  const hitGeo = keep(new T.CylinderGeometry(1.1, 1.1, 0.65, 14))
   const hitMat = keep(new T.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }))
 
   const switches: SwitchVisual[] = net.switches.map(sw => {
@@ -276,10 +276,10 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
     return { def: st, critter, flag, jump: 0, baseY: 0.14 }
   })
 
-  // Petit décor de ferme autour des voies (arbres stylisés instanciés : 2 appels GPU)
+  // Petit décor de ferme au fond uniquement : aucun arbre devant les rails ni près du 1er aiguillage
   const treeSpots: [number, number, number][] = [
-    [-4.8, -3.1, 1.05], [-3.3, -3.3, 0.85], [-4.5, 3.2, 0.95], [-2.5, 3.4, 0.9],
-    [-0.4, -3.5, 0.92], [1.6, -3.6, 0.82], [0.2, 3.55, 0.98], [2.4, 3.6, 0.85]
+    [-6.1, -3.55, 0.95], [-3.6, -3.75, 0.85], [-0.8, -3.85, 0.9],
+    [2.1, -3.85, 0.82], [5.8, -3.85, 0.85], [6.1, 3.85, 0.85]
   ]
   const trunkIm = new T.InstancedMesh(keep(new T.CylinderGeometry(0.11, 0.15, 0.65, 8)), borderMat, treeSpots.length)
   const crownIm = new T.InstancedMesh(keep(new T.SphereGeometry(0.48, 12, 10)), keep(new T.MeshStandardMaterial({ color: 0x3F7E34, roughness: 0.88 })), treeSpots.length)
@@ -298,6 +298,7 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
   const chimGeo = keep(new T.CylinderGeometry(0.08, 0.06, 0.26, 10))
   const wheelGeo = keep(new T.CylinderGeometry(0.12, 0.12, 0.07, 12))
   wheelGeo.rotateZ(Math.PI / 2)
+  const bumperGeo = keep(new T.BoxGeometry(0.42, 0.1, 0.08))
   const wagonGeo = keep(new T.BoxGeometry(0.42, 0.26, 0.56))
   const blackMat = keep(new T.MeshStandardMaterial({ color: 0x2B2524, roughness: 0.55 }))
   const goldMat = keep(new T.MeshStandardMaterial({ color: 0xE6B83A, metalness: 0.4, roughness: 0.3 }))
@@ -325,7 +326,7 @@ export function buildRailWorld(stage: Stage, net: RailNet): RailWorld {
     roof.castShadow = true
     const chim = new T.Mesh(chimGeo, blackMat)
     chim.position.set(0, 0.54, 0.3)
-    const bumper = new T.Mesh(keep(new T.BoxGeometry(0.42, 0.1, 0.08)), goldMat)
+    const bumper = new T.Mesh(bumperGeo, goldMat)
     bumper.position.set(0, 0.15, 0.5)
     g.add(body, cab, roof, chim, bumper)
 

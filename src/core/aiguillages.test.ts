@@ -64,6 +64,15 @@ describe('Les Aiguillages de la Ferme (logique pure)', () => {
     expect(fail).toBe(true)
   })
 
+  it('laisse largement le temps de voir le train avant le premier aiguillage', () => {
+    const easy = buildNetwork('easy')
+    const med = buildNetwork('med')
+    expect(easy.segs[0].len).toBeGreaterThanOrEqual(5.0)
+    expect(easy.segs[0].len / easy.baseSpeed).toBeGreaterThanOrEqual(4.5)
+    expect(med.segs[0].len).toBeGreaterThanOrEqual(4.5)
+    expect(med.segs[0].len / med.baseSpeed).toBeGreaterThanOrEqual(3.8)
+  })
+
   it('calcule une pose finie le long des rails', () => {
     const sim = createRailSim('easy')
     stepRailSim(sim, 0.6, () => 0.1)
