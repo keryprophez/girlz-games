@@ -1,4 +1,4 @@
-/* @version 2026-12-06 18:54 */
+/* @version 2026-12-07 07:28 */
 import { describe, expect, it } from 'vitest'
 import { DOM, MAX_DOMINOS, MOTIFS, PAS, Traceur, depart, gommer, poserMotif, vide, type Cascade } from './dominos'
 import { CHUTE, chute, tetes, type Chute, type Evt } from './dominoschute'
@@ -29,8 +29,11 @@ function laisseTomber(c: Cascade, dt = 1 / 60) {
   for (let k = 0; !ch.fini() && k < 60 / dt; k++) evts.push(...ch.avance(dt))
   return { ch, evts }
 }
-/** Les dominos jamais atteints par la vague. */
-const debout = (c: Cascade, ch: Chute) => c.d.map((_, i) => i).filter(i => ch.debut[i] === null)
+/** Les dominos qui ne sont pas couchés à la fin (penchés de moins de 45°). (Ne pas tester « atteints
+    par la vague » : Pousser pousse chaque domino que la vague n'atteint pas, tous le sont.) */
+const pasCouches = (c: Cascade, ch: Chute) => c.d.map((_, i) => i).filter(i => !ch.tombe(i))
+/** La vague va jusqu'au bout de la ligne : le dernier domino est le dernier heurté. */
+const jusquAuBout = (c: Cascade, ch: Chute) => ch.debut[c.d.length - 1] === Math.max(...ch.debut.map(t => t ?? -1))
 
 describe('la chute scriptée', () => {
   it('avant la poussée, tout est debout ; une table vide finit tout de suite', () => {
@@ -44,7 +47,7 @@ describe('la chute scriptée', () => {
     expect(c.d.length).toBe(25)
     const { ch } = laisseTomber(c)
     expect(ch.tetes).toEqual([0])
-    expect(debout(c, ch)).toEqual([])
+    expect(pasCouches(c, ch)).toEqual([])
     for (let i = 1; i < 25; i++) {
       const pas = ch.debut[i]! - ch.debut[i - 1]!
       expect(pas, 'domino ' + i).toBeGreaterThan(0.05)
@@ -53,7 +56,6 @@ describe('la chute scriptée', () => {
     // Couchés les uns sur les autres à ~70° (la géométrie d'une vraie chaîne), le dernier à plat
     for (let i = 0; i < 22; i++) { expect(deg(ch.angle(i))).toBeGreaterThan(66); expect(deg(ch.angle(i))).toBeLessThan(76) }
     expect(deg(ch.angle(24))).toBeCloseTo(90, 0)
-    expect(ch.toutTombe()).toBe(true)
   })
 
   it('un domino ne traverse jamais celui qu\'il pousse : son haut reste derrière la face du suivant', () => {
@@ -117,7 +119,7 @@ describe('Pousser pousse chaque tête de ligne', () => {
     const { ch } = laisseTomber(c)
     expect(ch.debut[0]).toBe(0)
     expect(ch.debut[8]).toBe(0)
-    expect(debout(c, ch)).toEqual([])
+    expect(pasCouches(c, ch)).toEqual([])
   })
 
   it('un domino gommé au milieu : la vague franchit le trou ; trois gommés : la suite part de son côté', () => {
@@ -129,7 +131,7 @@ describe('Pousser pousse chaque tête de ligne', () => {
     for (const x of [c3.d[5].x, c3.d[6].x, c3.d[7].x]) gommer(c3, x, 0, 0.2)
     expect(c3.d.length).toBe(11)
     expect(tetes(c3)).toEqual([0, 5])
-    expect(debout(c3, laisseTomber(c3).ch)).toEqual([])
+    expect(pasCouches(c3, laisseTomber(c3).ch)).toEqual([])
   })
 
   it('une ligne qui longe une autre à 0,6 m ne la fait pas tomber de côté', () => {
@@ -147,7 +149,8 @@ describe('les lignes d\'une enfant', () => {
     expect(c.d.length, nom).toBeGreaterThan(6)
     expect(tetes(c), nom).toEqual([0])
     const { ch } = laisseTomber(c)
-    expect(debout(c, ch), nom).toEqual([])
+    expect(pasCouches(c, ch), nom).toEqual([])
+    expect(jusquAuBout(c, ch), nom).toBe(true)
     return c
   }
 
@@ -176,7 +179,9 @@ describe('les lignes d\'une enfant', () => {
       expect(new Traceur(c, -3, 0, 0).fin(true, -Math.PI / 2)).toBe(1)
       trace(c, droite(-3 + dx, 0, 1.5, 0), false)
       expect(tetes(c), 'départ à ' + dx).toEqual([0])
-      expect(debout(c, laisseTomber(c).ch)).toEqual([])
+      const { ch } = laisseTomber(c)
+      expect(pasCouches(c, ch), 'départ à ' + dx).toEqual([])
+      expect(jusquAuBout(c, ch), 'départ à ' + dx).toBe(true)
     }
   })
 
@@ -185,7 +190,7 @@ describe('les lignes d\'une enfant', () => {
     trace(c, droite(-1, 0, -4.2, 0), false)
     expect(tetes(c)).toEqual([0])
     expect(c.d[0].x).toBeLessThan(-3.5)
-    expect(debout(c, laisseTomber(c).ch)).toEqual([])
+    expect(pasCouches(c, laisseTomber(c).ch)).toEqual([])
   })
 
   it('chaque motif, au milieu ou au bord de la table, tombe en une vague', () => {
@@ -194,7 +199,7 @@ describe('les lignes d\'une enfant', () => {
       const c = vide()
       expect(poserMotif(c, m, x, z, yaw, 0)).toBeGreaterThan(14)
       expect(tetes(c), `${m} en (${x} ; ${z})`).toEqual([0])
-      expect(debout(c, laisseTomber(c).ch), `${m} en (${x} ; ${z})`).toEqual([])
+      expect(pasCouches(c, laisseTomber(c).ch), `${m} en (${x} ; ${z})`).toEqual([])
     }
   })
 })
@@ -207,8 +212,10 @@ describe('les bêtes', () => {
       const { ch, evts } = laisseTomber(c)
       expect(evts.filter(v => v.t === 'bete'), 'à ' + e).toEqual([{ t: 'bete', k: 0 }])
       expect(deg(ch.angle(11)), 'à ' + e).toBeLessThan(80)
+      expect(deg(ch.angle(11)), 'à ' + e).toBeGreaterThan(5)
       // Elle saute quand le dernier la touche, pas avant
-      expect(ch.toutTombe()).toBe(true)
+      const kb = evts.findIndex(v => v.t === 'bete'), kt = evts.findIndex(v => v.t === 'tac' && v.i === 11)
+      expect(kb, 'à ' + e).toBeGreaterThan(kt)
     }
   })
 
@@ -229,7 +236,10 @@ describe('la cascade de départ (une table neuve)', () => {
     expect(c.a.length).toBe(1)
     expect(tetes(c)).toEqual([0])
     const { ch, evts } = laisseTomber(c)
-    expect(debout(c, ch)).toEqual([])
+    expect(jusquAuBout(c, ch)).toBe(true)
+    // Couchés, sauf les derniers, appuyés sur la vache (penchés, pas debout)
+    const n = c.d.length
+    for (const i of pasCouches(c, ch)) { expect(i, 'domino ' + i).toBeGreaterThanOrEqual(n - 3); expect(deg(ch.angle(i)), 'domino ' + i).toBeGreaterThan(15) }
     expect(evts.filter(v => v.t === 'bete').length).toBe(1)
   })
 })
@@ -246,19 +256,57 @@ describe('le coût (la tablette est ~5 fois plus lente que le PC)', () => {
     const ch = chute(c)
     const plan = performance.now() - t
     let pire = 0, total = 0, n = 0
+    const durees: number[] = []
     const p = { x: 0, y: 0, z: 0 }, q = { x: 0, y: 0, z: 0, w: 1 }
     while (!ch.fini() && n < 6000) {
       t = performance.now()
       ch.avance(1 / 60)
       for (let i = 0; i < c.d.length; i++) ch.pose(i, p, q)
       const ms = performance.now() - t
-      pire = Math.max(pire, ms); total += ms; n++
+      pire = Math.max(pire, ms); total += ms; n++; durees.push(ms)
     }
-    console.log(`[dominos] 200 en spirale : plan ${plan.toFixed(2)} ms, ${n} images, image moyenne ${(total / n).toFixed(3)} ms, pire ${pire.toFixed(2)} ms, ${ch.temps.toFixed(1)} s`)
-    expect(debout(c, ch)).toEqual([])
+    // Le 99e centile, pas le pire : sur la machine partagée de la CI, un ramasse-miettes isolé
+    // passe une image au-delà de 2 ms (2,08 mesuré) sans rien dire du coût de la chute
+    durees.sort((a, b) => a - b)
+    const p99 = durees[Math.floor(durees.length * 0.99)]
+    console.log(`[dominos] 200 en spirale : plan ${plan.toFixed(2)} ms, ${n} images, image moyenne ${(total / n).toFixed(3)} ms, 99e centile ${p99.toFixed(3)} ms, pire ${pire.toFixed(2)} ms, ${ch.temps.toFixed(1)} s`)
+    expect(ch.tetes).toEqual([0])
+    expect(pasCouches(c, ch)).toEqual([])
     expect(plan).toBeLessThan(5)
     expect(total / n).toBeLessThan(0.2)
-    expect(pire).toBeLessThan(2)
+    expect(p99).toBeLessThan(1)
     expect(ch.temps).toBeLessThan(CHUTE.FIN_S)
+  })
+})
+
+/* Relever : chaque domino repart de sa pose vers sa place debout (un slerp). Sa pose
+   doit garder le lacet de sa place debout, sinon il tournoie en se relevant. */
+describe('relever sans pirouette', () => {
+  /** L'angle (rad) entre la pose du domino i et sa place debout (tourné de −a autour de la verticale). */
+  const ecartDebout = (c: Cascade, ch: Chute, i: number) => {
+    const p = { x: 0, y: 0, z: 0 }, q = { x: 0, y: 0, z: 0, w: 1 }
+    ch.pose(i, p, q)
+    const h = -c.d[i].a / 2, dot = q.y * Math.sin(h) + q.w * Math.cos(h)
+    return 2 * Math.acos(Math.min(1, Math.abs(dot)))
+  }
+
+  it("un domino heurté par sa face tombe à l'envers : sa pose ne diffère de debout que par sa pente", () => {
+    const c = vide()
+    c.d.push({ x: -1, z: 0, a: 0, c: 0, g: false }, { x: -0.55, z: 0, a: Math.PI, c: 1, g: false })
+    const { ch } = laisseTomber(c)
+    expect(ch.tetes).toEqual([0])
+    expect(ch.tombe(1)).toBe(true)
+    for (const i of [0, 1]) expect(ecartDebout(c, ch, i), 'domino ' + i).toBeCloseTo(ch.angle(i), 4)
+  })
+
+  it('deux lignes face à face, la courte heurte la longue par sa face : aucun ne tourne sur lui-même', () => {
+    const c = ligne(4, -2)
+    trace(c, droite(4.8, 0.05, -0.3, 0.05), true)
+    const { ch } = laisseTomber(c)
+    // Des dominos de la longue tombent à l'envers (vers +x alors qu'ils regardent vers −x)
+    const p = { x: 0, y: 0, z: 0 }, q = { x: 0, y: 0, z: 0, w: 1 }
+    const envers = c.d.map((_, i) => i).filter(i => { ch.pose(i, p, q); return ch.tombe(i) && (p.x - c.d[i].x) * Math.cos(c.d[i].a) < 0 })
+    expect(envers.length).toBeGreaterThan(0)
+    for (let i = 0; i < c.d.length; i++) expect(ecartDebout(c, ch, i), 'domino ' + i).toBeCloseTo(ch.angle(i), 4)
   })
 })

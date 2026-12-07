@@ -1,6 +1,6 @@
-/* @version 2026-12-06 18:54 */
+/* @version 2026-12-07 07:26 */
 import { describe, expect, it } from 'vitest'
-import { BORD, ECART, depart, MAX_ANIMAUX, MAX_DOMINOS, MOTIFS, PAS, RELEVER_S, RELEVER_UN_S, Historique, Traceur, bout, clochette, delaisRelever, ecrire, estVide, gommer, libre, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, vide, type Cascade } from './dominos'
+import { BORD, DOM, ECART, aGarder, depart, dominoVise, estDepart, MAX_ANIMAUX, MAX_DOMINOS, MOTIFS, PAS, RELEVER_S, RELEVER_UN_S, Historique, Traceur, bout, clochette, delaisRelever, ecrire, estVide, gommer, libre, lire, noteClochette, poserBete, poserMotif, premier, tracerMotif, vide, type Cascade } from './dominos'
 
 /* La Cascade de Dominos, debout : ce que le doigt pose sur la table. */
 const ecartAngle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)))
@@ -391,5 +391,56 @@ describe('la cascade de départ', () => {
     expect(c.a.map(b => b.k)).toEqual(['cow'])
     expect(lire(JSON.parse(JSON.stringify(ecrire(c)))).d.length).toBe(c.d.length)
     expect(new Set(c.d.map(d => d.c)).size).toBe(7)
+  })
+})
+
+describe('la cascade de départ, jugée par son contenu', () => {
+  it("une clochette posée puis retirée, un geste annulé : c'est encore la cascade de départ", () => {
+    const c = depart()
+    expect(estDepart(c)).toBe(true)
+    expect(estDepart(lire(JSON.parse(JSON.stringify(ecrire(c)))))).toBe(true)
+    const d = c.d[2]
+    expect(clochette(c, d.x, d.z)).toBe(true)
+    expect(estDepart(c)).toBe(false)
+    expect(clochette(c, d.x, d.z)).toBe(true)
+    expect(estDepart(c)).toBe(true)
+    const h = new Historique()
+    h.avant(c)
+    expect(gommer(c, c.d[4].x, c.d[4].z)).toBe(1)
+    expect(estDepart(c)).toBe(false)
+    expect(h.annuler(c)).toBe(true)
+    expect(estDepart(c)).toBe(true)
+    expect(estDepart(vide())).toBe(false)
+  })
+
+  it('ce qui se garde : une table vide pour la cascade de départ, la cascade sinon', () => {
+    expect(estVide(aGarder(depart()))).toBe(true)
+    const c = depart()
+    c.a = []
+    expect(aGarder(c)).toBe(c)
+  })
+})
+
+describe('le domino visé par un toucher', () => {
+  /* L'écran vu par une caméra simple : x à droite, la hauteur vers le haut de l'écran
+     (y écran = 400 − 70 px par mètre de hauteur − 20 px par mètre de profondeur). */
+  const ecran = (x: number, y: number, z: number) => ({ x: 640 + 70 * x, y: 400 - 70 * y + 20 * z })
+  const c = vide()
+  c.d.push({ x: 0, z: 0, a: 0, c: 0, g: false }, { x: 2, z: 0, a: 0, c: 0, g: true })
+
+  it('touché au milieu de son corps, à son pied ou à son haut : ce domino', () => {
+    for (const y of [0.1, DOM.H / 2, DOM.H - 0.05]) expect(dominoVise(c, ecran, ecran(0, y, 0).x + 5, ecran(0, y, 0).y), 'à ' + y).toBe(0)
+  })
+
+  it("une clochette se touche jusqu'en haut de sa cloche", () => {
+    const haut = ecran(2, DOM.H + 0.3, 0)
+    expect(dominoVise(c, ecran, haut.x, haut.y)).toBe(1)
+  })
+
+  it('loin de tout domino : aucun', () => {
+    const p = ecran(1, 0, 0)
+    expect(dominoVise(c, ecran, p.x, p.y + 40)).toBe(-1)
+    const au = ecran(0, DOM.H + 0.6, 0)
+    expect(dominoVise(c, ecran, au.x, au.y)).toBe(-1)
   })
 })

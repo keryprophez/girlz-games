@@ -1,4 +1,4 @@
-/* @version 2026-12-06 18:54 */
+/* @version 2026-12-07 07:26 */
 
 /* 🁢 LA CASCADE DE DOMINOS, DEBOUT — ce que le doigt pose sur la table ronde,
    sans three ni cannon (testé dans Node) : le tracé (un domino tous les
@@ -348,6 +348,36 @@ export function depart(): Cascade {
   const f = c.d[c.d.length - 1]
   if (f) poserBete(c, 'cow', f.x + Math.cos(f.a) * 0.95, f.z + Math.sin(f.a) * 0.95, Math.atan2(-Math.cos(f.a), -Math.sin(f.a)))
   return c
+}
+
+let departEcrit: string | null = null
+/** La cascade est celle de départ, telle quelle (jugée par son contenu : une clochette posée
+    puis retirée, un geste annulé, elle l'est encore) : ce n'est pas une création. */
+export function estDepart(c: Cascade): boolean {
+  departEcrit ??= JSON.stringify(ecrire(depart()))
+  return c.d.length > 0 && JSON.stringify(ecrire(c)) === departEcrit
+}
+/** Ce qui se garde de la table : rien (une table vide) tant que c'est la cascade de départ. */
+export const aGarder = (c: Cascade): Cascade => estDepart(c) ? vide() : c
+
+/** Le haut d'une clochette : le bouton de sa cloche (la cloche fait 0,345 m, posée sur le domino). */
+export const HAUT_CLOCHE = DOM.H - 0.01 + 0.345
+
+/** Le domino visé par un toucher en (cx, cy) à l'écran (`ecran` : un point de la table à l'écran) ;
+    -1 : aucun. Tout le domino est la cible, de son pied à son haut — jusqu'au haut de la cloche
+    d'une clochette : le doigt d'une enfant vise ce qui brille. */
+export function dominoVise(c: Cascade, ecran: (x: number, y: number, z: number) => { x: number; y: number }, cx: number, cy: number): number {
+  const o = ecran(0, DOM.H / 2, 0), e = ecran(1, DOM.H / 2, 0)
+  let best = -1, bd = Math.max(22, 0.42 * Math.hypot(e.x - o.x, e.y - o.y))
+  c.d.forEach((d, i) => {
+    // La distance du doigt au segment pied → haut, à l'écran
+    const p = ecran(d.x, 0.05, d.z), q = ecran(d.x, d.g ? HAUT_CLOCHE : DOM.H, d.z)
+    const ux = q.x - p.x, uy = q.y - p.y, l2 = ux * ux + uy * uy
+    const u = l2 > 0 ? Math.max(0, Math.min(1, ((cx - p.x) * ux + (cy - p.y) * uy) / l2)) : 0
+    const k = Math.hypot(p.x + ux * u - cx, p.y + uy * u - cy)
+    if (k < bd) { bd = k; best = i }
+  })
+  return best
 }
 
 /* ---------- Relever, les clochettes ---------- */

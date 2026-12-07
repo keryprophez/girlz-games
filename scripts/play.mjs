@@ -1,4 +1,4 @@
-/* @version 2026-12-06 19:32 */
+/* @version 2026-12-07 07:26 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -2549,12 +2549,15 @@ await scenario('aquarium', async () => {
 })
 
 /* 🁢 La Cascade de Dominos (5/12, refaite le 6/12) : la table neuve de Joyce
-   s'ouvre sur la cascade de départ, poussée tout de suite (la vache saute,
+   s'ouvre sur la cascade de départ ; une clochette touchée en haut de sa
+   cloche redevient bois, retouchée elle revient : c'est encore la cascade de
+   départ, « Changer » ne la garde pas ; poussée tout de suite (la vache saute,
    la caméra ne bouge pas, un doigt tourne la table pendant la vague) ; la
    poubelle ; une ligne tracée au doigt (un domino tous les 0,45 m), un
    domino seul d'un toucher, une clochette d'un toucher qui tremble sur un
    domino, la vache, la vague (un motif), la gomme sur le domino seul ;
-   Annuler le rend, Annuler encore retire la vague ; « Changer » : Jade a la
+   Annuler le rend, Annuler encore retire la vague ; Pousser touché pendant
+   un tracé : le tracé est gardé, Annuler le défait (lui seul) ; « Changer » : Jade a la
    cascade de départ ; Joyce retrouve la sienne telle quelle. */
 await scenario('dominos', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
@@ -2581,6 +2584,26 @@ await scenario('dominos', async () => {
   // La table neuve : la cascade de départ, prête ; Pousser, la vague jusqu'à la vache, la caméra immobile
   const neuve = await page.evaluate(() => ({ neuve: window.__dm.neuve, n: window.__dm.n, c: window.__dm.cloches, b: window.__dm.betes, cam: window.__dm.cam }))
   if (!neuve.neuve || neuve.n < 17 || neuve.c !== 3 || neuve.b !== 1) throw new Error(`la table neuve n'a pas la cascade de départ (${JSON.stringify(neuve)})`)
+  // Un toucher en haut de la cloche (le bouton, ce qui brille) : la clochette redevient bois, rien n'est posé derrière
+  let h = await page.evaluate(() => window.__dm.haut(5))
+  await page.mouse.click(h.x, h.y)
+  await page.waitForFunction(k => window.__dm.cloches === 2 && window.__dm.n === k && !window.__dm.neuve, neuve.n, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`un toucher en haut d'une cloche ne la retire pas (${await etat()})`) })
+  h = await page.evaluate(() => window.__dm.haut(5))
+  await page.mouse.click(h.x, h.y)
+  await page.waitForFunction(k => window.__dm.cloches === 3 && window.__dm.n === k, neuve.n, { timeout: 5000, polling: 100 })
+  // Remise telle quelle : c'est encore la cascade de départ ; « Changer » ne la garde pas, rien ne part en ligne
+  if (!await page.evaluate(() => window.__dm.neuve)) throw new Error(`la cascade de départ, clochette rendue, n'est plus « neuve » (${await etat()})`)
+  await page.locator('#dmMe').click({ force: true })
+  await page.waitForFunction(() => window.__dm.cards, null, { timeout: 10000, polling: 200 })
+  const gardee = await page.evaluate(() => JSON.parse(localStorage.getItem('ferme:dominos:joyce') || 'null'))
+  if (gardee && gardee.d?.length) throw new Error(`la cascade de départ est gardée comme une création (${gardee.d.length} dominos)`)
+  await page.waitForTimeout(1500)
+  await sansCreation('joyce', 'dominos', 3000)
+  await carte('joyce')
+  await pret()
+  if (!await page.evaluate(() => window.__dm.neuve)) throw new Error(`la table de Joyce ne rouvre pas sur la cascade de départ (${await etat()})`)
+  await page.waitForTimeout(600)
   await page.locator('#dmGo').click({ force: true })
   // Un doigt glissé sur la table pendant la vague la tourne
   const rot0 = await page.evaluate(() => window.__dm.rot)
@@ -2650,6 +2673,24 @@ await scenario('dominos', async () => {
   await page.locator('#dmAnnuler').click({ force: true })
   await page.waitForFunction(k => window.__dm.n === k, ligne + 1, { timeout: 5000, polling: 100 })
     .catch(async () => { throw new Error(`Annuler ne retire pas la vague (${await etat()})`) })
+  // Pousser touché (d'un second doigt) pendant un tracé : le tracé est gardé ; après Relever, Annuler le défait, lui seul
+  const avantTrace = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes }))
+  await outil('dmTracer')
+  // Près du centre (à moins de 4,2 m) : au-dessus de la palette, quel que soit l'angle de la table
+  const t0 = await ecran([-2.5, 3.3]), t1 = await ecran([1.5, 3.3])
+  await page.mouse.move(t0.x, t0.y); await page.mouse.down()
+  for (let i = 1; i <= 20; i++) { await page.mouse.move(t0.x + (t1.x - t0.x) * i / 20, t0.y + (t1.y - t0.y) * i / 20); await page.waitForTimeout(30) }
+  if (await n() < avantTrace.n + 4) throw new Error(`le tracé ne sème pas (${await etat()}, de ${JSON.stringify(t0)} à ${JSON.stringify(t1)})`)
+  await page.evaluate(() => document.querySelector('#dmGo').click())
+  await page.mouse.up()
+  if (await page.evaluate(() => window.__dm.phase) !== 'chute') throw new Error(`Pousser pendant un tracé ne pousse pas (${await etat()})`)
+  await page.waitForFunction(() => window.__dm.phase === 'fin', null, { timeout: 60000, polling: 200 })
+  await page.waitForTimeout(600)
+  await page.locator('#dmGo').click({ force: true })
+  await page.waitForFunction(() => window.__dm.phase === 'make' && window.__dm.tombes === 0, null, { timeout: 30000, polling: 200 })
+  await page.locator('#dmAnnuler').click({ force: true })
+  await page.waitForFunction(k => window.__dm.n === k.n && window.__dm.betes === k.b, avantTrace, { timeout: 5000, polling: 100 })
+    .catch(async () => { throw new Error(`Annuler ne défait pas le tracé interrompu par Pousser (${await etat()}, attendu ${JSON.stringify(avantTrace)})`) })
   const garde = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
   // « Changer » : Jade a sa table à elle, la cascade de départ
   await page.locator('#dmMe').click({ force: true })
