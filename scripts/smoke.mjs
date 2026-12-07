@@ -1,4 +1,4 @@
-/* @version 2026-12-07 09:23 */
+/* @version 2026-12-07 09:44 */
 /* Smoke test : ouvre chaque jeu de la ferme et vérifie qu'il se monte sans
    erreur JavaScript ET qu'il finit de charger (un jeu 3D bloqué sur son
    écran d'attente est un échec). Tablette en paysage, service worker bloqué
@@ -53,6 +53,11 @@ page.on('pageerror', e => pageErrors.push(e.message))
 /* L'accueil « Chez elle » (7/12) : « Qui joue ? » au premier chargement (Joyce), puis trois portes ;
    dans un univers, la vignette d'un jeu l'amène au centre du carrousel, son affiche l'ouvre.
    Le Courrier s'ouvre par la boîte aux lettres. */
+/** Le carrousel a fini de glisser : le jeu est calé au centre (un toucher pendant le glissé tombe sur la voisine). */
+const cale = id => page.waitForFunction(id => {
+  const p = document.querySelector('.wr-piste'), el = p?.querySelector('.gc.ici')
+  return !!el && el.dataset.id === id && Math.abs(el.offsetLeft + el.offsetWidth / 2 - p.scrollLeft - p.clientWidth / 2) < 2
+}, id, { timeout: 10000, polling: 100 })
 const entrer = async () => {
   await page.locator('.qui-card, .hm-porte').first().waitFor({ timeout: 15000 })
   if (await page.locator('.qui-card').count()) await page.locator('.qui-card[data-who="joyce"]').click()
@@ -79,6 +84,7 @@ for (let i = 0; i < games.length; i++) {
   else {
     await page.locator(`.hm-porte[data-w="${games[i].w}"]`).click()
     await page.locator(`.wr-badge[data-id="${games[i].id}"]`).click()
+    await cale(games[i].id)
     await page.locator(`.gc.ici[data-id="${games[i].id}"]`).click()
   }
   // Un jeu à calculs (le Potager) demande d'abord ses opérations : on garde

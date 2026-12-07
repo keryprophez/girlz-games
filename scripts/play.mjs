@@ -1,4 +1,4 @@
-/* @version 2026-12-07 09:22 */
+/* @version 2026-12-07 09:44 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -102,6 +102,11 @@ if (!gl) {
 
 /* L'accueil « Chez elle » (7/12) : « Qui joue ? » au premier chargement, puis chez elle ;
    on change de fille par son portrait */
+/** Le carrousel a fini de glisser : le jeu est calé au centre (un toucher pendant le glissé tombe sur la voisine). */
+const cale = id => page.waitForFunction(id => {
+  const p = document.querySelector('.wr-piste'), el = p?.querySelector('.gc.ici')
+  return !!el && el.dataset.id === id && Math.abs(el.offsetLeft + el.offsetWidth / 2 - p.scrollLeft - p.clientWidth / 2) < 2
+}, id, { timeout: 10000, polling: 100 })
 const fille = async who => {
   await page.locator('.qui-card, .hm-porte').first().waitFor({ timeout: 15000 })
   if (!(await page.locator('.qui-card').count()) && !(await page.locator(`.ac-chez[data-qui="${who}"]`).count())) await page.locator('.hm-me').click()
@@ -117,6 +122,7 @@ const clickTile = async name => {
     if (await t.count()) {
       const id = await t.first().getAttribute('data-id')
       await page.locator(`.wr-badge[data-id="${id}"]`).click()
+      await cale(id)
       await page.locator(`.gc.ici[data-id="${id}"]`).click()
       return
     }
