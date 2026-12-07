@@ -2695,29 +2695,39 @@ body.playing .po-card{max-width:880px;}
 .dm-wrap:not([data-phase="make"]) .dm-me,.dm-wrap:not([data-phase="make"]) .dm-reset{opacity:0;pointer-events:none;}
 .dm-wrap[data-phase="relever"] .dm-big{opacity:.5;pointer-events:none;}
 
-/* ===== Le Pont du tracteur (5/12) ===== */
-.pnt-arena{position:relative;padding:0;overflow:hidden;background:#9ED4F2;touch-action:none;}
+/* ===== Le Pont du tracteur (refait le 7/12) ===== */
+.pnt-arena{position:relative;padding:0;overflow:hidden;background:#9ED8F6;touch-action:none;}
 .pnt-arena [hidden]{display:none !important;}
 .pnt-scene{position:absolute;inset:0;}
 .pnt-scene canvas{display:block;width:100%;height:100%;}
 .pnt-dots{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:5;pointer-events:none;}
-/* La pile de planches : on les compte en images, les posées en creux */
-.pnt-pilebox{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:14px;z-index:4;display:flex;align-items:flex-end;padding:10px 14px 8px;
-  border-radius:24px;background:rgba(255,253,246,.9);backdrop-filter:blur(6px);box-shadow:var(--e2);pointer-events:none;transition:opacity .25s;}
+/* La pile de planches + compteur lisible */
+.pnt-pilebox{position:absolute;left:max(14px,env(safe-area-inset-left,0px));bottom:14px;z-index:4;display:flex;align-items:center;gap:10px;padding:10px 14px 8px;
+  border-radius:24px;background:rgba(255,253,246,.94);backdrop-filter:blur(6px);box-shadow:var(--e2);pointer-events:none;transition:opacity .25s;}
 .pnt-pilebox.off{opacity:0;}
 .pnt-pilebox.empty{animation:pntEmpty .45s ease;}
 @keyframes pntEmpty{25%{transform:translateX(-7px);}50%{transform:translateX(7px);}75%{transform:translateX(-4px);}}
-.pnt-pile{display:flex;gap:5px;align-items:flex-end;}
-.pnt-pl{display:block;width:20px;height:62px;}
+.pnt-pile{display:flex;gap:4px;align-items:flex-end;}
+.pnt-pl{display:block;width:17px;height:52px;}
 .pnt-pl svg{width:100%;height:100%;display:block;filter:drop-shadow(0 2px 0 rgba(0,0,0,.15));}
-.pnt-pl.used{opacity:.22;filter:grayscale(1);}
+.pnt-pl.used{opacity:.2;filter:grayscale(1);}
 .pnt-pl.used svg{filter:none;}
+.pnt-count{min-width:36px;height:36px;padding:0 8px;border-radius:999px;background:#F3E3C8;color:#6E4722;font-family:'Baloo 2';font-weight:800;font-size:22px;display:grid;place-items:center;}
+.pnt-count.zero{background:#FFE2DF;color:#C4382A;}
+/* Barre d'outils construction : Annuler, Effacer, Idée */
+.pnt-tools{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:4;display:flex;align-items:flex-end;gap:12px;
+  padding:8px 14px 6px;border-radius:26px;background:rgba(255,253,246,.92);backdrop-filter:blur(6px);box-shadow:var(--e2);transition:opacity .25s;}
+.pnt-tools.off{opacity:0;pointer-events:none;}
+.pnt-tbtn{width:50px;height:50px;border-radius:50%;border:2.5px solid rgba(110,75,40,.18);background:#FFF8EC;color:#6E4926;display:grid;place-items:center;cursor:pointer;padding:0;
+  box-shadow:0 3px 0 rgba(110,75,40,.14);transition:transform .12s,background .2s,border-color .2s;}
+.pnt-tbtn:active:not(:disabled){transform:translateY(2px) scale(.94);}
+.pnt-tbtn:disabled{opacity:.38;cursor:default;}
+.pnt-tbtn.pnt-hint.on{background:#E8FCEB;border-color:#3BB85E;color:#23853E;box-shadow:0 0 0 4px rgba(78,232,120,.3);}
 .pnt-goitem{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:14px;z-index:4;}
-.pnt-go{width:clamp(64px,7.5vw,88px);height:clamp(64px,7.5vw,88px);border-radius:50%;border:none;cursor:pointer;display:grid;place-items:center;padding:0;
-  background:linear-gradient(160deg,#7CCF92,#4C9E64);color:#fff;box-shadow:0 5px 0 rgba(0,0,0,.18);transition:background .2s,transform .12s;}
+.pnt-go{width:clamp(68px,7.8vw,90px);height:clamp(68px,7.8vw,90px);border-radius:50%;border:4px solid #fff;cursor:pointer;display:grid;place-items:center;padding:0;
+  background:linear-gradient(160deg,#7CCF92,#4C9E64);color:#fff;box-shadow:0 6px 18px rgba(41,140,72,.35);transition:background .2s,transform .12s;}
 .pnt-go .ico{width:52%;height:52%;}
-.pnt-go.on{background:linear-gradient(160deg,#6EDB8A,#3FA45E);box-shadow:0 5px 0 rgba(0,0,0,.18),0 0 0 6px rgba(255,255,255,.7);animation:pntGo 1.6s ease-in-out infinite;}
-@keyframes pntGo{50%{transform:scale(1.08);}}
+.pnt-go.on{background:linear-gradient(160deg,#6EDB8A,#2EA853);box-shadow:0 6px 18px rgba(41,140,72,.45),0 0 0 6px rgba(255,255,255,.78);animation:cmGlow 1.5s ease-in-out infinite;}
 .pnt-go:active{transform:translateY(3px) scale(.94);}
 
 /* ===== La Commande d'un animal (La Cuisine, 7/12 — grande bulle interactive + dégustation) ===== */
