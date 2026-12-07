@@ -87,4 +87,4 @@
 - [x] Bots des jeux touchés (`touched.mjs origin/main` : courrier, aquarium, cartable, chateau, coiffure, dominos, ferme-a-construire, monuments, potager, poterie) : 16 scénarios gagnés
 - [x] Captures 1280×800 ×1,5 regardées : « Qui joue ? », chez Jade, chez Joyce, Créer, la Poterie ouverte chez Jade
 - Final review : relecture par l'auteur (pas de relecteur neuf, pour ménager l'usage de la semaine)
-- Reste : l'envoi sur `main` (sur la réponse du père) ; la mesure `?fps` du carrousel sur la tablette
+- Envoi sur `main` accepté par le père (« Oui, envoie ») mais pas fait : usage de la semaine à 96 %, arrêt strict. `main` est déjà dans la branche (avance rapide). Reste : `git push -u origin claude/accueil-chez-elle-a22099` puis `git push origin claude/accueil-chez-elle-a22099:main` ; la mesure `?fps` du carrousel sur la tablette
