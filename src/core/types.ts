@@ -98,3 +98,9 @@ export interface GameDef {
   /** Monte le jeu dans root et renvoie une fonction de nettoyage idempotente. */
   mount(ctx: GameContext): () => void
 }
+
+/** Métadonnées légères d'un jeu pour l'accueil et les écrans d'ouverture :
+    le module du jeu (`mount`, `hand`) est chargé à la demande via `load()`. */
+export type GameMeta = Omit<GameDef, 'hand' | 'mount'> & {
+  load: () => Promise<GameDef>
+}

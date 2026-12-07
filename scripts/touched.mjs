@@ -25,7 +25,7 @@ import { appendFileSync, readFileSync } from 'node:fs'
    `facts.ts`, qui tire les questions du Potager, de l'Horloge, du Tour du
    Monde, des Lettres et du Marché, 27/10). */
 const OWN = {
-  'pizza': ['src/games/pizza.ts', 'src/games/cuisine.ts'],
+  'pizza': ['src/games/pizza.ts', 'src/games/cuisine.ts', 'src/core/commande.ts'],
   'tour-trois-blocs': ['src/games/icetower.ts', 'src/core/winter.ts'],
   'labyrinthe': ['src/games/maze.ts', 'src/core/labyrinth.ts'],
   'taquin': ['src/games/taquin.ts'],
@@ -52,7 +52,7 @@ const OWN = {
   'cache-cache': ['src/games/hideseek.ts', 'src/core/farm3d.ts'],
   'animal-qui-repete': ['src/games/parrot.ts', 'src/core/voicefx.ts', 'src/core/mic.ts'],
   'ferme-a-construire': ['src/games/farmbuild.ts', 'src/games/farmdraw.ts', 'src/core/farm3d.ts', 'src/core/plush.ts', 'src/core/plush3d.ts', 'src/core/vivant.ts'],
-  'patisserie': ['src/games/bakery.ts', 'src/games/cuisine.ts', 'src/core/cake3d.ts'],
+  'patisserie': ['src/games/bakery.ts', 'src/games/cuisine.ts', 'src/core/cake3d.ts', 'src/core/commande.ts'],
   'cartable': ['src/games/cartable.ts', 'src/core/satchel3d.ts'],
   'monuments': ['src/games/monuments.ts', 'src/core/monuments3d.ts'],
   'devine-mon-dessin': ['src/games/drawguess.ts', 'src/core/drawguess.ts'],
@@ -70,6 +70,8 @@ const OWN = {
   'bille': ['src/games/bille.ts', 'src/core/bille.ts', 'src/core/labyrinth.ts'],
   'pont': ['src/games/pont.ts', 'src/core/pont.ts'],
   'mikado': ['src/games/mikado.ts', 'src/core/mikado.ts', 'src/core/mikadophys.ts', 'src/core/mikado3d.ts'],
+  'aiguillages': ['src/games/aiguillages.ts', 'src/core/aiguillages.ts', 'src/core/aiguillages3d.ts'],
+  'couleurs': ['src/games/couleurs.ts', 'src/core/couleurs.ts', 'src/core/couleurs3d.ts'],
   'courrier': ['src/games/courrier.ts', 'src/games/courrier-feuille.ts', 'src/games/courrier-envoi.ts', 'src/core/boites3d.ts', 'src/core/courrier.ts', 'src/core/courrierdb.ts', 'src/core/courrierfil.ts', 'src/core/courrierenligne.ts', 'src/core/saisie.ts', 'src/core/clavier.ts', 'src/core/vocal.ts'],
 }
 // Les jeux qui n'ont pas (encore) de bot : pas d'alerte pour eux

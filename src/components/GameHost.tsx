@@ -176,6 +176,8 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
   const store = useFerme()
   // Ses derniers jeux sur l'accueil : celui-ci passe en tête
   useEffect(() => { useFerme.getState().played(gameId) }, [gameId])
+  // Précharge le module du jeu dès l'ouverture (pendant le choix de niveau ou de variante)
+  useEffect(() => { void game.load().catch(() => { /* géré au montage */ }) }, [game])
 
   // Mode jeu : la coquille passe en plein écran (CSS). Le plein écran du
   // navigateur, lui, reste d'un jeu à l'autre : chaque entrée/sortie faisait
@@ -321,29 +323,39 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
     // après le passage en plein écran (fenêtre qui change de taille), sinon
     // l'arène est mesurée trop petite puis saute. Le carton titre couvre.
     let mounted = false
+    let cancelled = false
     let raf = 0
     const doMount = () => {
-      if (mounted) return
+      if (mounted || cancelled) return
       mounted = true
       document.removeEventListener('fullscreenchange', doMount)
-      raf = requestAnimationFrame(() => {
-        try {
-          const off = game.mount(ctx)
-          // La main qui montre : Créer laisse le temps de contempler
-          // Une main par variante (la pizza et le gâteau n'ont pas les mêmes gestes)
-          const handId = game.variants ? game.id + ':' + ctx.variant : game.id
-          const hand = game.hand ? coachHand(ctx, handId, game.hand, creative ? 15000 : 7000) : null
-          cleanupRef.current = () => { hand?.(); off() }
-        } catch (err) {
-          console.error(`[${gameId}] échec du montage :`, err)
-          setCrashed(true)
-        }
+      void game.load().then(def => {
+        if (cancelled || !session.running) return
+        raf = requestAnimationFrame(() => {
+          if (cancelled || !session.running) return
+          try {
+            const off = def.mount(ctx)
+            // La main qui montre : Créer laisse le temps de contempler
+            // Une main par variante (la pizza et le gâteau n'ont pas les mêmes gestes)
+            const handId = def.variants ? def.id + ':' + ctx.variant : def.id
+            const hand = def.hand ? coachHand(ctx, handId, def.hand, creative ? 15000 : 7000) : null
+            cleanupRef.current = () => { hand?.(); off() }
+          } catch (err) {
+            console.error(`[${gameId}] échec du montage :`, err)
+            setCrashed(true)
+          }
+        })
+      }).catch(err => {
+        if (cancelled) return
+        console.error(`[${gameId}] échec du chargement :`, err)
+        safeCleanup(); stopMusic(); shutUp(); setCrashed(true)
       })
     }
     const waitFs = document.fullscreenEnabled && !document.fullscreenElement && runId === 0
     if (waitFs) document.addEventListener('fullscreenchange', doMount)
     const mountT = window.setTimeout(doMount, waitFs ? 350 : 0)
     return () => {
+      cancelled = true
       cancelAnimationFrame(raf)
       clearTimeout(mountT)
       document.removeEventListener('fullscreenchange', doMount)

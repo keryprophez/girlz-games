@@ -9,6 +9,7 @@ import {
 import { particles, decor, type Particles, toScreen } from '../core/scene3d'
 import { ICON } from '../core/icons'
 import { sfx, preloadSfx } from '../core/sfx'
+import { mountCommande, tirerCommandePizza, verifierPizza, type CommandePizza, type CommandeUI } from '../core/commande'
 
 /* 🍕 La pizza de la Cuisine (c'était la Pizzeria jusqu'au 27/10) — refaite le 23/09 (« le jeu de pizza est absolument
    éclaté », les filles). Ce qui n'allait pas : des ingrédients illisibles
@@ -144,6 +145,9 @@ interface State {
   cam: { pos: import('three').Vector3; look: import('three').Vector3; lookNow: import('three').Vector3 }
   strandGeo: import('three').CylinderGeometry
   strandMat: StdMat
+  saucesUsed: Set<Sauce>
+  toppingsUsed: Set<Topping>
+  cmd: CommandeUI<CommandePizza> | null
 }
 
 let ctx: GameContext
@@ -456,6 +460,8 @@ function drop(me: State, kind: Topping, x: number, z: number) {
   me.pizza.add(obj)
   me.falling.push({ obj, kind, x, z, y: ty + 0.3, vy: -0.4, ty, bounced: false, spin: (Math.random() - 0.5) * 7 })
   me.pieces++
+  me.toppingsUsed.add(kind)
+  me.cmd?.sync()
   tone(NOTE[kind], 0.06, 'triangle', 0.05)
 }
 function land(me: State, f: Falling) {
@@ -480,6 +486,7 @@ function setPhase(me: State, p: Phase) {
   arena.classList.toggle('cuisson', p === 'cuisson')
   arena.classList.toggle('servi', p === 'servi')
   $('pzCook').classList.toggle('on', p === 'cuisson')
+  me.cmd?.setVisible(p === 'garnir')
   const T = me.stage.T
   // Où regarde la caméra (elle y glisse en douceur)
   if (p === 'cuisson') { me.cam.pos.set(0, 0.78, -0.32); me.cam.look.set(0, 0.06, OVEN_Z) }
@@ -819,8 +826,16 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
         perfect: false, tickT: 0, smokeT: 0, steamT: 0, lastDrop: 0, lastSquish: 0, cut: 0, eaten: 0, ended: false,
         fx: particles(stage, 300), flames, fireLight,
         cam: { pos: new T.Vector3(0, 1.42, 0.88), look: new T.Vector3(0, 0, 0.04), lookNow: new T.Vector3(0, 0, 0.04) },
-        strandGeo: new T.CylinderGeometry(0.009, 0.009, 1, 8), strandMat
+        strandGeo: new T.CylinderGeometry(0.009, 0.009, 1, 8), strandMat,
+        saucesUsed: new Set(), toppingsUsed: new Set(), cmd: null
       }
+      me.cmd = mountCommande<CommandePizza>({
+        arena, side: 'left',
+        draw: prev => tirerCommandePizza(Math.random, prev),
+        animalOf: o => o.animal,
+        itemsOf: o => [BOWL[o.sauce], BOWL[o.toppings[0]], BOWL[o.toppings[1]]],
+        checksOf: o => verifierPizza(o, me.saucesUsed, me.toppingsUsed)
+      })
       me.strandGeo.translate(0, 0.5, 0) // le fil part de son ancre
       for (const k of Object.values(kit)) for (const m of k.mats) me.baseCols.set(m, m.color.clone())
       S = me
@@ -852,6 +867,8 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
         const now = performance.now()
         if (me.tool === 'tomato' || me.tool === 'cream') {
           paintSauce(me, p.x, p.z, me.tool, first ? undefined : fingers.get(e.pointerId) ?? undefined)
+          me.saucesUsed.add(me.tool)
+          me.cmd?.sync()
           fingers.set(e.pointerId, { x: p.x, z: p.z })
           if (now - me.lastSquish > 180) { me.lastSquish = now; sfx('cloth', { vol: 0.16, rate: 1.4 + Math.random() * 0.3 }) }
           return
@@ -1046,6 +1063,7 @@ export const pizzaDish: Pick<GameDef, 'hand' | 'mount'> = {
           window.removeEventListener('pointercancel', onUp)
           me.fx.dispose()
           me.strandGeo.dispose()
+          me.cmd?.dispose()
           delete (window as { __pz?: unknown }).__pz
         }
       })

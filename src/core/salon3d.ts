@@ -663,11 +663,19 @@ export async function createSalon(o: SalonOpts) {
     setupRecette()
     sansTresse()
     aimCamera()
-    // les matières de la brosse et de l'élastique, préparées tout de suite (leur
-    // première apparition gelait l'image 200 à 400 ms)
+    // les matières de la brosse, des élastiques, des anneaux, de la raie et de la tresse,
+    // préparées tout de suite (leur première apparition gelait l'image 200 à 400 ms)
     bands.forEach(b => { b.visible = true })
+    rings.forEach(r => { r.visible = true })
+    brush.visible = true
+    raieHint.visible = true
+    braid.mesh.visible = true
     renderer.compile(scene, camera)
     bands.forEach(b => { b.visible = false })
+    rings.forEach(r => { r.visible = false })
+    brush.visible = false
+    raieHint.visible = false
+    braid.mesh.visible = false
   }
 
   /** La coiffure, finie d'un coup. */
@@ -845,6 +853,7 @@ export async function createSalon(o: SalonOpts) {
       cv.removeEventListener('pointercancel', up)
       view?.dispose(); cap?.dispose(); braid?.dispose()
       bodyGeo.dispose()
+      ;(body.material as THREE.Material).dispose()
       bust.dispose()
     },
     /** Pour les vérifications et les bots. */

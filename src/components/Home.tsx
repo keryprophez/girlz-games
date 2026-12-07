@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { sonBest, useFerme } from '../core/store'
 import { WORLDS, gameById } from '../games'
-import type { GameDef } from '../core/types'
+import type { GameMeta } from '../core/types'
 import { sFlip } from '../core/audio'
 import { VoiceStudio } from './VoiceStudio'
 import { TimerButton } from './PlayTimer'
@@ -62,8 +62,8 @@ export function choisir(w: Who) {
 }
 
 /** Ses 3 jeux de l'accueil : ses derniers, complétés par un jeu de chaque univers. */
-function sesJeux(recents: string[]): GameDef[] {
-  const out = recents.map(id => gameById(id)).filter((g): g is GameDef => !!g)
+function sesJeux(recents: string[]): GameMeta[] {
+  const out = recents.map(id => gameById(id)).filter((g): g is GameMeta => !!g)
   for (const w of WORLDS) {
     if (out.length >= 3) break
     const g = w.games.find(x => !out.includes(x))
@@ -72,7 +72,7 @@ function sesJeux(recents: string[]): GameDef[] {
   return out.slice(0, 3)
 }
 
-const etoiles = (g: GameDef, w: Who) => (g.cat === 'creatif' ? null : <Svg className="ac-et" html={starsHTML(sonBest(useFerme.getState(), w, g.id))} />)
+const etoiles = (g: GameMeta, w: Who) => (g.cat === 'creatif' ? null : <Svg className="ac-et" html={starsHTML(sonBest(useFerme.getState(), w, g.id))} />)
 
 /** Les lettres qui l'attendent (postées pour elle, pas encore ouvertes), d'après le Worker.
     Rangées avec la fille à qui elles sont : celles de sa sœur ne restent pas sur sa
@@ -121,9 +121,11 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
   /* Ouvrir un jeu (23/09) : l'affiche touchée grandit jusqu'à remplir l'écran,
      puis le jeu apparaît dessous — on VOIT où on entre. */
   const launching = useRef(false)
-  const launch = (tile: HTMLElement, g: GameDef) => {
+  const launch = (tile: HTMLElement, g: GameMeta) => {
     if (launching.current) return
     launching.current = true
+    // Précharge le module du jeu pendant les 380 ms de l'animation de zoom
+    void g.load().catch(() => { /* repris par GameHost */ })
     sFlip()
     const from = (tile.querySelector('img, .sq') || tile).getBoundingClientRect()
     const z = document.createElement('div')
@@ -225,7 +227,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
 
 /* ---------- Le carrousel d'un univers ---------- */
 
-function Carrousel({ jeux, qui, recents, onLaunch }: { jeux: GameDef[]; qui: Who; recents: string[]; onLaunch: (el: HTMLElement, g: GameDef) => void }) {
+function Carrousel({ jeux, qui, recents, onLaunch }: { jeux: GameMeta[]; qui: Who; recents: string[]; onLaunch: (el: HTMLElement, g: GameMeta) => void }) {
   const piste = useRef<HTMLDivElement>(null)
   // Au centre en entrant : son dernier jeu de cet univers, sinon celui du
   // milieu (le premier laissait la moitié gauche de l'écran vide)

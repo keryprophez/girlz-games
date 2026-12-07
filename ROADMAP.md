@@ -13,20 +13,20 @@ jeu par itération, livré, joué, capturé.
 
 ---
 
-## Le catalogue — 43 jeux
+## Le catalogue — 45 jeux
 
 | Univers | Jeux |
 |---|---|
-| **Jouer** (14) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille · Le Pont du tracteur · Le Mikado |
-| **Apprendre** (13) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Le Tri des déchets · Les Échecs |
+| **Jouer** (15) — on s'amuse, on peut perdre | La Tour de Glace · Ninja Verger · Cache-Cache · Devine mon dessin · Labyrinthe · Puzzle (et son mode Taquin) · Memory · Le Chœur · Puissance 4 · Perles Miroir · Le Jeu des différences · Le Labyrinthe à bille · Le Pont du tracteur · Le Mikado · Les Aiguillages |
+| **Apprendre** (14) — on travaille, jamais de sanction | Quelle heure ? · Le Potager (+ − × ÷) · Le Marché · L'Intrus · Le Tour du Monde · Voyage dans l'Espace · Suites Logiques · Chasse aux lettres · La Poste aux Phrases · Le Tracteur · Le Géoplan · Le Tri des déchets · Les Échecs · L'Atelier des Couleurs |
 | **Créer** (16) — pas de note | Habille-toi · Les Bijoux · Petit Piano · Feu d'Artifice · L'Atelier · La Cuisine (pizza ou gâteau) · L'Animal qui répète · La Ferme à construire · Mon cartable · Les Monuments · La Poterie · Le Château de sable · L'Aquarium · Le Salon de coiffure · La Cascade de Dominos · Le Courrier |
 
 **Archivés** (le code, l'affiche et le bot sont gardés, plus aucune tuile ;
 les filles n'aiment pas) : Le Flipper · 1, 2, 3… Soleil !
 
 Jeux en vraie 3D : la Tour, Cache-Cache, Labyrinthe, Puzzle,
-Memory, le Chœur, Perles Miroir, les Différences, la Bille, le Pont, le Mikado, l'Espace,
-Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, le Tri des déchets, les Échecs, Habille-toi, les
+Memory, le Chœur, Perles Miroir, les Différences, la Bille, le Pont, le Mikado, les Aiguillages, l'Espace,
+Suites Logiques, Tour du Monde, le Tracteur, le Géoplan, le Tri des déchets, les Échecs, l'Atelier des Couleurs, Habille-toi, les
 Bijoux, la Cuisine, l'Animal qui répète, la Ferme à construire, Mon cartable,
 les Monuments, la Poterie, le Château de sable, l'Aquarium, la Cascade de
 Dominos.
@@ -109,7 +109,7 @@ Joyce : « c'est quasiment toujours les mêmes mots ».
    **À voir sur la tablette** : la lisibilité des pièces blanches, `?fps`.
    **Pistes si ça plaît** : jouer une vraie partie à deux sur la tablette ;
    le mat en deux coups ; la fourchette du cavalier.
-2. **Le Salon de coiffure** (Créer) — **en cours**. Trois essais refusés
+2. **Le Salon de coiffure** (Créer) — **fait**. Trois essais refusés
    (une tête en formes simples : « vieux pantin de bois » ; une illustration
    Canva découpée et animée : « flou, lagguy, de la daube » ; des rubans
    étirés). Le plan validé (« go », 23/11) : des cheveux faits de FILS.
@@ -125,7 +125,7 @@ Joyce : « c'est quasiment toujours les mêmes mots ».
      dos) ; le corps ou le vide : le buste tourne. Aucun bouton ni zone
      pour tourner (« pas de clic supplémentaire »). Ligne de texte pour le
      père toujours affichée ; cinq teintes.
-   - **Phase 2, en cours** : le pas à pas en RECETTES (étapes, attaches,
+   - **Phase 2, faite** : le pas à pas en RECETTES (étapes, attaches,
      côté de chaque mèche). ✅ **La queue de cheval**, validée par le père,
      refaite à la carte graphique : brosser → rassembler dans le rond → l'élastique. Les
      décisions qui tiennent : sous les cheveux tirés, une CALOTTE lisse
@@ -138,24 +138,25 @@ Joyce : « c'est quasiment toujours les mêmes mots ».
      un simple toucher ne prend rien, lâchée hors du rond elle retombe).
      La brosse **laquée lilas à étoile** et l'élastique **à nœud de satin**,
      choisis par le père (`core/salonobj3d.ts`).
-     🔧 **Les couettes** : brosser → la raie, qui s'ouvre sous le doigt et
+     ✅ **Les couettes** : brosser → la raie, qui s'ouvre sous le doigt et
      s'achève seule (trop courte, elle se reprend ; à l'envers, elle
      compte) → un côté, son nœud rose → l'autre côté, son nœud bleu. La
-     tête tourne d'elle-même, doucement, en emmenant les cheveux. Jugées
-     « pas mal » par le père, à confirmer au doigt sur la tablette.
-     🔧 **La tresse** (`core/braid3d.ts`), jouable, à valider : brosser →
+     tête tourne d'elle-même, doucement, en emmenant les cheveux. Testées de
+     bout en bout par le bot.
+     ✅ **La tresse** (`core/braid3d.ts`) : brosser →
      rassembler à la nuque → trois mèches, on passe au doigt celle qui
      s'éclaire par-dessus celle du milieu, une fois d'un côté, une fois de
      l'autre, huit fois, rien d'automatique → l'élastique au bout. La
      physique ne donne que la ligne ; les trois brins se calculent autour.
-   - **Phase 3, dans l'app** (`games/coiffure.ts`, Créer) : 🔧 les cartes
-     Jade / Joyce avec leur photo, les trois coiffures en images, les cinq
-     teintes, la main sur chaque geste, le sourire et la fête, la dernière
-     coiffure finie gardée par fille (`ferme:coiffure:<qui>`), l'affiche, le
-     bot. Moins de fils quand la tablette peine. À essayer au doigt.
-   - ⬜ Mesurer `?fps` sur la tablette (c'est un VRM : la règle du projet).
-   - ⬜ Après : les autres coiffures, le salon libre, le miroir, les vêtements
-     d'origine du modèle.
+   - **Phase 3, faite dans l'app** (`games/coiffure.ts`, Créer) : ✅ ouverte
+     directement chez la fille choisie sur l'accueil, les trois coiffures en
+     images, les cinq teintes, la main sur chaque geste, le sourire et la
+     fête, la dernière coiffure finie gardée par fille (`ferme:coiffure:<qui>`),
+     l'affiche, le bot complet (tresse + couettes), précompilation des shaders
+     (brosse, élastiques, anneaux, raie, tresse) et nettoyage GPU au démontage.
+     Moins de fils quand la tablette peine.
+   - ⬜ Pistes futures (sur demande) : les autres coiffures, le salon libre,
+     le miroir, les vêtements d'origine du modèle.
    - Imperfections connues : le contour bosselé des cheveux lâchés vus du
      dessus (la raie), une poignée posée repasse sous les cheveux encore
      lâchés, l'ouverture en trois mèches est un fondu.

@@ -289,13 +289,14 @@ appuyer : **jamais la réponse dans Apprendre**). Elle vient à la première
 partie, puis après 7 s sans toucher (15 s dans Créer) ; un toucher la chasse ;
 `handNow()` la fait venir tout de suite quand le jeu attend un geste NOUVEAU.
 
-**La sauvegarde** est celle de la famille (`save.ts`, depuis le 27/10 : le
-choix de joueuse et la princesse sont sortis) : meilleure note par jeu, look
-de la petite fille, collier et pendentif des Bijoux, vitrine des créations,
-voix enregistrées, minuteur. Les créations « par fille » (la Ferme à
-construire, Mon cartable, les Monuments, la Poterie, le Château de sable,
-l'Aquarium, le Salon de coiffure, la Cascade de Dominos : deux cartes Jade / Joyce à l'ouverture, avec la photo de leur
-création) passent par `core/mine.ts`, sous les clés `ferme:<jeu>:<qui>` —
+**La sauvegarde** (`save.ts`) garde la fille qui joue (`qui`), SES meilleures
+notes (`bestBy`), ses 3 derniers jeux (`recents`), ainsi que les réglages
+partagés de la famille (look de la petite fille, collier et pendentif des
+Bijoux, vitrine des créations, voix enregistrées, minuteur). Les créations
+« par fille » (la Ferme à construire, Mon cartable, les Monuments, la Poterie,
+le Château de sable, l'Aquarium, le Salon de coiffure, la Cascade de Dominos —
+ouvertes directement chez la fille choisie sur l'accueil depuis le 7/12) passent
+par `core/mine.ts`, sous les clés `ferme:<jeu>:<qui>` —
 **ne jamais changer ces clés**, ni `owner` (la clé de l'Atelier). Les
 images coûteuses à rendre (le pré de l'accueil, les portraits, les pièces,
 les pages à colorier) sont gardées sur le disque (`diskcache.ts`).

@@ -2833,12 +2833,15 @@ await scenario('coiffure', async () => {
   await carte('jade')
   const revu = await page.evaluate(() => ({ s: window.__cf.saved, t: window.__cf.dbg.tied(), c: window.__cf.coif }))
   if (revu.s.c !== 'tresse' || revu.s.t !== 1 || revu.t !== 1 || revu.c !== 'tresse') throw new Error(`la tresse de Jade n'est pas là (${JSON.stringify(revu)})`)
-  // Les couettes : la raie tracée, l'étape suivante arrive
+  // Les couettes : raie, puis les deux côtés et leurs deux élastiques jusqu'au bout
   await page.waitForTimeout(700)
   await page.locator('.cf-coif[data-coif="couettes"]').click({ force: true })
   await page.waitForTimeout(800)
   await page.evaluate(() => window.__cf.dbg.etapeA('raie'))
   await jusqua('rassembler')
+  await jusqua(null)
+  await page.waitForFunction(() => window.__cf.phase === 'finie' && window.__cf.saved.c === 'couettes', null, { timeout: 30000, polling: 300 })
+    .catch(async () => { throw new Error(`les couettes ne sont pas finies (${await etat()})`) })
 })
 
 await scenario('cache-cache-jour', () => cacheCache('easy', 'Tout le monde est trouvé'))
@@ -3215,6 +3218,52 @@ await scenario('courrier-lettre', async () => {
   await page.locator('#coSouv').click()
   await page.waitForFunction(() => window.__co.ecran === 'souvenirs' && document.querySelectorAll('.co-sou-l').length === 1, null, { timeout: 8000 })
     .catch(() => { throw new Error('la lettre gardée n’est pas dans les Souvenirs') })
+})
+
+/* 🚂 Les Aiguillages de la Ferme (7/12) : le bot bascule chaque aiguillage
+   indiqué par la route jusqu'à ce que les 10 trains arrivent en gare. */
+await scenario('aiguillages', async () => {
+  await openGame('Les Aiguillages', '__ag', 'easy')
+  await page.waitForFunction(() => window.__ag.ready, null, { timeout: 60000, polling: 200 })
+  await page.evaluate(() => window.__ag.speed(2.2))
+  for (let i = 0; i < 400; i++) {
+    const st = await page.evaluate(() => ({ over: window.__ag.over, sw: window.__ag.needFlip() }))
+    if (st.over) break
+    if (st.sw !== null) {
+      const pt = await page.evaluate(id => window.__ag.switchScreen(id), st.sw)
+      if (pt) await page.mouse.click(pt.x, pt.y)
+    }
+    await page.waitForTimeout(120)
+  }
+  await finDe('Tous les trains en gare', 25000)
+})
+
+/* 🧪 L'Atelier des Couleurs (7/12) : un mauvais mélange rincé (aucune sanction),
+   puis les six couleurs fabriquées jusqu'à l'écran de fin. */
+await scenario('couleurs', async () => {
+  await openGame("L'Atelier des Couleurs", '__cl', 'easy')
+  await page.waitForFunction(() => window.__cl.ready, null, { timeout: 60000, polling: 200 })
+  await page.evaluate(() => window.__cl.speed(2.2))
+  // Premier essai volontairement faux (3× le même pigment) → rincer
+  const bad = await page.evaluate(() => window.__cl.target[0])
+  for (let k = 0; k < 3; k++) {
+    await page.locator(`.cl-pig[data-p="${bad}"]`).click({ force: true })
+    await page.waitForTimeout(350)
+  }
+  await page.waitForFunction(() => window.__cl.drops.length === 3, null, { timeout: 15000, polling: 100 })
+  await page.locator('#clRinse').click({ force: true })
+  await page.waitForFunction(() => window.__cl.drops.length === 0, null, { timeout: 10000, polling: 100 })
+  // Puis les 6 manches réussies
+  for (let r = 0; r < 6; r++) {
+    await page.waitForFunction(want => !window.__cl.busy && (window.__cl.done || window.__cl.round === want), r, { timeout: 30000, polling: 150 })
+    if (await page.evaluate(() => window.__cl.done)) break
+    const rec = await page.evaluate(() => window.__cl.target)
+    for (const p of rec) {
+      await page.locator(`.cl-pig[data-p="${p}"]`).click({ force: true })
+      await page.waitForTimeout(320)
+    }
+  }
+  await finDe('Quel beau caméléon', 30000)
 })
 
 await browser.close()

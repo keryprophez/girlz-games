@@ -10,7 +10,8 @@ import { visible } from '../core/hand'
 import { buildPlush, plushParts, type Plush, type PlushParts } from '../core/plush3d'
 import { askVivant, DEFAULT, type Allure, type Taille, type Vivant } from '../core/vivant'
 import { mine, trashButton, twoTaps, calm, type Who } from '../core/mine'
-import { joueuse } from '../core/store'
+import { familyDoll, joueuse, useFerme } from '../core/store'
+import { makeDoll, poseDoll, type Doll } from '../core/doll3d'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 import { createSheet, DRAW_ICONS, exportPng, plushStrokes, renderStrokes, type Drawn, type DrawStroke, type Sheet } from './farmdraw'
 
@@ -101,10 +102,24 @@ interface Thing {
   birth?: number
   seed?: number
   asking?: boolean
-  /** Les animations : la chute à la pose, le saut. */
+  /** Les animations : la chute à la pose, le saut, le sommeil nocturne. */
   drop: number
   jump: number
+  sleep?: boolean
+  zzz?: number
 }
+
+interface Visitor {
+  doll: Doll
+  ry: number
+  goal: { x: number; z: number } | null
+  cheer: number
+  target: Thing | null
+  lastGreet: number
+}
+
+const MAX_FENCE_POSTS = 600
+const MAX_FENCE_RAILS = 1200
 
 interface State {
   stage: Stage
@@ -113,13 +128,19 @@ interface State {
   kit: CritterKit
   night: boolean
   things: Thing[]
-  paths: { pts: number[]; mesh: import('three').Mesh }[]
-  fences: { pts: number[]; mesh: import('three').Mesh }[]
+  paths: number[][]
+  fences: number[][]
+  /** Un seul maillage pour tous les chemins, deux InstancedMesh pour toutes les clôtures (3 appels GPU max). */
+  pathObj: import('three').Mesh | null
+  fencePosts: import('three').InstancedMesh
+  fenceRails: import('three').InstancedMesh
   dirt: import('three').MeshStandardMaterial
   wood: import('three').MeshStandardMaterial
   rot: number; vRot: number; zoom: number; tgtZoom: number
   tool: Tool
   tab: Tab
+  /** Mode Visite : la petite fille d'Habille-toi se promène sur la ferme. */
+  visitor: Visitor | null
   /** Ce que le doigt tient (une pièce du tiroir, une chose de la ferme). */
   held: { thing: Thing; pid: number; fresh: boolean; over: boolean; dx: number; dz: number; from: { x: number; z: number } } | null
   /** Le trait en cours (chemin, clôture). */
@@ -151,7 +172,7 @@ function load(w: Who): Saved {
   return { v: 1, night: false, items: [], paths: [], fences: [] }
 }
 function save(s: State) {
-  saved = { v: 1, night: s.night, items: s.things.map(t => itemOf(t)), paths: s.paths.map(p => p.pts), fences: s.fences.map(f => f.pts) }
+  saved = { v: 1, night: s.night, items: s.things.map(t => itemOf(t)), paths: s.paths, fences: s.fences }
   box.save(who, saved)
 }
 /** Tout de suite (on quitte cette ferme). */
@@ -226,18 +247,17 @@ async function apply(s: State, a: Act, back: boolean) {
     if (t) { t.ry = back ? a.from : a.to; sfx('click', { vol: 0.6 }) }
   } else {
     const list = a.kind === 'path' ? s.paths : s.fences
-    const at = list.findIndex(p => p.pts === a.pts)
+    const at = list.indexOf(a.pts)
     if ((a.k === 'stroke') !== back) {
       if (at >= 0) return
-      const mesh = a.kind === 'path' ? pathMesh(s, a.pts) : await fenceMesh(s, a.pts)
-      if (me !== s) { mesh.geometry.dispose(); return }
-      s.farm.root.add(mesh)
-      list.splice(Math.min(a.i, list.length), 0, { pts: a.pts, mesh })
+      list.splice(Math.min(a.i, list.length), 0, a.pts)
+      if (a.kind === 'path') rebuildPaths(s)
+      else rebuildFences(s)
       sfx(a.kind === 'fence' ? 'drop' : 'cloth', { vol: 0.6 })
     } else if (at >= 0) {
-      const [hit] = list.splice(at, 1)
-      s.farm.root.remove(hit.mesh)
-      hit.mesh.geometry.dispose()
+      list.splice(at, 1)
+      if (a.kind === 'path') rebuildPaths(s)
+      else rebuildFences(s)
       sfx('cloth', { vol: 0.5 })
     }
   }
@@ -366,12 +386,11 @@ function freeSpot(s: State, x: number, z: number, foot: number, self: Thing | nu
   return { x, z }
 }
 
-/* ---------- Chemins et clôtures ---------- */
+/* ---------- Chemins et clôtures (instanciés / fusionnés : 3 appels GPU max) ---------- */
 
-function pathMesh(s: State, pts: number[]): import('three').Mesh {
-  const T = s.T
-  const pos: number[] = [], idx: number[] = []
+function appendPathRibbon(pts: number[], pos: number[], idx: number[]) {
   const n = pts.length / 2
+  const base = pos.length / 3
   for (let i = 0; i < n; i++) {
     const x = pts[i * 2], z = pts[i * 2 + 1]
     const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1)
@@ -381,8 +400,14 @@ function pathMesh(s: State, pts: number[]): import('three').Mesh {
     const w = 0.4 + Math.sin(i * 0.9) * 0.03
     const y = 0.012 + (i % 3) * 0.0004
     pos.push(x - tz * w, y, z + tx * w, x + tz * w, y, z - tx * w)
-    if (i) { const k = (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
+    if (i) { const k = base + (i - 1) * 2; idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2) }
   }
+}
+
+function pathMesh(s: State, pts: number[]): import('three').Mesh {
+  const T = s.T
+  const pos: number[] = [], idx: number[] = []
+  appendPathRibbon(pts, pos, idx)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setIndex(idx)
@@ -393,54 +418,75 @@ function pathMesh(s: State, pts: number[]): import('three').Mesh {
   return m
 }
 
-async function fenceMesh(s: State, pts: number[]): Promise<import('three').Mesh> {
+function rebuildPaths(s: State) {
+  if (s.pathObj) { s.farm.root.remove(s.pathObj); s.pathObj.geometry.dispose(); s.pathObj = null }
+  if (!s.paths.length) return
+  const pos: number[] = [], idx: number[] = []
+  for (const pts of s.paths) if (pts.length >= 4) appendPathRibbon(pts, pos, idx)
+  if (!idx.length) return
   const T = s.T
-  const U = await import('three/examples/jsm/utils/BufferGeometryUtils.js')
-  const parts: import('three').BufferGeometry[] = []
-  const n = pts.length / 2
-  // Un piquet tous les 55 cm le long du trait, deux lisses entre deux piquets
-  const posts: [number, number][] = [[pts[0], pts[1]]]
-  let acc = 0
-  for (let i = 1; i < n; i++) {
-    const [px, pz] = [pts[i * 2 - 2], pts[i * 2 - 1]], [qx, qz] = [pts[i * 2], pts[i * 2 + 1]]
-    acc += Math.hypot(qx - px, qz - pz)
-    if (acc >= 0.55 || i === n - 1) { posts.push([qx, qz]); acc = 0 }
-  }
-  for (const [x, z] of posts) {
-    const b = new T.BoxGeometry(0.08, 0.56, 0.08)
-    b.translate(x, 0.28, z)
-    parts.push(b)
-  }
-  for (let i = 1; i < posts.length; i++) {
-    const [ax, az] = posts[i - 1], [bx, bz] = posts[i]
-    const len = Math.hypot(bx - ax, bz - az)
-    if (len < 0.05) continue
-    for (const y of [0.22, 0.44]) {
-      const r = new T.BoxGeometry(len, 0.05, 0.035)
-      r.rotateY(-Math.atan2(bz - az, bx - ax))
-      r.translate((ax + bx) / 2, y, (az + bz) / 2)
-      parts.push(r)
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setIndex(idx)
+  g.computeVertexNormals()
+  const m = new T.Mesh(g, s.dirt)
+  m.receiveShadow = true
+  m.userData.stroke = 'path'
+  s.farm.root.add(m)
+  s.pathObj = m
+}
+
+function rebuildFences(s: State) {
+  const T = s.T
+  const m4 = new T.Matrix4(), q = new T.Quaternion(), p = new T.Vector3(), sc = new T.Vector3(1, 1, 1), up = new T.Vector3(0, 1, 0)
+  let pi = 0, ri = 0
+  for (const pts of s.fences) {
+    const n = pts.length / 2
+    if (n < 2) continue
+    const posts: [number, number][] = [[pts[0], pts[1]]]
+    let acc = 0
+    for (let i = 1; i < n; i++) {
+      const [px, pz] = [pts[i * 2 - 2], pts[i * 2 - 1]], [qx, qz] = [pts[i * 2], pts[i * 2 + 1]]
+      acc += Math.hypot(qx - px, qz - pz)
+      if (acc >= 0.55 || i === n - 1) { posts.push([qx, qz]); acc = 0 }
+    }
+    q.identity(); sc.set(1, 1, 1)
+    for (const [x, z] of posts) {
+      if (pi >= MAX_FENCE_POSTS) break
+      p.set(x, 0.28, z)
+      m4.compose(p, q, sc)
+      s.fencePosts.setMatrixAt(pi++, m4)
+    }
+    for (let i = 1; i < posts.length; i++) {
+      const [ax, az] = posts[i - 1], [bx, bz] = posts[i]
+      const len = Math.hypot(bx - ax, bz - az)
+      if (len < 0.05) continue
+      q.setFromAxisAngle(up, -Math.atan2(bz - az, bx - ax))
+      sc.set(len, 1, 1)
+      for (const y of [0.22, 0.44]) {
+        if (ri >= MAX_FENCE_RAILS) break
+        p.set((ax + bx) / 2, y, (az + bz) / 2)
+        m4.compose(p, q, sc)
+        s.fenceRails.setMatrixAt(ri++, m4)
+      }
     }
   }
-  const g = U.mergeGeometries(parts)!
-  parts.forEach(p => p.dispose())
-  const m = new T.Mesh(g, s.wood)
-  m.castShadow = true
-  m.receiveShadow = true
-  m.userData.stroke = 'fence'
-  return m
+  s.fencePosts.count = pi
+  s.fenceRails.count = ri
+  s.fencePosts.instanceMatrix.needsUpdate = true
+  s.fenceRails.instanceMatrix.needsUpdate = true
 }
 
 /** La gomme : ce qui passe sous le doigt disparaît (le trait entier). */
 function eraseAt(s: State, x: number, z: number) {
   const near = (pts: number[]) => { for (let i = 0; i < pts.length; i += 2) if (Math.hypot(pts[i] - x, pts[i + 1] - z) < 0.45) return true; return false }
-  for (const list of [s.paths, s.fences]) {
-    const hit = list.find(p => near(p.pts))
-    if (!hit) continue
-    rec({ k: 'erase', kind: list === s.paths ? 'path' : 'fence', pts: hit.pts, i: list.indexOf(hit) })
-    list.splice(list.indexOf(hit), 1)
-    s.farm.root.remove(hit.mesh)
-    hit.mesh.geometry.dispose()
+  for (const [kind, list] of [['path', s.paths], ['fence', s.fences]] as const) {
+    const idx = list.findIndex(near)
+    if (idx < 0) continue
+    const [pts] = list.splice(idx, 1)
+    rec({ k: 'erase', kind, pts, i: idx })
+    if (kind === 'path') rebuildPaths(s)
+    else rebuildFences(s)
     s.fx.burst(s.farm.root.localToWorld(new s.T.Vector3(x, 0.1, z)), { count: 10, color: ['#C9A57A', '#8A5A34'], speed: 1, spread: 1, life: 0.5, size: 0.1 })
     sfx('cloth', { vol: 0.5 })
     save(s)
@@ -565,8 +611,19 @@ const homeOf = (t: Thing) => t.drawn ? (t.drawn.v?.allure === 'nage' ? ['pond' a
 const insideOf = (t: Thing) => t.drawn ? (t.drawn.v?.allure === 'nage' ? 'pond' as PieceId : undefined) : INSIDE[t.id as CritterKind]
 
 function pickGoal(s: State, t: Thing) {
+  t.sleep = false
+  // Le poussin suit sa maman poule dès qu'il y en a une sur la ferme
+  if (t.id === 'chick') {
+    const hens = s.things.filter(o => o.kind === 'animal' && o.id === 'hen')
+    if (hens.length && Math.random() < 0.8) {
+      const m = hens[Math.floor(Math.random() * hens.length)]
+      const a = m.ry + Math.PI + (Math.random() - 0.5) * 0.9, d = 0.55 + Math.random() * 0.35
+      t.goal = { x: m.g.position.x + Math.sin(a) * d, z: m.g.position.z + Math.cos(a) * d }
+      return
+    }
+  }
   const homes = s.things.filter(o => o.kind === 'piece' && homeOf(t)?.includes(o.id as PieceId))
-  if (homes.length && Math.random() < 0.6) {
+  if (homes.length && Math.random() < (s.night ? 0.85 : 0.6)) {
     const h = homes[Math.floor(Math.random() * homes.length)]
     if (insideOf(t) === h.id) {
       const a = Math.random() * Math.PI * 2, d = Math.random() * h.foot * 0.45
@@ -585,18 +642,27 @@ function pickGoal(s: State, t: Thing) {
 function stepAnimal(s: State, t: Thing, dt: number) {
   const o = t.g, kind = t.id as CritterKind
   const v = t.drawn ? t.drawn.v ?? DEFAULT : null
-  if (s.held?.thing === t) { o.rotation.z = Math.sin(s.t * 14) * 0.15; if (v) showDrawn(s, t, v, dt, 0, 0, false, true); return }
+  if (s.held?.thing === t) { t.sleep = false; o.rotation.z = Math.sin(s.t * 14) * 0.15; if (v) showDrawn(s, t, v, dt, 0, 0, false, true); return }
   o.rotation.z = 0
   const x0 = o.position.x, z0 = o.position.z
   if (!t.goal) {
     t.wait = (t.wait ?? 0) - dt
+    // Le poussin qui s'éloigne trop de sa maman poule repart la rejoindre
+    if (kind === 'chick' && !t.sleep) {
+      const hen = s.things.find(m => m.kind === 'animal' && m.id === 'hen')
+      if (hen && Math.hypot(o.position.x - hen.g.position.x, o.position.z - hen.g.position.z) > 1.8) t.wait = Math.min(t.wait, 0.2)
+    }
     // Un dessin qui vient de naître attend que Claude dise comment il vit
     if (t.wait <= 0 && !t.asking) pickGoal(s, t)
   } else {
+    t.sleep = false
     const dx = t.goal.x - o.position.x, dz = t.goal.z - o.position.z
     const d = Math.hypot(dx, dz)
-    if (d < 0.08) { t.goal = null; t.wait = 2 + Math.random() * 5 }
-    else {
+    if (d < 0.08) {
+      t.goal = null
+      if (s.night && !v) { t.sleep = true; t.wait = 12 + Math.random() * 10; t.zzz = 1 + Math.random() * 2 }
+      else t.wait = 2 + Math.random() * 5
+    } else {
       const sp = Math.min(d, (v ? DRAWN_SPEED[v.allure] : kind === 'chick' || kind === 'rabbit' ? 0.9 : 0.6) * dt)
       const want = Math.atan2(dx, dz)
       let da = want - t.ry
@@ -622,8 +688,82 @@ function stepAnimal(s: State, t: Thing, dt: number) {
   const bob = t.goal ? Math.abs(Math.sin(t.hop ?? 0)) * 0.05 : 0
   const jump = t.jump > 0 ? Math.sin((1 - t.jump / 0.5) * Math.PI) * 0.35 : 0
   if (t.jump > 0) t.jump = Math.max(0, t.jump - dt)
-  if (t.drop <= 0) o.position.y = (swim ? -0.06 + Math.sin(s.t * 2) * 0.01 : 0) + bob + jump
+  const sleepY = t.sleep && !swim ? -0.04 : 0
+  if (t.drop <= 0) {
+    o.position.y = (swim ? -0.06 + Math.sin(s.t * 2) * 0.01 : sleepY) + bob + jump
+    if (t.sleep && !swim) {
+      const br = 1 + Math.sin(s.t * 1.8 + t.u) * 0.035
+      o.scale.set(1 / Math.sqrt(br), br * 0.92, 1 / Math.sqrt(br))
+      t.zzz = (t.zzz ?? 1.5) - dt
+      if (t.zzz <= 0) {
+        t.zzz = 2.4 + Math.random() * 1.8
+        const wp = s.farm.root.localToWorld(o.position.clone().add(new s.T.Vector3(0, 0.55, 0)))
+        s.fx.burst(wp, { count: 1, color: ['#BFD6FF', '#FFF3B0'], speed: 0.25, spread: 0.15, life: 1.4, size: 0.09, gravity: -0.35 })
+      }
+    }
+  }
   o.rotation.y = t.ry
+}
+
+/** La petite fille d'Habille-toi visite la ferme et dit bonjour aux animaux. */
+function stepVisitor(s: State, dt: number) {
+  const v = s.visitor
+  if (!v) return
+  const o = v.doll.obj
+  if (v.target && !s.things.includes(v.target)) v.target = null
+  if (v.target) {
+    const tx = v.target.g.position.x, tz = v.target.g.position.z
+    const d = Math.hypot(tx - o.position.x, tz - o.position.z)
+    if (d < 1.05) {
+      v.goal = null
+      v.ry = Math.atan2(tx - o.position.x, tz - o.position.z)
+      v.cheer = 1.6
+      v.lastGreet = s.t
+      const an = v.target
+      v.target = null
+      an.sleep = false; an.jump = 0.5; hello(an, 1.2, 0.8)
+      const wp = s.farm.root.localToWorld(an.g.position.clone().setY(0.6))
+      s.fx.burst(wp, { count: 14, color: ['#FF8FAB', '#FFD34D', '#FFFFFF'], speed: 1.5, spread: 1.1, life: 0.8, size: 0.11, gravity: -1.8 })
+    } else {
+      v.goal = { x: tx, z: tz }
+    }
+  }
+  let moving = false
+  if (v.goal) {
+    const dx = v.goal.x - o.position.x, dz = v.goal.z - o.position.z
+    const d = Math.hypot(dx, dz)
+    if (d < 0.12) { v.goal = null }
+    else {
+      moving = true
+      const sp = Math.min(d, 1.85 * dt)
+      const want = Math.atan2(dx, dz)
+      v.ry += Math.atan2(Math.sin(want - v.ry), Math.cos(want - v.ry)) * Math.min(1, dt * 8)
+      o.position.x += dx / d * sp; o.position.z += dz / d * sp
+      // Contournement doux des pièces
+      for (const p of s.things) {
+        if (p.kind !== 'piece' || p.id === 'mud' || p.id === 'veggie') continue
+        const px = o.position.x - p.g.position.x, pz = o.position.z - p.g.position.z
+        const pd = Math.hypot(px, pz), need = p.foot * 0.85 + 0.25
+        if (pd < need && pd > 1e-3) { o.position.x = p.g.position.x + px / pd * need; o.position.z = p.g.position.z + pz / pd * need }
+      }
+      const r = Math.hypot(o.position.x, o.position.z)
+      if (r > EDGE - 0.2) { o.position.x *= (EDGE - 0.2) / r; o.position.z *= (EDGE - 0.2) / r; v.goal = null }
+      // Salue spontanément un animal croisé en chemin (au plus toutes les 3 s)
+      if (!v.target && s.t - v.lastGreet > 3) {
+        const near = s.things.find(an => an.kind === 'animal' && Math.hypot(an.g.position.x - o.position.x, an.g.position.z - o.position.z) < 0.95)
+        if (near) {
+          v.lastGreet = s.t
+          v.cheer = 1.1
+          near.sleep = false; near.jump = 0.5; hello(near, 1.1, 0.75)
+          const wp = s.farm.root.localToWorld(near.g.position.clone().setY(0.6))
+          s.fx.burst(wp, { count: 10, color: ['#FF8FAB', '#FFD34D'], speed: 1.3, spread: 0.9, life: 0.7, size: 0.1, gravity: -1.6 })
+        }
+      }
+    }
+  }
+  o.rotation.y = v.ry
+  if (v.cheer > 0) v.cheer = Math.max(0, v.cheer - dt)
+  poseDoll(v.doll, moving ? 'walk' : v.cheer > 0 ? 'cheer' : 'idle', s.t, dt)
 }
 
 /** Un dessin vivant à l'écran : face à nous, retourné dans son sens, son pas
@@ -716,6 +856,7 @@ function frame(s: State, dt: number) {
       t.lamp.intensity = t.g.visible ? 3.2 : 0
     }
   }
+  stepVisitor(s, dt)
   s.farm.step(dt, s.t)
   s.fx.update(dt)
 }
@@ -734,25 +875,40 @@ async function build(c: GameContext, arena: HTMLElement, night: boolean): Promis
   const T = stage.T
   const farm = await buildFarm(stage, { night, empty: true })
   if (!c.alive() || !stage.alive) { stage.dispose(); return null }
+  const dirt = stage.keep(new T.MeshStandardMaterial({ color: night ? 0x4A3C30 : 0xA8865E, roughness: 1 }))
+  const wood = stage.keep(new T.MeshStandardMaterial({ color: night ? 0x3E2A1A : 0x6E4A2C, roughness: 0.8 }))
+  const fencePosts = new T.InstancedMesh(new T.BoxGeometry(0.08, 0.56, 0.08), wood, MAX_FENCE_POSTS)
+  const fenceRails = new T.InstancedMesh(new T.BoxGeometry(1, 0.05, 0.035), wood, MAX_FENCE_RAILS)
+  for (const im of [fencePosts, fenceRails]) {
+    im.count = 0
+    im.castShadow = true
+    im.receiveShadow = true
+    im.frustumCulled = false
+    farm.root.add(im)
+  }
   const s: State = {
     stage, T, farm, kit: critterKit(T), night, things: [], paths: [], fences: [],
-    dirt: stage.keep(new T.MeshStandardMaterial({ color: night ? 0x4A3C30 : 0xA8865E, roughness: 1 })),
-    wood: stage.keep(new T.MeshStandardMaterial({ color: night ? 0x3E2A1A : 0x6E4A2C, roughness: 0.8 })),
-    rot: -0.15, vRot: 0, zoom: 1, tgtZoom: 1, tool: 'none', tab: 'batiments', held: null, stroke: null,
+    pathObj: null, fencePosts, fenceRails, dirt, wood,
+    rot: -0.15, vRot: 0, zoom: 1, tgtZoom: 1, tool: 'none', tab: 'batiments', visitor: null, held: null, stroke: null,
     fx: particles(stage, 300), ray: new T.Raycaster(), t: 0,
     lanterns: night ? Array.from({ length: LANTERNS }, () => new T.PointLight(0xFFB45A, 0, 5.5, 1.4)) : []
   }
   for (const L of s.lanterns) farm.root.add(L)
   // La ferme gardée revient telle quelle (chaque chose avec son numéro)
   for (const it of saved.items) revive(s, it, false)
-  for (const pts of saved.paths) if (pts.length >= 4) { const m = pathMesh(s, pts); farm.root.add(m); s.paths.push({ pts, mesh: m }) }
-  for (const pts of saved.fences) if (pts.length >= 4) { const m = await fenceMesh(s, pts); farm.root.add(m); s.fences.push({ pts, mesh: m }) }
+  for (const pts of saved.paths) if (pts.length >= 4) s.paths.push(pts)
+  for (const pts of saved.fences) if (pts.length >= 4) s.fences.push(pts)
+  rebuildPaths(s)
+  rebuildFences(s)
   if (!c.alive() || !stage.alive) { stage.dispose(); return null }
   return s
 }
 
 function disposeState(s: State) {
-  for (const p of [...s.paths, ...s.fences]) p.mesh.geometry.dispose()
+  if (s.visitor) { s.farm.root.remove(s.visitor.doll.obj); s.visitor.doll.dispose(); s.visitor = null }
+  if (s.pathObj) { s.pathObj.geometry.dispose(); s.pathObj = null }
+  s.fencePosts.geometry.dispose()
+  s.fenceRails.geometry.dispose()
   s.kit.dispose()
   try { s.stage.dispose() } catch { /* déjà démonté */ }
 }
@@ -775,7 +931,9 @@ const TOOL_ICONS = {
   night: svg('<path d="M30 8a16 16 0 1 0 10 26A13 13 0 0 1 30 8z" fill="#8EA6FF"/><circle cx="14" cy="12" r="1.6" fill="#FFF6D0"/><circle cx="38" cy="14" r="1.3" fill="#FFF6D0"/>', 34),
   // Annuler, refaire (11/10) : une flèche qui revient, une qui repart
   undo: svg('<path d="M19 11 8 21l11 10" fill="none" stroke="#3E8ED0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21h17a9.5 9.5 0 0 1 0 19h-8" fill="none" stroke="#3E8ED0" stroke-width="5" stroke-linecap="round"/>'),
-  redo: svg('<g transform="matrix(-1 0 0 1 48 0)"><path d="M19 11 8 21l11 10" fill="none" stroke="#3E8ED0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21h17a9.5 9.5 0 0 1 0 19h-8" fill="none" stroke="#3E8ED0" stroke-width="5" stroke-linecap="round"/></g>')
+  redo: svg('<g transform="matrix(-1 0 0 1 48 0)"><path d="M19 11 8 21l11 10" fill="none" stroke="#3E8ED0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 21h17a9.5 9.5 0 0 1 0 19h-8" fill="none" stroke="#3E8ED0" stroke-width="5" stroke-linecap="round"/></g>'),
+  // Visite : la petite fille d'Habille-toi qui vient se promener
+  visit: svg('<circle cx="24" cy="17" r="9" fill="#F2C09C"/><path d="M14 15c0-6 4.5-10 10-10s10 4 10 10c-3-3-17-3-20 0z" fill="#7A4B2A"/><circle cx="13" cy="16" r="3.5" fill="#7A4B2A"/><circle cx="35" cy="16" r="3.5" fill="#7A4B2A"/><circle cx="21" cy="17" r="1.5" fill="#2A2018"/><circle cx="27" cy="17" r="1.5" fill="#2A2018"/><path d="M16 40l3-13h10l3 13z" fill="#F27BAA"/>', 34)
 }
 
 export const farmbuild: GameDef = {
@@ -804,6 +962,7 @@ export const farmbuild: GameDef = {
         ${trashButton('fbReset', 'fb-reset', 'Vider la ferme')}
         <span class="tool-item fb-dn"><button class="sn-tool" id="fbNight" aria-label="Jour ou nuit"></button><i class="tool-cap" id="fbNightCap"></i></span>
         <span class="tool-item fb-penitem"><button class="sn-tool fb-pen" id="fbPen" aria-label="Dessiner">${DRAW_ICONS.pen}</button><i class="tool-cap">Dessiner</i></span>
+        <span class="tool-item fb-visititem"><button class="sn-tool fb-visit" id="fbVisit" aria-label="Visite">${TOOL_ICONS.visit}</button><i class="tool-cap">Visite</i></span>
         <div class="fb-tray" id="fbTray">
           <div class="fb-tabs">${(Object.keys(TABS) as Tab[]).map(k => `<span class="tool-item"><button class="sn-tool fb-tab${k === 'batiments' ? ' sel' : ''}" data-tab="${k}" aria-label="${TABS[k].name}">${TAB_ICONS[k]}</button><i class="tool-cap">${TABS[k].name}</i></span>`).join('')}</div>
           <i class="fb-sep"></i>
@@ -1067,7 +1226,16 @@ export const farmbuild: GameDef = {
       spin.release(s)
       const t = tap
       tap = null
-      if (e.type === 'pointercancel' || f.multi || !t || f.moved > 12 || e.timeStamp - t.t > 600 || !t.thing) return
+      if (e.type === 'pointercancel' || f.multi || !t || f.moved > 12 || e.timeStamp - t.t > 600) return
+      // En mode Visite : toucher l'herbe ou un animal y envoie la petite fille
+      if (s.visitor) {
+        s.vRot = 0
+        if (t.thing && t.thing.kind === 'animal') { s.visitor.target = t.thing; sfx('select', { vol: 0.45 }); return }
+        const g = ground(s, e.clientX, e.clientY)
+        if (g && Math.hypot(g.x, g.z) < EDGE) { s.visitor.target = null; s.visitor.goal = g; sfx('tick', { vol: 0.35 }) }
+        return
+      }
+      if (!t.thing) return
       // Un toucher : la pièce pivote d'un quart de tour, l'animal répond
       const th = t.thing
       s.vRot = 0
@@ -1077,28 +1245,26 @@ export const farmbuild: GameDef = {
         sfx('click', { vol: 0.6 }); save(s)
       }
       else {
+        th.sleep = false
         th.jump = 0.5
         hello(th, 1.2, 0.8)
       }
     }
 
-    const finishStroke = async (s: State, st: NonNullable<State['stroke']>) => {
+    const finishStroke = (s: State, st: NonNullable<State['stroke']>) => {
       const list = st.kind === 'path' ? s.paths : s.fences
+      if (st.mesh) { s.farm.root.remove(st.mesh); st.mesh.geometry.dispose() }
       if (s.paths.length + s.fences.length >= MAX_STROKES) {
         const from = s.paths.length >= s.fences.length ? s.paths : s.fences
         const old = from.shift()
         if (old) {
-          rec({ k: 'erase', kind: from === s.paths ? 'path' : 'fence', pts: old.pts, i: 0 })
-          s.farm.root.remove(old.mesh); old.mesh.geometry.dispose()
+          rec({ k: 'erase', kind: from === s.paths ? 'path' : 'fence', pts: old, i: 0 })
         }
       }
       const pts2 = st.pts.map(r2)
-      let mesh = st.mesh
-      if (st.kind === 'fence') mesh = await fenceMesh(s, pts2)
-      else if (mesh) { s.farm.root.remove(mesh); mesh.geometry.dispose(); mesh = pathMesh(s, pts2) }
-      if (me !== s || !mesh) { mesh?.geometry.dispose(); return }
-      s.farm.root.add(mesh)
-      list.push({ pts: pts2, mesh })
+      list.push(pts2)
+      rebuildPaths(s)
+      rebuildFences(s)
       rec({ k: 'stroke', kind: st.kind, pts: pts2, i: list.length - 1 })
       commit()
       sfx(st.kind === 'fence' ? 'drop' : 'cloth', { vol: 0.6 })
@@ -1130,13 +1296,11 @@ export const farmbuild: GameDef = {
       for (const t of [...s.things]) { rec({ k: 'del', it: itemOf(t) }); removeThing(s, t, true) }
       for (const [kind, list] of [['path', s.paths], ['fence', s.fences]] as const) {
         // Du dernier au premier : annulés à l'envers, chacun reprend sa place dans la liste
-        for (let i = list.length - 1; i >= 0; i--) {
-          rec({ k: 'erase', kind, pts: list[i].pts, i })
-          s.farm.root.remove(list[i].mesh)
-          list[i].mesh.geometry.dispose()
-        }
+        for (let i = list.length - 1; i >= 0; i--) rec({ k: 'erase', kind, pts: list[i], i })
         list.length = 0
       }
+      rebuildPaths(s)
+      rebuildFences(s)
       commit()
       save(s)
       box.effacer(who)
@@ -1178,6 +1342,26 @@ export const farmbuild: GameDef = {
         sfx('switch', { vol: 0.5 })
         return
       }
+      if (t.closest('#fbVisit') && s && !building) {
+        const btn = c.root.querySelector<HTMLElement>('#fbVisit')
+        if (s.visitor) {
+          s.farm.root.remove(s.visitor.doll.obj)
+          s.visitor.doll.dispose()
+          s.visitor = null
+          btn?.classList.remove('sel')
+          sfx('whoosh', { vol: 0.4 })
+        } else {
+          const doll = makeDoll(s.T, familyDoll(useFerme.getState()), 0.85)
+          const spot = freeSpot(s, Math.sin(-s.rot) * 1.6, Math.cos(-s.rot) * 1.6, 0.35, null, true)
+          doll.obj.position.set(spot.x, 0, spot.z)
+          s.farm.root.add(doll.obj)
+          s.visitor = { doll, ry: -s.rot, goal: null, cheer: 1.1, target: null, lastGreet: -9 }
+          btn?.classList.add('sel')
+          s.fx.burst(s.farm.root.localToWorld(doll.obj.position.clone().setY(0.5)), { count: 16, color: ['#FF8FAB', '#FFD34D', '#FFFFFF'], speed: 1.5, spread: 1, life: 0.7, size: 0.11, gravity: -2 })
+          sfx('confirm', { vol: 0.45 })
+        }
+        return
+      }
       if (t.closest('#fbNight') && s && !building && !undoing && !quiet.quiet()) {
         const night = !s.night
         save(s)
@@ -1185,6 +1369,7 @@ export const farmbuild: GameDef = {
         flush()
         sfx('switch', { vol: 0.6 })
         setNightBtn(night)
+        c.root.querySelector('#fbVisit')?.classList.remove('sel')
         me = null
         disposeState(s)
         hideLoader = loader(arena, 'farmbuild')
@@ -1250,7 +1435,7 @@ export const farmbuild: GameDef = {
           const A: [CritterKind, number, number, number][] = [['cow', -0.6, -2.4, 0.4], ['sheep', -2.6, -1.2, 1.4], ['duck', -4.1, 1.5, 0.6], ['pig', 1.5, 2.9, -0.4], ['hen', 2.9, -1.4, 0.4], ['dog', 0.4, -0.2, 0.5], ['horse', 0.8, -2.6, -0.2], ['cat', 4.6, -0.2, -0.6]]
           for (const [k, x, z, ry] of A) { const t = addAnimal(s, k, x, z, ry, false); t.wait = 999 }
           const road = [-1.4, -2.0, -1.2, -1.0, -0.4, 0.9, 0.2, 2.4, 0.4, 4.2, 0.2, 6.0]
-          const m = pathMesh(s, road); s.farm.root.add(m); s.paths.push({ pts: road, mesh: m })
+          s.paths.push(road); rebuildPaths(s)
         }
       }
     }

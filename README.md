@@ -93,8 +93,8 @@ rien n'est gardé, le son ne quitte pas la tablette), et la Ferme à
 construire (on glisse grange, poulailler, pommier, mare, tracteur… et les
 douze animaux sur un plateau vide, on trace chemins et clôtures au doigt ;
 les animaux vont à leur place — le canard à la mare, le cochon dans la
-boue — ; de jour ou de nuit ; chacune a SA ferme, retrouvée à sa carte avec
-la photo de sa ferme, et chaque geste s'annule ou se refait ; et son
+boue — ; de jour ou de nuit ; chacune a SA ferme, ouverte directement chez la fille
+choisie sur l'accueil, et chaque geste s'annule ou se refait ; et son
 animal à elle : elle le dessine, il devient une peluche qui vit sur sa
 ferme, et Claude dit s'il marche, saute, vole, rampe ou nage, et quel cri
 lui va), et Mon cartable (le cartable à rabat, le sac à dos ou le cartable
@@ -131,18 +131,19 @@ l'autre casse le cachet, ouvre les créations en grand et la garde dans ses
 Souvenirs — les lettres sont
 gardées en ligne : la boîte suit les filles d'un appareil à l'autre).
 
-**Autour** — un accueil en trois univers (Jouer, Apprendre, Créer) au-dessus
-d'un pré en 3D, chaque jeu montré en affiche (une image du jeu en train de se
-jouer), la difficulté choisie dans chaque jeu (fleur,
-éclair, flamme), une main fantôme qui montre le geste de chaque jeu (sans
-jamais donner la réponse), le Ninja à deux en équipe sur la même tablette,
-minuteur parental avec verrou « question de grand », voix de la famille
-enregistrées (« Bravo ! »), musique générative par univers qui s'enrichit
+**Autour** — un accueil « Chez elle » : « Qui joue ? » au démarrage, puis ses
+derniers jeux, sa boîte aux lettres (le Courrier) et trois portes (Jouer,
+Apprendre, Créer) au-dessus d'un pré en 3D, chaque univers en carrousel de
+grandes affiches (une image du jeu en train de se jouer), la difficulté choisie
+dans chaque jeu (fleur, éclair, flamme), une main fantôme qui montre le geste de
+chaque jeu (sans jamais donner la réponse), le Ninja à deux en équipe sur la
+même tablette, minuteur parental avec verrou « question de grand », voix de la
+famille enregistrées (« Bravo ! »), musique générative par univers qui s'enrichit
 quand le combo monte, vrais bruitages foley sur les chocs, mise à jour
-automatique de la PWA. Une seule sauvegarde pour la famille, sans prénom ni
-photo ; les jeux où chacune a SA création (la Ferme, le Cartable, les
-Monuments, la Poterie, le Château de sable, l'Aquarium, le Salon de
-coiffure, la Cascade de Dominos) ouvrent sur deux cartes, Jade et Joyce.
+automatique de la PWA. Chacune a ses notes, ses réglages et ses créations (la
+Ferme, le Cartable, les Monuments, la Poterie, le Château de sable, l'Aquarium,
+le Salon de coiffure, la Cascade de Dominos), ouverts directement chez la fille
+choisie sur l'accueil.
 
 **Ce qu'il n'y aura jamais** : monnaie, boutique, paliers de déblocage ni
 collection à compléter (l'album d'autocollants est sorti le 22/09), séries

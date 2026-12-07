@@ -7,6 +7,7 @@ import { sfx, preloadSfx } from '../core/sfx'
 import { sCrunch, tone } from '../core/audio'
 import { visible, handNow } from '../core/hand'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
+import { mountCommande, tirerCommandeGateau, verifierGateau, type CommandeGateau, type CommandeUI } from '../core/commande'
 
 /* 🎂 LE GÂTEAU de la Cuisine (c'était la Pâtisserie, du 5/10 au 27/10) —
    un gâteau sur son présentoir, dans une
@@ -134,6 +135,9 @@ interface State {
   stand: import('three').Object3D[]
   /** Pendant que les bougies sortent, la répétition du repas (voir `rehearse`). */
   warm: Warm | null
+  glazesUsed: Set<string>
+  decosUsed: Set<string>
+  cmd: CommandeUI<CommandeGateau> | null
 }
 
 /** La répétition du repas : les copies à préparer (sous le comptoir), si
@@ -308,6 +312,8 @@ function onPlace(s: State, cx: number, cy: number, drag: boolean) {
       // Le nappage versé après le décor : ce qui est posé remonte dessus
       if (first && (s.items.length || s.sprN)) reseat(s)
     }
+    s.glazesUsed.add(s.glaze)
+    s.cmd?.sync()
     return
   }
   if (s.step === 'creme') {
@@ -327,7 +333,11 @@ function onPlace(s: State, cx: number, cy: number, drag: boolean) {
     if (!p) return
     const o = s.deco === 'fraise' ? s.kit.strawberry() : s.deco === 'framboise' ? s.kit.raspberry() : s.deco === 'myrtille' ? s.kit.blueberry()
       : s.deco === 'cerise' ? s.kit.cherry() : s.kit.pearls(1, 0, '#FFFFFF')
-    if (addItem(s, s.deco, o, p)) sfx('pluck', { vol: 0.5, rate: 1.1 + Math.random() * 0.3 })
+    if (addItem(s, s.deco, o, p)) {
+      sfx('pluck', { vol: 0.5, rate: 1.1 + Math.random() * 0.3 })
+      s.decosUsed.add(s.deco)
+      s.cmd?.sync()
+    }
     return
   }
   if (s.step === 'bougies') {
@@ -365,6 +375,7 @@ function sprinkle(s: State, cx: number, cy: number) {
   s.spr.count = s.sprN
   s.spr.instanceMatrix.needsUpdate = true
   if (s.spr.instanceColor) s.spr.instanceColor.needsUpdate = true
+  if (s.sprN > 0) { s.decosUsed.add('vermicelles'); s.cmd?.sync() }
   if (Math.random() < 0.3) tone(2200 + Math.random() * 800, 0.025, 'sine', 0.03)
 }
 
@@ -1017,7 +1028,8 @@ async function build(c: GameContext, arena: HTMLElement): Promise<State | null> 
     stage, T, kit, cake, tiers: [], tierY: [], nTiers: 2, shape: 'round', items: [], spr, sprN: 0,
     step: 'base', glaze: GLAZES[1][0], cream: CREAMS[0][0], drop: false, deco: 'fraise', candle: CANDLES[0][0],
     rot: 0.35, vRot: 0, phase: 'make', phaseT: 0, leaving: [], prepWant: 0,
-    fx: particles(stage, 500), ray: new T.Raycaster(), t: 0, eat: null, stand: standMeshes, warm: null
+    fx: particles(stage, 500), ray: new T.Raycaster(), t: 0, eat: null, stand: standMeshes, warm: null,
+    glazesUsed: new Set(), decosUsed: new Set(), cmd: null
   }
   buildBase(s)
   return s
@@ -1150,6 +1162,7 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
     const askToEat = () => {
       const s = me
       if (!s || s.phase !== 'make') return
+      s.cmd?.setVisible(false)
       sfx('confirm', { vol: 0.4 })
       prepEat(s)
     }
@@ -1160,11 +1173,22 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
       hideLoader()
       if (!s || dead) { if (s) { s.kit.dispose(); s.stage.dispose() } return }
       me = s
+      s.cmd = mountCommande<CommandeGateau>({
+        arena, side: 'right',
+        draw: prev => tirerCommandeGateau(Math.random, prev),
+        animalOf: o => o.animal,
+        itemsOf: o => [
+          SHAPE_ICON[o.shape],
+          pot(o.glaze),
+          o.deco === 'vermicelles' ? SPRINKLE_ICON : img(o.deco, `<span class="bk-dot" style="background:#D2203A"></span>`)
+        ],
+        checksOf: o => verifierGateau(o, s.shape, s.glazesUsed, s.decosUsed)
+      })
       showPal()
       s.stage.start(dt => { if (me === s) frame(s, dt) })
       // Les vignettes (un second contexte 3D, une douzaine de rendus) : pas pour les bots,
       // dont elles bloquent les premiers clics sous la 3D logicielle ; ils voient des pastilles
-      if (!(window as unknown as { __BOT?: boolean }).__BOT) renderThumbs(96).then(() => { if (!dead) showPal() })
+      if (!(window as unknown as { __BOT?: boolean }).__BOT) renderThumbs(96).then(() => { if (!dead) { showPal(); s.cmd?.sync() } })
     })().catch(() => { hideLoader(); c.toast('La 3D n\'est pas disponible ici') })
 
     // Les boutons
@@ -1179,7 +1203,7 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
       if (o && s.phase === 'make') {
         const d = o.dataset
         if (d.tiers) { s.nTiers = +d.tiers; buildBase(s); sfx('pluck', { vol: 0.6, rate: 0.8 }) }
-        else if (d.shape) { s.shape = d.shape as CakeShape; buildBase(s); sfx('pluck', { vol: 0.6, rate: 0.9 }) }
+        else if (d.shape) { s.shape = d.shape as CakeShape; buildBase(s); s.cmd?.sync(); sfx('pluck', { vol: 0.6, rate: 0.9 }) }
         else if (d.glaze) s.glaze = d.glaze
         else if (d.cream) s.cream = d.cream
         else if (d.nozzle) s.drop = d.nozzle === 'drop'
@@ -1297,6 +1321,7 @@ export const cakeDish: Pick<GameDef, 'hand' | 'mount'> = {
       const s = me
       me = null
       if (s) {
+        s.cmd?.dispose()
         s.kit.dispose()
         try { s.stage.dispose() } catch { /* déjà démonté */ }
       }

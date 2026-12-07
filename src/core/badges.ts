@@ -269,6 +269,17 @@ export const BADGE: Record<string, string> = {
     <circle cx="24" cy="30" r="3.6" fill="${C.iceDark}"/>
     <circle cx="23.4" cy="29.4" r="3" fill="${C.white}"/>`),
 
+  /* Les Aiguillages : un rail en bois qui bifurque, une flèche dorée et une petite locomotive rouge */
+  aiguillages: svg(`
+    <rect x="4" y="6" width="40" height="36" rx="8" fill="${C.meadow}"/>
+    <path d="M4 26h16l16-12M20 26l16 11" fill="none" stroke="${C.wood}" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M4 26h16l16-12M20 26l16 11" fill="none" stroke="${C.woodDark}" stroke-width="2" stroke-dasharray="3 3"/>
+    <circle cx="20" cy="26" r="5.5" fill="${C.sun}" stroke="${C.mangoDark}" stroke-width="1.8"/>
+    <path d="M18 27l5-4" stroke="${C.ink}" stroke-width="2.2" stroke-linecap="round"/>
+    <rect x="7" y="18" width="11" height="8" rx="2" fill="${C.coral}"/>
+    <rect x="12" y="14" width="6" height="6" rx="1.5" fill="${C.coralDark}"/>
+    <circle cx="10" cy="27" r="2.2" fill="${C.ink}"/><circle cx="16" cy="27" r="2.2" fill="${C.ink}"/>`),
+
   /* ---------- Apprendre ---------- */
   clock: svg(`
     <circle cx="24" cy="24" r="17" fill="${C.cream}"/>
@@ -356,6 +367,15 @@ export const BADGE: Record<string, string> = {
     <path d="M11 19l13-10 13 10" fill="none" stroke="${C.mango}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
     <path d="M19 35v-8h8v8" fill="none" stroke="${C.meadowDark}" stroke-width="3" stroke-linejoin="round"/>
     <circle cx="24" cy="9" r="2" fill="${C.skyDark}"/>`),
+  /* L'Atelier des Couleurs : un bécher rempli de peinture verte et trois gouttes primaires au-dessus */
+  couleurs: svg(`
+    <circle cx="15" cy="11" r="4.2" fill="${C.coral}"/>
+    <circle cx="24" cy="8.5" r="4.2" fill="${C.sun}"/>
+    <circle cx="33" cy="11" r="4.2" fill="${C.sky}"/>
+    <path d="M14 19h20l3 18a5 5 0 0 1-5 5H16a5 5 0 0 1-5-5z" fill="${C.ice}" stroke="${C.skyDark}" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M13 28h22l1.6 9a4 4 0 0 1-4 4H15.4a4 4 0 0 1-4-4z" fill="${C.meadow}"/>
+    <ellipse cx="24" cy="28" rx="10.8" ry="2.6" fill="${C.leaf}"/>
+    <rect x="12" y="17" width="24" height="3.2" rx="1.6" fill="${C.white}"/>`),
   // Le Tri des déchets : le bac jaune, couvercle entrouvert, une bouteille qui y entre
   tri: svg(`
     <ellipse cx="24" cy="44.5" rx="15" ry="2.5" fill="${C.ink}" opacity=".12"/>

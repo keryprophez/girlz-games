@@ -193,6 +193,29 @@ const STAGE = {
     act: async p => { await p.evaluate(() => window.__co.demo()) },
     after: 3800, zoom: 1.05, cy: 0.52
   },
+  // Les Aiguillages : un train lancé sur le réseau en bois, aiguillages et gares colorées
+  aiguillages: {
+    tier: 'med',
+    ready: () => window.__ag && window.__ag.ready, wait: 1500,
+    act: async p => {
+      await p.waitForFunction(() => window.__ag.trains.length >= 1, null, { timeout: 20000, polling: 100 }).catch(() => {})
+      await p.waitForTimeout(1600)
+      await p.locator('.pbtn[aria-label="Pause"]').click({ force: true })
+    },
+    after: 300, zoom: 1.12, cy: 0.5
+  },
+  // L'Atelier des Couleurs : les flacons, le bécher rempli d'une couleur vive et le caméléon
+  couleurs: {
+    tier: 'med',
+    ready: () => window.__cl && window.__cl.ready, wait: 1000,
+    act: async p => {
+      await p.evaluate(() => {
+        window.__cl.demo()
+        document.querySelectorAll('.cl-dots,.cl-mix,.cl-bar').forEach(e => { e.style.display = 'none' })
+      })
+    },
+    after: 1800, zoom: 1.06, cy: 0.48
+  },
   // Le Salon de coiffure : la tresse finie, de trois quarts
   coiffure: {
     qui: 'jade', vide: 'ferme:coiffure:jade', ready: () => window.__cf && window.__cf.ready, wait: 800,

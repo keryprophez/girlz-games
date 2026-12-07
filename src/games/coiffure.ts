@@ -322,6 +322,10 @@ export const coiffure: GameDef = {
       if (dead) return
       dead = true
       c.root.removeEventListener('click', onClick)
+      tray.removeEventListener('pointerdown', onDown)
+      tray.removeEventListener('pointermove', onMove)
+      tray.removeEventListener('pointerup', onUp)
+      tray.removeEventListener('pointercancel', onUp)
       if (me) leave(me)
       hideLoader()
     }
