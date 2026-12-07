@@ -83,4 +83,8 @@
 - [x] Tâche 3 : créations, Potager, Courrier sans choix de fille
 - [x] Tâches 4-5 : « Qui joue ? », « Chez elle », boîte aux lettres, carrousel (captures regardées)
 - [x] Tâche 6 : smoke, bots adaptés, CLAUDE.md, ROADMAP.md
-- [ ] Smoke complet et bots des jeux touchés : résultat à reporter ici
+- [x] Smoke complet : les 51 ouvertures (variantes comprises) se montent sans erreur
+- [x] Bots des jeux touchés (`touched.mjs origin/main` : courrier, aquarium, cartable, chateau, coiffure, dominos, ferme-a-construire, monuments, potager, poterie) : 16 scénarios gagnés
+- [x] Captures 1280×800 ×1,5 regardées : « Qui joue ? », chez Jade, chez Joyce, Créer, la Poterie ouverte chez Jade
+- Final review : relecture par l'auteur (pas de relecteur neuf, pour ménager l'usage de la semaine)
+- Reste : l'envoi sur `main` (sur la réponse du père) ; la mesure `?fps` du carrousel sur la tablette
