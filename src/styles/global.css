@@ -907,16 +907,18 @@ body.playing #cpCanvas{max-height:calc(100vh - 160px);}
   background:var(--meadow);color:#fff;font-size:34px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:var(--e2);}
 .geo-jump{position:absolute;z-index:7;pointer-events:none;transform:translate(-50%,-50%);}
 
-/* Barre flottante */
-.playbar{position:absolute;top:8px;left:8px;right:8px;display:flex;align-items:center;
-  justify-content:space-between;z-index:8;pointer-events:none;}
+/* Barre flottante : toujours au-dessus de tierpick (8), loading (9) et pausewall (9)
+   pour pouvoir revenir à l'accueil en un seul toucher depuis n'importe où. */
+.playbar{position:absolute;top:10px;left:10px;right:10px;display:flex;align-items:center;
+  justify-content:space-between;z-index:10;pointer-events:none;}
 .playbar>*{pointer-events:auto;}
 .playbar-right{display:flex;gap:8px;}
 .playbar-who{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.8);backdrop-filter:blur(8px);
   border:1px solid var(--line);border-radius:99px;padding:4px 12px 4px 4px;font-family:'Baloo 2';font-size:15px;}
 .pbtn{width:46px;height:46px;border-radius:50%;border:1px solid var(--line);cursor:pointer;
-  background:rgba(255,255,255,.82);backdrop-filter:blur(10px);box-shadow:var(--e1);color:var(--ink);
+  background:rgba(255,255,255,.88);backdrop-filter:blur(10px);box-shadow:var(--e1);color:var(--ink);
   display:flex;align-items:center;justify-content:center;font-size:24px;transition:transform .2s var(--spring);}
+.pbtn-home{width:54px;height:54px;background:#fff;border:2px solid rgba(69,54,42,.12);box-shadow:0 6px 16px rgba(69,54,42,.18);}
 .pbtn:active{transform:scale(.9);}
 .pbtn-big{width:96px;height:96px;font-size:52px;background:var(--paper);box-shadow:var(--e2);}
 .ico{display:inline-block;vertical-align:-.15em;}

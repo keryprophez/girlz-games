@@ -225,69 +225,134 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
   )
 }
 
-/* ---------- Le carrousel d'un univers ---------- */
+/* ---------- Le carrousel d'un univers (sans re-render React ni reflow au défilement) ---------- */
 
 function Carrousel({ jeux, qui, recents, onLaunch }: { jeux: GameMeta[]; qui: Who; recents: string[]; onLaunch: (el: HTMLElement, g: GameMeta) => void }) {
   const piste = useRef<HTMLDivElement>(null)
-  // Au centre en entrant : son dernier jeu de cet univers, sinon celui du
-  // milieu (le premier laissait la moitié gauche de l'écran vide)
-  const [ici, setIci] = useState(() => {
+  const dock = useRef<HTMLDivElement>(null)
+  const initI = (() => {
     const k = jeux.findIndex(g => g.id === recents.find(id => jeux.some(x => x.id === id)))
     return k >= 0 ? k : Math.floor((jeux.length - 1) / 2)
-  })
+  })()
+  const iciRef = useRef(initI)
+  // Centres horizontaux mis en cache (zéro lecture layout pendant le défilement)
+  const centersRef = useRef<number[]>([])
+  const rafRef = useRef(0)
+
+  const paintActive = (next: number) => {
+    const prev = iciRef.current
+    if (prev === next) return
+    iciRef.current = next
+    const p = piste.current, d = dock.current
+    p?.children[prev]?.classList.remove('ici')
+    p?.children[next]?.classList.add('ici')
+    d?.children[prev]?.classList.remove('on')
+    d?.children[next]?.classList.add('on')
+  }
+
+  const measure = () => {
+    const p = piste.current
+    if (!p) return
+    centersRef.current = Array.from(p.children, c => {
+      const el = c as HTMLElement
+      return el.offsetLeft + el.offsetWidth / 2
+    })
+  }
 
   const centre = (i: number, doux: boolean) => {
-    const p = piste.current, el = p?.children[i] as HTMLElement | undefined
+    const p = piste.current
+    const idx = Math.max(0, Math.min(jeux.length - 1, i))
+    const el = p?.children[idx] as HTMLElement | undefined
     if (!p || !el) return
-    p.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - p.clientWidth / 2, behavior: doux ? 'smooth' : 'auto' })
+    const target = (centersRef.current[idx] ?? (el.offsetLeft + el.offsetWidth / 2)) - p.clientWidth / 2
+    // Saut instantané au-delà de 3 cartes : pas de défilement saccadé sur 12 affiches
+    const smooth = doux && Math.abs(idx - iciRef.current) <= 3
+    if (smooth) {
+      p.scrollTo({ left: target, behavior: 'smooth' })
+    } else {
+      if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = 0 }
+      p.classList.add('jump')
+      p.scrollLeft = target
+      paintActive(idx)
+      void p.offsetWidth
+      p.classList.remove('jump')
+    }
   }
-  // Posé au centre sans glisser à l'entrée
-  useLayoutEffect(() => { centre(ici, false) }, [])
 
-  // Le centre suit le défilement (le doigt, puis le calage)
+  // Posé au centre sans glisser à l'entrée + mise à jour du cache au redimensionnement
+  useLayoutEffect(() => {
+    measure()
+    const p = piste.current
+    if (p) {
+      const idx = iciRef.current
+      const el = p.children[idx] as HTMLElement | undefined
+      if (el) p.scrollLeft = (centersRef.current[idx] ?? (el.offsetLeft + el.offsetWidth / 2)) - p.clientWidth / 2
+      p.children[idx]?.classList.add('ici')
+      dock.current?.children[idx]?.classList.add('on')
+    }
+    if (!p || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => measure())
+    ro.observe(p)
+    return () => ro.disconnect()
+  }, [])
+
+  // Le centre suit le défilement en pur DOM (0 re-render React, 0 reflow)
   useEffect(() => {
     const p = piste.current
     if (!p) return
-    let raf = 0
     const lire = () => {
-      raf = 0
+      rafRef.current = 0
+      const cs = centersRef.current
+      if (!cs.length) measure()
       const mil = p.scrollLeft + p.clientWidth / 2
-      let best = 0, d = Infinity
-      Array.from(p.children).forEach((c, i) => {
-        const el = c as HTMLElement
-        const e = Math.abs(el.offsetLeft + el.offsetWidth / 2 - mil)
+      let best = iciRef.current, d = Infinity
+      for (let i = 0; i < cs.length; i++) {
+        const e = Math.abs(cs[i] - mil)
         if (e < d) { d = e; best = i }
-      })
-      setIci(best)
+      }
+      paintActive(best)
     }
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(lire) }
+    const onScroll = () => { if (!rafRef.current) rafRef.current = requestAnimationFrame(lire) }
+    // Sur PC, la molette verticale fait défiler la piste horizontalement
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return
+      e.preventDefault()
+      p.scrollLeft += e.deltaY
+    }
     p.addEventListener('scroll', onScroll, { passive: true })
-    return () => { p.removeEventListener('scroll', onScroll); if (raf) cancelAnimationFrame(raf) }
+    p.addEventListener('wheel', onWheel, { passive: false })
+    return () => {
+      p.removeEventListener('scroll', onScroll)
+      p.removeEventListener('wheel', onWheel)
+      if (rafRef.current) { cancelAnimationFrame(rafRef.current); rafRef.current = 0 }
+    }
   }, [])
 
   const toucher = (el: HTMLElement, i: number) => {
-    if (i === ici) { onLaunch(el, jeux[i]); return }
+    if (i === iciRef.current) { onLaunch(el, jeux[i]); return }
     sFlip()
     centre(i, true)
   }
 
   return (
     <>
+      <button className="wr-nav prev" aria-label="Précédent" onClick={() => { sFlip(); centre(iciRef.current - 1, true) }}>‹</button>
+      <button className="wr-nav next" aria-label="Suivant" onClick={() => { sFlip(); centre(iciRef.current + 1, true) }}>›</button>
       <div className="wr-piste" ref={piste}>
         {jeux.map((g, i) => (
-          <button key={g.id} className={'gc' + (i === ici ? ' ici' : '')} data-id={g.id} onClick={e => toucher(e.currentTarget, i)} aria-label={g.name}>
+          <button key={g.id} className="gc" data-id={g.id} onClick={e => toucher(e.currentTarget, i)} aria-label={g.name}>
             {POSTERS.has(g.id)
-              ? <img src={posterUrl(g.id)} alt="" draggable={false} />
+              ? <img src={posterUrl(g.id)} alt="" draggable={false} decoding="async" />
               : <span className={'sq ' + g.sq}><Svg html={BADGE[g.id] || g.icon} /></span>}
             <span className="nm">{g.name}</span>
             {etoiles(g, qui)}
           </button>
         ))}
       </div>
-      <div className="wr-dock">
+      <div className="wr-dock" ref={dock}>
         {jeux.map((g, i) => (
-          <button key={g.id} className={'wr-badge' + (i === ici ? ' on' : '')} data-id={g.id} aria-label={g.name}
-            onClick={() => { if (i !== ici) { sFlip(); centre(i, true) } }}>
+          <button key={g.id} className="wr-badge" data-id={g.id} aria-label={g.name}
+            onClick={() => { if (i !== iciRef.current) { sFlip(); centre(i, true) } }}>
             <Svg html={BADGE[g.id] || ''} />
           </button>
         ))}
