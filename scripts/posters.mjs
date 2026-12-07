@@ -1,4 +1,4 @@
-/* @version 2026-12-06 19:32 */
+/* @version 2026-12-07 11:31 */
 /* Les AFFICHES de l'accueil (28/09) : une image de chaque jeu EN TRAIN DE SE
    JOUER, prise dans le vrai jeu (pas dessinée), sans la coquille (barre,
    score, cœurs, main qui montre où taper), cadrée en 4:3 et enregistrée en
@@ -131,9 +131,8 @@ const STAGE = {
   },
   // Mon cartable : celui de Joyce à paillettes, un cœur dessiné dedans, un cochon porte-clés
   cartable: {
-    ready: () => window.__ct && window.__ct.cards, wait: 800,
+    qui: 'joyce', vide: 'ferme:cartable:joyce', ready: () => window.__ct && window.__ct.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:cartable:joyce'); document.querySelector('.ct-card[data-who="joyce"]').click() })
       await p.waitForFunction(() => window.__ct.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => window.__ct.demo())
       await p.waitForFunction(() => window.__ct.ready, null, { timeout: 120000, polling: 500 })
@@ -142,9 +141,8 @@ const STAGE = {
   },
   // Les Monuments : la Tour Eiffel de Jade, rose, ses guirlandes, la nuit, une vache et un cochon venus la voir
   monuments: {
-    ready: () => window.__mn && window.__mn.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:monuments:jade', ready: () => window.__mn && window.__mn.grid, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:monuments:jade'); document.querySelector('.mn-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__mn.grid, null, { timeout: 60000, polling: 300 })
       await p.evaluate(() => document.querySelector('.mn-mcard[data-mon="eiffel"]').click())
       await p.waitForFunction(() => window.__mn.ready, null, { timeout: 120000, polling: 500 })
@@ -154,9 +152,8 @@ const STAGE = {
   },
   // La Poterie : l'atelier de Jade, un vase bleu et blanc, émaillé, sur le tour qui tourne
   poterie: {
-    ready: () => window.__pt && window.__pt.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:poterie:jade', ready: () => window.__pt && window.__pt.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:poterie:jade'); document.querySelector('.pt-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__pt.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => { window.__pt.demo(); document.querySelectorAll('.pt-steps,.pt-pal,.pt-me,.pt-reset').forEach(e => { e.style.display = 'none' }) })
     },
@@ -164,9 +161,8 @@ const STAGE = {
   },
   // Le Château de sable : la plage de Jade, quatre tours, le donjon crénelé, les douves pleines, les drapeaux, le crabe
   chateau: {
-    ready: () => window.__ch && window.__ch.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:chateau:jade', ready: () => window.__ch && window.__ch.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:chateau:jade'); document.querySelector('.ch-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__ch.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => { window.__ch.demo(); document.querySelectorAll('.ch-tools,.ch-pal,.ch-me,.ch-reset').forEach(e => { e.style.display = 'none' }) })
     },
@@ -174,9 +170,8 @@ const STAGE = {
   },
   // L'Aquarium : celui de Jade, deux poissons dessinés qui nagent, le château englouti, le coffre, les algues
   aquarium: {
-    ready: () => window.__aq && window.__aq.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:aquarium:jade', ready: () => window.__aq && window.__aq.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:aquarium:jade'); document.querySelector('.aq-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__aq.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => { window.__aq.demo(); document.querySelectorAll('.aq-tools,.aq-pal,.aq-me,.aq-reset').forEach(e => { e.style.display = 'none' }) })
     },
@@ -184,9 +179,8 @@ const STAGE = {
   },
   // La Cascade de Dominos : la table de Jade, le serpentin de la maquette poussé, la vague à mi-course (la caméra fixe)
   dominos: {
-    ready: () => window.__dm && window.__dm.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:dominos:jade', ready: () => window.__dm && window.__dm.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:dominos:jade'); document.querySelector('.dm-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__dm.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => { window.__dm.demo(); document.querySelectorAll('.dm-tools,.dm-pal,.dm-tiroir,.dm-me,.dm-reset,.dm-big').forEach(e => { e.style.display = 'none' }) })
       await p.waitForFunction(() => window.__dm.fige, null, { timeout: 240000, polling: 500 })
@@ -201,9 +195,8 @@ const STAGE = {
   },
   // Le Salon de coiffure : la tresse finie, de trois quarts
   coiffure: {
-    ready: () => window.__cf && window.__cf.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:coiffure:jade', ready: () => window.__cf && window.__cf.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:coiffure:jade'); document.querySelector('.cf-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__cf.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => { window.__cf.demo('tresse', Math.PI - 0.62, 1); document.querySelectorAll('.cf-coifs,.cf-teintes,.cf-me,.cf-bas,.cf-tray,.cf-fin').forEach(e => { e.style.display = 'none' }) })
     },
@@ -212,9 +205,8 @@ const STAGE = {
   // La Ferme à construire : une ferme toute faite (celle de la maquette)
   farmbuild: {
     // Les cartes d'abord (11/10) : la ferme de Jade, vidée, puis la ferme de la maquette
-    ready: () => window.__fb && window.__fb.cards, wait: 800,
+    qui: 'jade', vide: 'ferme:construire:jade', ready: () => window.__fb && window.__fb.ready, wait: 800,
     act: async p => {
-      await p.evaluate(() => { localStorage.removeItem('ferme:construire:jade'); document.querySelector('.fb-card[data-who="jade"]').click() })
       await p.waitForFunction(() => window.__fb.ready, null, { timeout: 120000, polling: 500 })
       await p.evaluate(() => window.__fb.demo())
     },
@@ -394,8 +386,7 @@ const STAGE = {
         localStorage.setItem('ferme:v3', JSON.stringify(s))
       }, ['..RRR.....RRR..', '.RWWRR...RRRRR.', '.RWPPPR.RPPPRR.', 'RRPPPPPRPPPPPRR', '.RPPPPPPPPPPPR.', '.RRPPPPPPPPPRR.', '..RRPPPPPPPRR..', '...RRPPPPPRR...', '....RRPPPRR....', '.....RRPRR.....', '......RRR......', '.......R.......'])
       await p.goto(p.url())
-      await p.locator('.hm-tab[data-w="creer"]').click()
-      await p.locator('.gc[data-id="bijoux"]').click({ force: true })
+      await ouvrir(p, 'creer', 'bijoux')
       await p.waitForFunction(() => window.__bj && window.__bj.phase === 'work', null, { timeout: 300000, polling: 1000 })
       // Le dernier atelier choisi est retenu : l'affiche part du collier
       await p.locator('#bjMode-collier').click({ force: true })
@@ -516,14 +507,38 @@ const page = await ctx.newPage()
 const errors = []
 page.on('pageerror', e => errors.push(e.message))
 
-await page.goto(URL)
-await page.waitForSelector('.hm-tab')
-const games = []
-for (const w of await page.$$eval('.hm-tab', els => els.map(el => el.dataset.w))) {
-  await page.locator(`.hm-tab[data-w="${w}"]`).click()
-  await page.waitForSelector('.gc')
-  for (const id of await page.$$eval('.gc', els => els.map(el => el.dataset.id))) games.push({ w, id })
+/* L'accueil « Chez elle » (7/12) : « Qui joue ? », sa porte, la vignette du jeu
+   (qui l'amène au centre du carrousel), puis son affiche ; le Courrier par la boîte.
+   Les créations s'ouvrent chez la fille choisie : `qui` et `vide` dans STAGE. */
+async function fille(p, who) {
+  await p.locator('.qui-card, .hm-porte').first().waitFor({ timeout: 15000 })
+  if (!(await p.locator('.qui-card').count()) && !(await p.locator(`.ac-chez[data-qui="${who}"]`).count())) await p.locator('.hm-me').click()
+  if (await p.locator('.qui-card').count()) await p.locator(`.qui-card[data-who="${who}"]`).click()
+  await p.waitForSelector(`.ac-chez[data-qui="${who}"]`)
 }
+async function ouvrir(p, w, id, who = 'jade') {
+  await fille(p, who)
+  if (!w) { await p.locator('.hm-boite').click(); return }
+  await p.locator(`.hm-porte[data-w="${w}"]`).click()
+  await p.locator(`.wr-badge[data-id="${id}"]`).click()
+  // un toucher pendant que le carrousel glisse tomberait sur la voisine (PIEGES.md)
+  await p.waitForFunction(id => {
+    const q = document.querySelector('.wr-piste'), el = q?.querySelector('.gc.ici')
+    return !!el && el.dataset.id === id && Math.abs(el.offsetLeft + el.offsetWidth / 2 - q.scrollLeft - q.clientWidth / 2) < 2
+  }, id, { timeout: 10000, polling: 100 })
+  await p.locator(`.gc.ici[data-id="${id}"]`).click()
+}
+
+await page.goto(URL)
+await fille(page, 'jade')
+const games = []
+for (const w of await page.$$eval('.hm-porte', els => els.map(el => el.dataset.w))) {
+  await page.locator(`.hm-porte[data-w="${w}"]`).click()
+  await page.waitForSelector('.wr-piste .gc')
+  for (const id of await page.$$eval('.wr-piste .gc', els => els.map(el => el.dataset.id))) games.push({ w, id })
+  await page.locator('.ac-maison').click()
+}
+games.push({ w: null, id: 'courrier' }) // hors des univers : la boîte aux lettres
 const only = process.env.ONLY ? process.env.ONLY.split(',') : null
 mkdirSync(OUT, { recursive: true })
 
@@ -538,11 +553,11 @@ for (const g of jobs) {
   for (let tries = 0; ; tries++) {
     errors.length = 0
     await page.goto(URL)
-    await page.locator(`.hm-tab[data-w="${g.w}"]`).click()
-    await page.locator(`.gc[data-id="${g.id}"]`).click({ force: true })
+    await fille(page, st.qui || 'jade')
+    if (st.vide) await page.evaluate(k => localStorage.removeItem(k), st.vide) // sa création repart de rien
+    await ouvrir(page, g.w, g.id, st.qui || 'jade')
     await page.locator('.opsgo, .tierbtn, .varbtn, .gameroot > *').first().waitFor()
     if (g.v) await page.locator(`.varbtn[data-v="${g.v}"]`).click({ force: true })
-    if (await page.locator('.whobtn').count()) await page.locator('.whobtn[data-who="joyce"]').click({ force: true })
     if (await page.locator('.opsgo').count()) await page.locator('.opsgo').click()
     if (await page.locator('.duobtn').count()) await page.locator('.duobtn').first().click({ force: true })
     if (await page.locator('.tierbtn').count()) await page.locator('.tierbtn.tier-' + (st.tier || 'easy')).click({ force: true })

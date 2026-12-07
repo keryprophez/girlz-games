@@ -1,4 +1,4 @@
-/* @version 2026-12-07 09:18 */
+/* @version 2026-12-07 11:31 */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { sonBest, useFerme } from '../core/store'
 import { WORLDS, gameById } from '../games'
@@ -207,8 +207,12 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
 
 function Carrousel({ jeux, qui, recents, onLaunch }: { jeux: GameDef[]; qui: Who; recents: string[]; onLaunch: (el: HTMLElement, g: GameDef) => void }) {
   const piste = useRef<HTMLDivElement>(null)
-  // Au centre en entrant : son dernier jeu de cet univers, sinon le premier
-  const [ici, setIci] = useState(() => Math.max(0, jeux.findIndex(g => g.id === recents.find(id => jeux.some(x => x.id === id)))))
+  // Au centre en entrant : son dernier jeu de cet univers, sinon celui du
+  // milieu (le premier laissait la moitié gauche de l'écran vide)
+  const [ici, setIci] = useState(() => {
+    const k = jeux.findIndex(g => g.id === recents.find(id => jeux.some(x => x.id === id)))
+    return k >= 0 ? k : Math.floor((jeux.length - 1) / 2)
+  })
 
   const centre = (i: number, doux: boolean) => {
     const p = piste.current, el = p?.children[i] as HTMLElement | undefined

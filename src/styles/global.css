@@ -1,4 +1,4 @@
-/* @version 2026-12-06 19:07 */
+/* @version 2026-12-07 11:31 */
 /* ============================================================
    DESIGN SYSTEM — "Verger du matin"
    Base papier chaud, halos doux, squircles pastel,
@@ -70,49 +70,11 @@ body.ingame .critter{display:none;}
 /* ============================================================
    ACCUEIL
    ============================================================ */
-.brand{text-align:center;margin-top:6px;}
-.brand h1{font-family:'Baloo 2';font-weight:800;font-size:clamp(34px,7.4vmin,58px);line-height:1;
-  background:linear-gradient(95deg,var(--coral),var(--mango) 55%,var(--meadow));
-  -webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:.2px;
-  background-size:220% auto;animation:shimmer 8s linear infinite;}
-@keyframes shimmer{to{background-position:-220% center;}}
-.brand .tag{color:var(--ink-soft);font-size:clamp(13px,2.6vmin,16px);font-weight:500;margin-top:4px;}
 .statrow{display:flex;gap:8px;margin:14px 0 4px;}
 .stat{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line);
   border-radius:999px;padding:7px 14px;font-weight:600;font-size:clamp(13px,2.7vmin,15px);box-shadow:var(--e1);}
 .stat button{border:none;background:none;cursor:pointer;font-weight:600;font-size:inherit;display:flex;align-items:center;gap:6px;}
 
-/* ---- Accueil en trois univers (23/09) ----
-   En haut le titre et les réglages, puis trois gros onglets dessinés, puis
-   UN univers à la fois en grandes tuiles, sans défilement ; le pré 3D en
-   bas de l'écran (Ambient), où se promènent leur personnage et la poule. */
-.screen.home{max-width:1180px;min-height:100%;justify-content:flex-start;margin:0 auto;padding-bottom:min(15vw,22vh);}
-.hm-top{width:100%;display:flex;align-items:center;justify-content:space-between;gap:16px;}
-.hm-top .brand{text-align:left;margin-top:0;}
-.hm-top .brand h1{font-size:clamp(30px,6vmin,48px);}
-.hm-top .statrow{margin:0;}
-.hm-tabs{display:flex;gap:14px;justify-content:center;margin:10px 0 14px;width:100%;}
-.hm-tab{flex:1;max-width:300px;display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 18px;cursor:pointer;
-  border-radius:26px;border:3px solid transparent;background:rgba(255,255,255,.72);backdrop-filter:blur(6px);box-shadow:var(--e1);
-  font-family:'Baloo 2';font-weight:800;font-size:clamp(18px,3.4vmin,26px);color:var(--ink-soft);
-  transition:transform .25s var(--spring),background .25s,box-shadow .25s;}
-.hm-tab-badge{display:inline-flex;width:clamp(40px,7.5vmin,58px);height:clamp(40px,7.5vmin,58px);}
-.hm-tab-badge .badge{width:100%;height:100%;}
-.hm-tab:active{transform:scale(.95);}
-.hm-tab.sel{color:#fff;transform:scale(1.05);box-shadow:var(--e2);border-color:#fff;}
-.hm-tab.w-jouer.sel{background:linear-gradient(135deg,#FFC25C,#FF8A4C);}
-.hm-tab.w-apprendre.sel{background:linear-gradient(135deg,#6FC3F0,#3F8FD8);}
-.hm-tab.w-creer.sel{background:linear-gradient(135deg,#F59BC0,#B17CF0);}
-.hm-tab.sel .hm-tab-badge{filter:drop-shadow(0 2px 3px rgba(0,0,0,.2));}
-.hm-grid{width:100%;display:grid;gap:12px;justify-content:center;
-  grid-template-columns:repeat(auto-fill,minmax(clamp(150px,19vw,210px),1fr));}
-.hm-grid.n7,.hm-grid.n8{grid-template-columns:repeat(4,minmax(clamp(150px,19vw,210px),230px));}
-@media(max-width:640px){.hm-grid{grid-template-columns:repeat(3,1fr);gap:8px;}.hm-top{flex-direction:column;}}
-.hm-grid .gc{animation:enter .4s var(--spring) backwards;}
-.hm-grid .gc:nth-child(2){animation-delay:.03s;}.hm-grid .gc:nth-child(3){animation-delay:.06s;}
-.hm-grid .gc:nth-child(4){animation-delay:.09s;}.hm-grid .gc:nth-child(5){animation-delay:.12s;}
-.hm-grid .gc:nth-child(6){animation-delay:.15s;}.hm-grid .gc:nth-child(7){animation-delay:.18s;}
-.hm-grid .gc:nth-child(n+8){animation-delay:.21s;}
 /* Le pré 3D au pied de l'écran : une seule image, rendue une fois */
 .hm-meadow{left:0;right:0;bottom:0;height:20vw;max-height:26vh;opacity:1;z-index:1;
   background:bottom center/cover no-repeat;animation:meadowIn .8s ease-out both;}
@@ -134,19 +96,7 @@ body.ingame .hm-meadow{display:none;}
   box-shadow:0 1px 3px rgba(69,54,42,.18);}
 .sq .badge{filter:drop-shadow(0 1px 1px rgba(69,54,42,.18));}
 .gc .nm{font-family:'Baloo 2';font-weight:700;font-size:clamp(13px,2.6vmin,19px);line-height:1.1;text-align:center;}
-.gc-stars{font-size:11px;display:flex;justify-content:center;min-height:14px;}
 .gc .sq{position:relative;}
-/* Les AFFICHES (28/09) : une image du jeu en train de se jouer (scripts/
-   posters.mjs), le nom dessous. Des colonnes plus larges : on voit le jeu. */
-.gc.gc-poster{padding:0 0 clamp(4px,.8vmin,8px);gap:clamp(2px,.5vmin,5px);overflow:hidden;border:3px solid #fff;border-radius:22px;}
-.gc-img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;background:#EFE6DA;pointer-events:none;}
-.gc.gc-poster .nm{padding:0 6px;}
-.hm-grid.n7:has(.gc-poster),.hm-grid.n8:has(.gc-poster){grid-template-columns:repeat(4,minmax(0,clamp(160px,19.5vw,250px)));gap:clamp(10px,1.3vw,16px);}
-.hm-grid.n9:has(.gc-poster),.hm-grid.n10:has(.gc-poster){grid-template-columns:repeat(5,minmax(0,clamp(130px,16.3vw,210px)));gap:clamp(10px,1.3vw,16px);}
-/* Onze ou douze jeux (Jouer, 11/10) : six colonnes, toujours deux rangées sans défilement */
-.hm-grid.n11:has(.gc-poster),.hm-grid.n12:has(.gc-poster){grid-template-columns:repeat(6,minmax(0,clamp(112px,14vw,185px)));gap:clamp(8px,1.1vw,14px);}
-.hm-grid.n5:has(.gc-poster),.hm-grid.n6:has(.gc-poster){grid-template-columns:repeat(3,minmax(0,clamp(180px,23.5vw,300px)));gap:clamp(10px,1.3vw,16px);}
-@media(max-width:640px){.hm-grid:has(.gc-poster){grid-template-columns:repeat(2,1fr) !important;}}
 /* La vignette touchée grandit jusqu'à remplir l'écran (23/09) */
 .gc-zoom{position:fixed;z-index:50;border-radius:18px;display:grid;place-items:center;pointer-events:none;
   transition:left .38s cubic-bezier(.6,0,.3,1),top .38s cubic-bezier(.6,0,.3,1),width .38s cubic-bezier(.6,0,.3,1),
@@ -467,27 +417,10 @@ body.playing .g3-bar{max-width:820px;}
 .at-trash.arm svg path:first-child,.at-trash.arm svg rect{fill:#fff;}
 .at-trash.arm svg path:last-child{stroke:#E8574C;}
 @keyframes atArm{0%,100%{rotate:-7deg}50%{rotate:7deg}}
-/* Une création par fille (`core/mine.ts`, 27/10 : la Ferme à construire, Mon cartable, les
-   Monuments) — à l'ouverture, une carte chacune avec la photo de sa création (`.doll` : la petite
-   fille), la dernière bordée ; sous la barre de jeu (8 : la maison reste là). Chaque jeu pose
-   son fond (`--mine-bg`), le fond des cartes (`--mine-card`), la bordure de la dernière
-   (`--mine-last`) et la place de « Changer » et de la poubelle. */
-.mine-who{position:absolute;inset:0;z-index:7;display:none;align-items:center;justify-content:center;gap:clamp(28px,6vw,80px);
-  padding:80px 24px 24px;background:var(--mine-bg);}
-[data-who=""]>.mine-who{display:flex;}
-.mine-card{width:clamp(220px,34vw,440px);aspect-ratio:16/10;border-radius:28px;border:6px solid var(--c);padding:0;overflow:hidden;
-  background:var(--mine-card,#FFF8F0);box-shadow:var(--e2);cursor:pointer;transition:transform .25s var(--spring);}
-.mine-card.doll{width:clamp(180px,24vw,300px);aspect-ratio:1;border-radius:32px;overflow:visible;display:grid;place-items:center;}
-.mine-card.doll svg{width:62%;height:auto;}
-.mine-card:active{transform:scale(.95);}
-.mine-card.last{box-shadow:0 0 0 5px #fff,0 0 0 10px var(--mine-last,var(--mango)),var(--e2);}
-.mine-photo,.mine-photo img{display:block;width:100%;height:100%;}
-.mine-photo img{object-fit:cover;pointer-events:none;}
-.mine-empty{display:grid;place-items:center;width:100%;height:100%;}
-.mine-empty svg{width:42%;height:auto;}
-.mine-name{display:flex;align-items:center;gap:8px;margin-top:8px;font-family:'Baloo 2';font-weight:800;font-size:clamp(24px,3.4vw,36px);color:#45362A;}
-.mine-me,.mine-trash{position:absolute;z-index:6;transition:opacity .4s;}
-.mine-me .sn-tool,.mine-trash .sn-tool{width:60px;height:60px;}
+/* La poubelle d'une création (`core/mine.ts`) : chaque jeu pose sa place. Depuis le 7/12, plus
+   de cartes Jade / Joyce à l'ouverture : la création s'ouvre chez la fille choisie sur l'accueil. */
+.mine-trash{position:absolute;z-index:6;transition:opacity .4s;}
+.mine-trash .sn-tool{width:60px;height:60px;}
 .at-paper.at-crumple{animation:atCrumple .43s ease-in forwards;}
 @keyframes atCrumple{0%{transform:none;filter:none}60%{transform:scale(.55) rotate(18deg);border-radius:40%;filter:brightness(.92)}
   100%{transform:translate(-40vw,30vh) scale(.08) rotate(160deg);border-radius:50%;opacity:0}}
@@ -995,7 +928,6 @@ body.playing #cpCanvas{max-height:calc(100vh - 160px);}
 .stars .ico{font-size:clamp(34px,7vmin,48px);margin:0 3px;}
 .stars .ico{animation:starpop .5s var(--spring) both;}
 .stars .ico:nth-child(2){animation-delay:.18s;}.stars .ico:nth-child(3){animation-delay:.36s;}
-.gc-stars .ico{font-size:12px;margin:0 1px;}
 .bigbtn .ico{font-size:1.15em;margin-right:4px;}
 #result.lost .modal h2{color:var(--ink-soft);}
 .face-blank{display:inline-block;border-radius:50%;background:#F4D9C2;border:2px solid #fff;}
@@ -1073,16 +1005,6 @@ body.playing #cpCanvas{max-height:calc(100vh - 160px);}
 .opsrecap{display:flex;gap:8px;padding:6px 10px;border-radius:99px;border:none;background:rgba(255,255,255,.85);box-shadow:var(--e1);cursor:pointer;}
 .opsrecap b{min-width:48px;height:44px;border-radius:99px;background:linear-gradient(135deg,#B197FC,#8F74E0);color:#fff;
   font-family:'Baloo 2';font-weight:800;font-size:32px;line-height:1;display:grid;place-items:center;}
-/* Qui joue (jeux `who`, le Potager, 28/11) : deux silhouettes à leurs
-   couleurs, leur prénom dessous ; ses réglages n'apparaissent qu'une fois
-   choisie. Avec les tables, les étiquettes rapetissent : tout tient. */
-.whorow{display:flex;gap:26px;}
-.whobtn{width:clamp(72px,12vmin,94px);height:clamp(72px,12vmin,94px);border-radius:50%;border:3px solid #fff;cursor:pointer;
-  background:rgba(255,255,255,.9);box-shadow:var(--e1);display:grid;place-items:center;padding:0;
-  transition:transform .2s var(--spring),background .2s,box-shadow .2s;}
-.whobtn svg{width:82%;height:82%;display:block;}
-.whobtn.sel{background:color-mix(in srgb,var(--c) 32%,#fff);box-shadow:0 0 0 4px var(--c),var(--e2);transform:scale(1.08);}
-.whobtn:active{transform:scale(.9);}
 .opsrow.small{gap:14px;margin-top:0;}
 .opsrow.small .opsbtn{width:clamp(70px,11vmin,92px);height:clamp(70px,11vmin,92px);border-radius:24px;font-size:clamp(46px,7.5vmin,60px);}
 .opsrow.small .opsbtn .ok{width:28px;height:28px;font-size:14px;}
