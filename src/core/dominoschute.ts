@@ -1,4 +1,4 @@
-/* @version 2026-12-06 18:54 */
+/* @version 2026-12-07 07:26 */
 import { DOM, type Cascade } from './dominos'
 
 /* 🁢 LA CHUTE DES DOMINOS — scriptée, sans moteur physique (la vraie
@@ -208,10 +208,9 @@ export interface Chute {
   pose(i: number, p: V3, q: Q4): void
   /** Penché de plus de 45°. */
   tombe(i: number): boolean
-  /** Tout est couché depuis CALME_S (ou FIN_S passé). */
+  /** Tout est couché depuis CALME_S (ou FIN_S passé). Pousser pousse chaque domino que la vague
+      n'atteint pas : tout finit toujours couché, ou appuyé sur une bête. */
   fini(): boolean
-  /** Chaque domino a été atteint par la vague. */
-  toutTombe(): boolean
 }
 
 /** La cascade poussée : chaque tête part à l'instant 0. */
@@ -240,18 +239,18 @@ export function chute(c: Cascade): Chute {
     },
     angle: (i: number) => ang[i] ?? 0,
     pose(i: number, p: V3, q: Q4) {
-      const d = c.d[i], th = ang[i] ?? 0
-      const a = d.a + (P.sens[i] < 0 ? Math.PI : 0)
-      const av = DOM.T / 2 * (1 - Math.cos(th)) + DOM.H / 2 * Math.sin(th)
-      p.x = d.x + Math.cos(a) * av
+      const d = c.d[i], th = ang[i] ?? 0, sens = P.sens[i] < 0 ? -1 : 1
+      const av = sens * (DOM.T / 2 * (1 - Math.cos(th)) + DOM.H / 2 * Math.sin(th))
+      p.x = d.x + Math.cos(d.a) * av
       p.y = DOM.T / 2 * Math.sin(th) + DOM.H / 2 * Math.cos(th)
-      p.z = d.z + Math.sin(a) * av
-      // Tourné de −a autour de la verticale, puis penché de θ vers l'avant (autour de son z)
-      const s1 = Math.sin(-a / 2), c1 = Math.cos(-a / 2), s2 = Math.sin(-th / 2), c2 = Math.cos(-th / 2)
+      p.z = d.z + Math.sin(d.a) * av
+      // Tourné de −a autour de la verticale (le lacet de sa place debout : Relever ne le fait pas
+      // tournoyer), puis penché de θ vers l'avant ou l'arrière (autour de son z) — le domino est
+      // symétrique, tombé à l'envers il est le même
+      const s1 = Math.sin(-d.a / 2), c1 = Math.cos(-d.a / 2), s2 = Math.sin(-sens * th / 2), c2 = Math.cos(-sens * th / 2)
       q.x = s1 * s2; q.y = s1 * c2; q.z = c1 * s2; q.w = c1 * c2
     },
     tombe: (i: number) => (ang[i] ?? 0) > Math.PI / 4,
-    fini: () => temps >= P.fin || temps > CHUTE.FIN_S,
-    toutTombe: () => P.debut.every(v => v !== null)
+    fini: () => temps >= P.fin || temps > CHUTE.FIN_S
   }
 }

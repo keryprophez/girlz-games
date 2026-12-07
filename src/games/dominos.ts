@@ -1,4 +1,4 @@
-/* @version 2026-12-06 18:54 */
+/* @version 2026-12-07 07:26 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { toScreen } from '../core/scene3d'
@@ -12,8 +12,8 @@ import { playNote } from '../core/music'
 import { getCtx } from '../core/audio'
 import { confetti } from '../core/fx'
 import {
-  ANIMAUX, COULEURS, DOM, MAX_DOMINOS, MOTIFS, RELEVER_UN_S, TABLE_R, Historique, Traceur, clochette, delaisRelever, depart, ecrire, estVide,
-  gommer, lire, noteClochette, poserBete, poserMotif, tracerMotif, vide, type Animal, type Cascade, type Motif, type Pinceau
+  ANIMAUX, COULEURS, DOM, MAX_DOMINOS, MOTIFS, RELEVER_UN_S, TABLE_R, Historique, Traceur, HAUT_CLOCHE, aGarder, clochette, delaisRelever, depart, dominoVise, ecrire, estDepart, estVide,
+  gommer, lire, noteClochette, poserBete, poserMotif, tracerMotif, type Animal, type Cascade, type Motif, type Pinceau
 } from '../core/dominos'
 import { chute, tetes, type Chute, type Evt } from '../core/dominoschute'
 import { plateau, type Plateau } from '../core/dominos3d'
@@ -23,7 +23,9 @@ import { plateau, type Plateau } from '../core/dominos3d'
    clochettes, injouable, pas fun, la caméra qui suit lag et fait vomir »)
    — une grande table ronde en bois dans le pré. Une table neuve s'ouvre
    sur une cascade toute prête (un grand S, trois clochettes, la vache au
-   bout) : on peut pousser tout de suite. On trace au doigt des lignes de
+   bout) : on peut pousser tout de suite ; telle quelle (même après une
+   clochette posée puis retirée), elle n'est pas une création : rien ne se
+   garde, rien ne part en ligne. On trace au doigt des lignes de
    dominos (un tous les 0,45 m, la couleur de la palette, l'arc-en-ciel
    par défaut) ; un toucher sur un domino le change en clochette d'or (le
    même toucher la rend) ; on pose les bêtes de la ferme, des motifs
@@ -76,8 +78,6 @@ interface State {
   /** Les têtes de ligne (là où Pousser pousse, un fanion chacune) ; à recalculer à la prochaine image. */
   tetes: number[]
   sale: boolean
-  /** La cascade de départ d'une table neuve, pas encore touchée : elle n'est pas une création. */
-  neuve: boolean
   hist: Historique
   tool: Outil
   bete: Animal
@@ -130,16 +130,8 @@ function aEcran(s: State, x: number, y: number, z: number) {
   s.pl.groupe.updateMatrixWorld()
   return toScreen(s.stage, s.pl.groupe.localToWorld(new s.T.Vector3(x, y, z)))
 }
-/** Le domino touché, visé sur son corps (pas à son pied) : le plus proche du doigt à l'écran, ou -1. */
-function dominoSous(s: State, cx: number, cy: number): number {
-  const o = aEcran(s, 0, DOM.H / 2, 0), e = aEcran(s, 1, DOM.H / 2, 0)
-  let best = -1, bd = Math.max(22, 0.42 * Math.hypot(e.x - o.x, e.y - o.y))
-  s.c.d.forEach((d, i) => {
-    const q = aEcran(s, d.x, DOM.H / 2, d.z), k = Math.hypot(q.x - cx, q.y - cy)
-    if (k < bd) { bd = k; best = i }
-  })
-  return best
-}
+/** Le domino touché, de son pied au haut de sa cloche : le plus proche du doigt à l'écran, ou -1. */
+const dominoSous = (s: State, cx: number, cy: number): number => dominoVise(s.c, (x, y, z) => aEcran(s, x, y, z), cx, cy)
 /** Le sens « face à la caméra » sur la table tournée : un domino seul tombe loin d'elle. */
 const faceCamera = (s: State) => s.spin.rot - Math.PI / 2
 
@@ -176,7 +168,7 @@ async function build(c: GameContext, arena: HTMLElement, cascade: Cascade): Prom
   const tt = tetes(cascade)
   pl.poser(cascade, tt)
   return {
-    stage, T, pl, c: cascade, tetes: tt, sale: false, neuve: false, hist: new Historique(), tool: 'tracer', bete: 'cow', motif: 'spirale', pinceau: 'arc',
+    stage, T, pl, c: cascade, tetes: tt, sale: false, hist: new Historique(), tool: 'tracer', bete: 'cow', motif: 'spirale', pinceau: 'arc',
     spin: { rot: 0, vRot: 0 }, phase: 'make',
     ch: null, note: 0, touchees: 0, sauts: [], dernierTac: 0, rel: null, figer: 0,
     mesure: { pas: 0, ms: 0, pire: 0 },
@@ -354,7 +346,8 @@ export const dominos: GameDef = {
       sfx('click', { vol: 0.3, rate: 0.7 })
       c.after(600, () => pal.classList.remove('plein'))
     }
-    const save = (s: State) => box.save(who, () => ecrire(s.c))
+    // La cascade de départ, telle quelle (jugée par son contenu), ne se garde pas : la table reste vide
+    const save = (s: State) => box.save(who, () => ecrire(aGarder(s.c)))
 
     /* ---------- Pousser, la fin, Relever ---------- */
     const go = c.root.querySelector<HTMLElement>('#dmGo')!
@@ -377,7 +370,7 @@ export const dominos: GameDef = {
     const pousser = (s: State) => {
       if (s.phase !== 'make' || !s.c.d.length) return
       trash.disarm()
-      geste = null
+      clore(s)
       if (s.sale) redessinerTout(s)
       s.ch = chute(s.c)
       poussee = true
@@ -390,7 +383,7 @@ export const dominos: GameDef = {
     const finir = (s: State) => {
       setPhase(s, 'fin')
       go.classList.add('pulse')
-      if (!s.ch?.toutTombe() || s.c.d.length < 3) return
+      if (s.c.d.length < 3) return
       confetti()
       sfx('confirm', { vol: 0.5 })
       const ac = getCtx()
@@ -410,15 +403,22 @@ export const dominos: GameDef = {
       sfx('whoosh', { vol: 0.5, rate: 1.4 })
     }
     /** Un geste a changé la cascade : l'état d'avant est gardé (Annuler), la table redessinée, la création gardée. */
-    const fait = (s: State, avant: Cascade) => { s.hist.avant(avant); s.neuve = false; redessiner(s); save(s) }
+    const fait = (s: State, avant: Cascade) => { s.hist.avant(avant); redessiner(s); save(s) }
+    /** Le geste en cours, interrompu (Pousser, Changer, la maison touchés d'un second doigt) : ce
+        qu'il a semé est gardé, et Annuler le défait. */
+    const clore = (s: State) => {
+      const g = geste
+      geste = null
+      if (g?.change) fait(s, g.avant)
+    }
 
     // La poubelle : deux touchers, la table redevient vide (ne s'annule pas)
     const trash = twoTaps(c.root.querySelector<HTMLElement>('#dmReset')!, c, () => {
       const s = me
       if (!s) return
+      geste = null
       s.c.d = []; s.c.a = []
       s.hist.vider()
-      s.neuve = false
       redessinerTout(s)
       sfx('whoosh', { vol: 0.6, rate: 0.7 })
       save(s)
@@ -440,13 +440,12 @@ export const dominos: GameDef = {
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'dominos')
       // Une table vide s'ouvre sur la cascade de départ, prête à pousser (elle n'est pas une création)
-      const lu = lire(box.read(w)), neuve = estVide(lu)
-      const s = await build(c, arena, neuve ? depart() : lu).catch(e => { console.error(e); return null })
+      const lu = lire(box.read(w))
+      const s = await build(c, arena, estVide(lu) ? depart() : lu).catch(e => { console.error(e); return null })
       starting = false
       hideLoader()
       if (!s || dead) { if (s) s.stage.dispose(); else if (!dead) c.toast("La 3D n'est pas disponible ici"); return }
       me = s
-      s.neuve = neuve
       setPhase(s, 'make')
       setOutil('tracer')
       setPinceau('arc')
@@ -454,16 +453,16 @@ export const dominos: GameDef = {
     }
     /** On quitte sa table (pour l'autre, ou pour sortir) : gardée debout, photographiée. */
     const leave = (s: State) => {
-      // Quittée en pleine chute : la photo et la sauvegarde sont la cascade debout ;
-      // la cascade de départ jamais touchée ne se garde pas (la table reste vide, sans photo)
+      // Quittée en pleine chute : la photo et la sauvegarde sont la cascade debout ; un tracé en
+      // cours est gardé. La cascade de départ telle quelle ne se garde pas : la table reste vide,
+      // sa grande photo ne part pas en ligne ; la petite de la carte la montre (c'est elle qu'on retrouve)
+      clore(s)
       s.ch = null; s.rel = null; s.sauts = []
       redessinerTout(s)
-      if (s.neuve) box.save(who, () => ecrire(vide()))
-      else save(s)
+      save(s)
       box.flush()
-      box.snap(s.stage, who, { vide: s.neuve || estVide(s.c) })
+      box.snap(s.stage, who, { vide: estDepart(s.c) || estVide(s.c) })
       pts.clear()
-      geste = null
       me = null
       try { s.stage.dispose() } catch { /* déjà démonté */ }
     }
@@ -674,7 +673,7 @@ export const dominos: GameDef = {
         get cloches() { return me?.c.d.filter(d => d.g).length ?? 0 },
         /** Les têtes de ligne (les fanions) ; la cascade de départ, pas encore touchée. */
         get tetes() { return me ? tetes(me.c).length : 0 },
-        get neuve() { return !!me?.neuve },
+        get neuve() { return !!me && estDepart(me.c) },
         /** La caméra (elle ne bouge jamais d'elle-même) ; l'angle de la table. */
         get cam() { const p = me?.stage.camera.position; return p ? [p.x, p.y, p.z].map(v => v.toFixed(3)).join(',') : null },
         get rot() { return me?.spin.rot ?? 0 },
@@ -682,6 +681,8 @@ export const dominos: GameDef = {
         pt(x: number, z: number) { return me ? aEcran(me, x, 0, z) : null },
         /** Le milieu du domino i à l'écran (là où un doigt le touche). */
         dom(i: number) { const s = me, d = s?.c.d[i]; return s && d ? aEcran(s, d.x, DOM.H / 2, d.z) : null },
+        /** Le haut du domino i à l'écran (le bouton de sa cloche, pour une clochette). */
+        haut(i: number) { const s = me, d = s?.c.d[i]; return s && d ? aEcran(s, d.x, (d.g ? HAUT_CLOCHE : DOM.H) - 0.04, d.z) : null },
         /** Les dominos couchés (pendant la chute et à la fin). */
         get tombes() { const s = me, ch = s?.ch; return s && ch ? s.c.d.filter((_, i) => ch.tombe(i)).length : 0 },
         /** Les dominos que la vague a atteints (penchés, couchés, ou appuyés contre une bête). */
@@ -706,7 +707,6 @@ export const dominos: GameDef = {
           const f = s.c.d[s.c.d.length - 1]
           if (f) poserBete(s.c, 'cow', f.x + Math.cos(f.a) * 1.55, f.z + Math.sin(f.a) * 1.55, 0.35)
           s.hist.vider()
-          s.neuve = false
           redessinerTout(s)
           s.figer = Math.ceil(s.c.d.length * 0.55)
           pousser(s)
@@ -722,7 +722,6 @@ export const dominos: GameDef = {
           for (const p of chemin.slice(1)) tr.move(p.x, p.z)
           tr.fin(false, 0)
           s.hist.vider()
-          s.neuve = false
           redessinerTout(s)
           if (pousse) pousser(s)
         },
