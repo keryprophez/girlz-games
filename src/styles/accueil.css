@@ -1,4 +1,4 @@
-/* @version 2026-12-07 09:18 */
+/* @version 2026-12-07 09:23 */
 /* L'accueil « Chez elle » (7/12) : « Qui joue ? », chez elle, un univers.
    Tout est mesuré pour la tablette (1280×800) en unités `--u` (1 px à ce
    format), pour garder les proportions de la maquette sur un autre écran.
@@ -83,7 +83,7 @@
    les affiches se chevauchent un peu, la voisine est plus petite et passée */
 .wr-piste{position:absolute;top:calc(var(--u) * 120);left:0;right:0;height:calc(var(--u) * 560);display:flex;align-items:center;
   overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;overscroll-behavior-x:contain;
-  padding:0 calc(50% - var(--u) * 300);touch-action:pan-x;}
+  padding:0 calc(50% - var(--u) * 235);touch-action:pan-x;}
 .wr-piste::-webkit-scrollbar{display:none;}
 .ac .wr-piste .gc{flex:none;width:calc(var(--u) * 600);margin:0 calc(var(--u) * -65);scroll-snap-align:center;background:#fff;border-radius:calc(var(--u) * 30);
   padding:calc(var(--u) * 12);box-shadow:0 14px 36px rgba(69,54,42,.18);display:flex;flex-direction:column;align-items:center;gap:calc(var(--u) * 2);

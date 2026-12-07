@@ -1,4 +1,4 @@
-/* @version 2026-12-07 07:26 */
+/* @version 2026-12-07 09:22 */
 /* Bots de jeu : là où le smoke test vérifie que les jeux SE MONTENT, ces bots
    vérifient qu'on peut Y JOUER — trancher des fruits au Ninja, empiler la
    Tour de Glace, et que la sauce de la pizza tombe SOUS le doigt
@@ -100,19 +100,41 @@ if (!gl) {
   process.exit(0)
 }
 
-/* L'accueil montre un univers à la fois (23/09) : on cherche la tuile onglet par onglet */
+/* L'accueil « Chez elle » (7/12) : « Qui joue ? » au premier chargement, puis chez elle ;
+   on change de fille par son portrait */
+const fille = async who => {
+  await page.locator('.qui-card, .hm-porte').first().waitFor({ timeout: 15000 })
+  if (!(await page.locator('.qui-card').count()) && !(await page.locator(`.ac-chez[data-qui="${who}"]`).count())) await page.locator('.hm-me').click()
+  if (await page.locator('.qui-card').count()) await page.locator(`.qui-card[data-who="${who}"]`).click()
+  await page.waitForSelector(`.ac-chez[data-qui="${who}"]`)
+}
+/* Un jeu : sa porte, sa vignette (qui l'amène au centre du carrousel), son affiche ; le Courrier : la boîte */
 const clickTile = async name => {
+  if (name === 'Le Courrier') { await page.locator('.hm-boite').click(); return }
   for (const w of ['jouer', 'apprendre', 'creer']) {
-    await page.locator(`.hm-tab[data-w="${w}"]`).click()
-    const t = page.locator('.gc', { hasText: name })
-    if (await t.count()) { await t.first().click(); return }
+    await page.locator(`.hm-porte[data-w="${w}"]`).click()
+    const t = page.locator('.wr-piste .gc', { hasText: name })
+    if (await t.count()) {
+      const id = await t.first().getAttribute('data-id')
+      await page.locator(`.wr-badge[data-id="${id}"]`).click()
+      await page.locator(`.gc.ici[data-id="${id}"]`).click()
+      return
+    }
+    await page.locator('.ac-maison').click()
   }
   throw new Error(`tuile introuvable : ${name}`)
+}
+/** Une création chez `qui` (7/12, plus de cartes ni de « Changer ») : on sort par la maison (sa création est
+    gardée et photographiée), on la rouvre chez elle. */
+const chez = async (name, hook, qui) => {
+  if (await page.locator('.pbtn[aria-label="Menu"]').count()) await page.locator('.pbtn[aria-label="Menu"]').first().click()
+  await openGame(name, hook, 'easy', null, null, null, qui)
 }
 
 const openGame = async (name, hook, tier = 'easy', ops = null, variant = null, tables = null, who = 'joyce') => {
   errors.length = 0
   await page.goto(URL, { waitUntil: 'networkidle' })
+  await fille(who)
   await clickTile(name)
   // Plusieurs jeux sous une tuile (la Cuisine, 27/10) : la variante voulue
   if (variant) await page.locator(`.varbtn[data-v="${variant}"]`).click()
@@ -120,8 +142,6 @@ const openGame = async (name, hook, tier = 'easy', ops = null, variant = null, t
   // on allume exactement celles voulues (sinon celles par défaut), on passe
   // (un jeu sans niveau, 30/09, démarre directement : on attend le jeu lui-même)
   await page.locator('.opsgo, .tierbtn, .gameroot > *').first().waitFor()
-  // Un jeu qui suit chaque fille (le Potager, 28/11) : elle se choisit d'abord
-  if (await page.locator('.whobtn').count()) await page.locator(`.whobtn[data-who="${who}"]`).click()
   // Ses tables (28/11) : on allume exactement celles voulues, comme les opérations
   if (tables && await page.locator('.tablebtn').count()) {
     for (const t of tables) if (!(await page.locator(`.tablebtn[data-t="${t}"].sel`).count())) await page.locator(`.tablebtn[data-t="${t}"]`).click()
@@ -1717,11 +1737,10 @@ await scenario('ferme-a-construire', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
   const oublie = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ferme:construire')).forEach(k => localStorage.removeItem(k)))
   await oublie()
-  await openGame('La Ferme à construire', '__fb')
+  await openGame('La Ferme à construire', '__fb', 'easy', null, null, null, 'jade')
   // Une carte par fille (11/10) : celle de Jade
   const ferme = async qui => {
-    await page.waitForFunction(() => window.__fb.cards, null, { timeout: 30000, polling: 250 })
-    await page.locator(`.fb-card[data-who="${qui}"]`).click({ force: true })
+    await chez('La Ferme à construire', '__fb', qui)
     await page.waitForFunction(q => window.__fb.ready && window.__fb.who === q, qui, { timeout: 120000, polling: 500 })
   }
   await ferme('jade')
@@ -1799,20 +1818,18 @@ await scenario('ferme-a-construire', async () => {
   // photo est dans l'album (4/12), pour le Courrier — attendue AVANT de rouvrir (la page se recharge)
   await page.locator('.pbtn[aria-label="Menu"]').click()
   await creationDe('jade', 'construire')
-  await openGame('La Ferme à construire', '__fb')
-  await page.waitForFunction(() => window.__fb.cards && document.querySelector('.fb-card[data-who="jade"].last img'), null, { timeout: 30000, polling: 250 })
+  await openGame('La Ferme à construire', '__fb', 'easy', null, null, null, 'jade')
+  await page.waitForFunction(() => !!localStorage.getItem('ferme:construire:photo:jade'), null, { timeout: 30000, polling: 250 })
     .catch(async () => { throw new Error('la carte de Jade n’a pas la photo de sa ferme') })
   await ferme('jade')
   await page.waitForFunction(() => window.__fb.ready && window.__fb.pieces.length === 1 && window.__fb.animals.length === 2 && window.__fb.fences === 1, null, { timeout: 120000, polling: 500 })
     .catch(async () => { throw new Error(`la ferme n'est pas gardée (${await etat()})`) })
   // La ferme de Joyce est à elle : vide, puis un cochon ; celle de Jade n'a pas bougé
-  await page.locator('#fbMe').click()
   await ferme('joyce')
   if (await page.evaluate(() => window.__fb.pieces.length + window.__fb.animals.length + window.__fb.fences)) throw new Error(`la ferme de Joyce n'est pas neuve (${await etat()})`)
   await page.locator('.fb-tab[data-tab="animaux"]').click()
   await page.locator('.fb-item[data-id="pig"]').click()
   await page.waitForFunction(() => window.__fb.animals.length === 1, null, { timeout: 10000 })
-  await page.locator('#fbMe').click()
   await ferme('jade')
   await page.waitForFunction(() => window.__fb.pieces.length === 1 && window.__fb.animals.length === 2 && !window.__fb.animals.some(a => a.id === 'pig'), null, { timeout: 30000, polling: 500 })
     .catch(async () => { throw new Error(`la ferme de Jade a changé (${await etat()})`) })
@@ -1838,10 +1855,9 @@ await scenario('ferme-a-construire-dessin', async () => {
   const oublie = () => page.evaluate(() => Object.keys(localStorage).filter(k => k.startsWith('ferme:construire')).forEach(k => localStorage.removeItem(k)))
   await page.goto(URL, { waitUntil: 'networkidle' })
   await oublie()
-  await openGame('La Ferme à construire', '__fb')
+  await openGame('La Ferme à construire', '__fb', 'easy', null, null, null, 'jade')
   const ferme = async () => {
-    await page.waitForFunction(() => window.__fb.cards, null, { timeout: 30000, polling: 250 })
-    await page.locator('.fb-card[data-who="jade"]').click({ force: true })
+    await chez('La Ferme à construire', '__fb', 'jade')
     await page.waitForFunction(() => window.__fb.ready && window.__fb.who === 'jade', null, { timeout: 120000, polling: 500 })
   }
   await ferme()
@@ -1901,7 +1917,7 @@ await scenario('ferme-a-construire-dessin', async () => {
     .catch(async () => { throw new Error(`le dessin sans réponse ne bouge pas (${await etat()})`) })
   // On sort, on revient : les deux sont gardés (le premier avec sa fiche)
   await page.locator('.pbtn[aria-label="Menu"]').click()
-  await openGame('La Ferme à construire', '__fb')
+  await openGame('La Ferme à construire', '__fb', 'easy', null, null, null, 'jade')
   await ferme()
   await page.waitForFunction(() => window.__fb.drawn.length === 2 && window.__fb.drawn.filter(d => d.v?.cri === 'chat').length === 1, null, { timeout: 60000, polling: 500 })
     .catch(async () => { throw new Error(`les dessins ne sont pas gardés (${await etat()})`) })
@@ -2052,10 +2068,9 @@ await scenario('patisserie-sans-bougie', async () => {
    porte-clés, la poubelle (deux touchers : le cartable de départ), les six
    affaires rangées, et « Fini » : elle part à l'école. */
 await scenario('cartable', async () => {
-  await openGame('Mon cartable', '__ct')
+  await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => { localStorage.removeItem('ferme:cartable:joyce'); localStorage.removeItem('ferme:cartable:photo:joyce') })
-  await page.waitForFunction(() => window.__ct.cards, null, { timeout: 60000, polling: 500 })
-  await page.locator('.ct-card[data-who="joyce"]').click()
+  await openGame('Mon cartable', '__ct', 'easy', null, null, null, 'joyce')
   const pret = () => page.waitForFunction(() => window.__ct.ready, null, { timeout: 120000, polling: 300 })
   const etat = () => page.evaluate(() => JSON.stringify({ st: window.__ct.step, look: window.__ct.look, fl: window.__ct.flipped, pk: window.__ct.packed }))
   await pret()
@@ -2142,10 +2157,9 @@ await scenario('cartable', async () => {
    couleur au pinceau, les guirlandes, la nuit, un drapeau planté puis
    repris, rien sur l'eau sauf le canard, et « Fini » : le bouquet. */
 await scenario('monuments', async () => {
-  await openGame('Les Monuments', '__mn')
+  await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:monuments')) localStorage.removeItem(k) })
-  await page.waitForFunction(() => window.__mn.cards, null, { timeout: 60000, polling: 500 })
-  await page.locator('.mn-card[data-who="jade"]').click()
+  await openGame('Les Monuments', '__mn', 'easy', null, null, null, 'jade')
   await page.waitForFunction(() => window.__mn.grid, null, { timeout: 60000, polling: 300 })
   const ouvrir = async () => {
     await page.locator('.mn-mcard[data-mon="goldengate"]').click()
@@ -2270,10 +2284,9 @@ await scenario('poterie', async () => {
     for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:poterie')) localStorage.removeItem(k)
     localStorage.setItem('ferme:poterie', JSON.stringify({ v: 1, cur: null, slot: null, shelf: [{ h: 0.24, d: 0.19, r: Array(36).fill(0.25), g: 1, p: [] }] }))
   })
-  await openGame('La Poterie', '__pt')
+  await openGame('La Poterie', '__pt', 'easy', null, null, null, 'jade')
   const carte = async qui => {
-    await page.waitForFunction(() => window.__pt.cards, null, { timeout: 60000, polling: 300 })
-    await page.locator(`.pt-card[data-who="${qui}"]`).click({ force: true })
+    await chez('La Poterie', '__pt', qui)
   }
   await carte('jade')
   const pret = () => page.waitForFunction(() => window.__pt.ready, null, { timeout: 120000, polling: 300 })
@@ -2336,14 +2349,13 @@ await scenario('poterie', async () => {
   if (!garde || garde.shelf.filter(Boolean).length !== 2 || !garde.shelf[1].g || garde.shelf[1].p.length !== 2) throw new Error(`le vase n'est pas gardé sur l'étagère de Jade (${JSON.stringify(garde).slice(0, 200)})`)
   await creationDe('jade', 'poterie')
   // Rouverte : la carte de Jade a sa photo ; Joyce a son étagère à elle, vide
-  await openGame('La Poterie', '__pt')
-  await page.waitForFunction(() => window.__pt.cards && document.querySelector('.pt-card[data-who="jade"].last img'), null, { timeout: 60000, polling: 300 })
+  await openGame('La Poterie', '__pt', 'easy', null, null, null, 'joyce')
+  await page.waitForFunction(() => !!localStorage.getItem('ferme:poterie:photo:jade'), null, { timeout: 60000, polling: 300 })
     .catch(() => { throw new Error('la carte de Jade n\'a pas sa photo, ou n\'est pas bordée') })
   await carte('joyce')
   await pret()
   if (await page.evaluate(() => window.__pt.shelf) !== 0) throw new Error(`Joyce a l'étagère de Jade (${await etat()})`)
   // « Changer » : retour aux cartes, Jade reprend son vase de l'étagère, il revient sur le tour
-  await page.locator('#ptMe').click({ force: true })
   await carte('jade')
   await pret()
   if (await page.evaluate(() => window.__pt.shelf) !== 2) throw new Error(`l'étagère de Jade n'est plus là (${await etat()})`)
@@ -2365,10 +2377,9 @@ await scenario('poterie', async () => {
 await scenario('chateau', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:chateau')) localStorage.removeItem(k) })
-  await openGame('Le Château de sable', '__ch')
+  await openGame('Le Château de sable', '__ch', 'easy', null, null, null, 'joyce')
   const carte = async qui => {
-    await page.waitForFunction(() => window.__ch.cards, null, { timeout: 60000, polling: 300 })
-    await page.locator(`.ch-card[data-who="${qui}"]`).click({ force: true })
+    await chez('Le Château de sable', '__ch', qui)
   }
   await carte('joyce')
   // Le crabe se promène au hasard : un toucher près de lui lève ses pinces au lieu de jouer — on l'assoit dans un coin
@@ -2426,14 +2437,13 @@ await scenario('chateau', async () => {
   await finDe('Quel beau château', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
   await creationDe('joyce', 'chateau')
   // Rouverte : la carte de Joyce a sa photo ; Jade a sa plage à elle, toute lisse
-  await openGame('Le Château de sable', '__ch')
-  await page.waitForFunction(() => window.__ch.cards && document.querySelector('.ch-card[data-who="joyce"].last img'), null, { timeout: 60000, polling: 300 })
+  await openGame('Le Château de sable', '__ch', 'easy', null, null, null, 'jade')
+  await page.waitForFunction(() => !!localStorage.getItem('ferme:chateau:photo:joyce'), null, { timeout: 60000, polling: 300 })
     .catch(() => { throw new Error('la carte de Joyce n\'a pas sa photo, ou n\'est pas bordée') })
   await carte('jade')
   await pret()
   if (await page.evaluate(() => window.__ch.height(0, -0.3)) > 0.01) throw new Error('Jade a la plage de Joyce')
   // « Changer » : Joyce retrouve son château, ses douves pleines, son drapeau
-  await page.locator('#chMe').click({ force: true })
   await carte('joyce')
   await pret()
   const revu = await page.evaluate(() => ({ h: window.__ch.height(0, -0.3), w: window.__ch.water, d: window.__ch.decos }))
@@ -2467,10 +2477,9 @@ await scenario('aquarium', async () => {
     for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:aquarium')) localStorage.removeItem(k)
     localStorage.setItem('ferme:aquarium', JSON.stringify({ v: 1, fish: [], deco: [['rocher', 1.1, -0.2, 0]] }))
   })
-  await openGame('L’Aquarium', '__aq')
+  await openGame('L’Aquarium', '__aq', 'easy', null, null, null, 'jade')
   const carte = async qui => {
-    await page.waitForFunction(() => window.__aq.cards, null, { timeout: 60000, polling: 300 })
-    await page.locator(`.aq-card[data-who="${qui}"]`).click({ force: true })
+    await chez('L’Aquarium', '__aq', qui)
   }
   await carte('jade')
   const pret = () => page.waitForFunction(() => window.__aq.ready, null, { timeout: 120000, polling: 300 })
@@ -2534,14 +2543,13 @@ await scenario('aquarium', async () => {
   await finDe('Quel bel aquarium', 120000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
   await creationDe('jade', 'aquarium')
   // Rouvert : la carte de Jade a sa photo ; Joyce a son aquarium à elle, vide
-  await openGame('L’Aquarium', '__aq')
-  await page.waitForFunction(() => window.__aq.cards && document.querySelector('.aq-card[data-who="jade"].last img'), null, { timeout: 60000, polling: 300 })
+  await openGame('L’Aquarium', '__aq', 'easy', null, null, null, 'joyce')
+  await page.waitForFunction(() => !!localStorage.getItem('ferme:aquarium:photo:jade'), null, { timeout: 60000, polling: 300 })
     .catch(() => { throw new Error('la carte de Jade n\'a pas sa photo, ou n\'est pas bordée') })
   await carte('joyce')
   await pret()
   if (await page.evaluate(() => window.__aq.fish + window.__aq.saved.deco) !== 0) throw new Error(`Joyce a l'aquarium de Jade (${await etat()})`)
   // « Changer » : le poisson de Jade et son décor sont là
-  await page.locator('#aqMe').click({ force: true })
   await carte('jade')
   await pret()
   const revu = await page.evaluate(() => ({ f: window.__aq.fish, d: window.__aq.saved.deco, d0: window.__aq.swim[0]?.d }))
@@ -2562,10 +2570,9 @@ await scenario('aquarium', async () => {
 await scenario('dominos', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:dominos')) localStorage.removeItem(k) })
-  await openGame('La Cascade de Dominos', '__dm')
+  await openGame('La Cascade de Dominos', '__dm', 'easy', null, null, null, 'joyce')
   const carte = async qui => {
-    await page.waitForFunction(() => window.__dm.cards, null, { timeout: 60000, polling: 300 })
-    await page.locator(`.dm-card[data-who="${qui}"]`).click({ force: true })
+    await chez('La Cascade de Dominos', '__dm', qui)
   }
   const pret = () => page.waitForFunction(() => window.__dm.ready, null, { timeout: 120000, polling: 300 })
   const etat = () => page.evaluate(() => JSON.stringify({ ph: window.__dm.phase, t: window.__dm.tool, n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches, w: window.__dm.who, tb: window.__dm.tombes, to: window.__dm.touchees }))
@@ -2594,8 +2601,8 @@ await scenario('dominos', async () => {
   await page.waitForFunction(k => window.__dm.cloches === 3 && window.__dm.n === k, neuve.n, { timeout: 5000, polling: 100 })
   // Remise telle quelle : c'est encore la cascade de départ ; « Changer » ne la garde pas, rien ne part en ligne
   if (!await page.evaluate(() => window.__dm.neuve)) throw new Error(`la cascade de départ, clochette rendue, n'est plus « neuve » (${await etat()})`)
-  await page.locator('#dmMe').click({ force: true })
-  await page.waitForFunction(() => window.__dm.cards, null, { timeout: 10000, polling: 200 })
+  await page.locator('.pbtn[aria-label="Menu"]').first().click()
+  await page.waitForSelector('.ac-chez')
   const gardee = await page.evaluate(() => JSON.parse(localStorage.getItem('ferme:dominos:joyce') || 'null'))
   if (gardee && gardee.d?.length) throw new Error(`la cascade de départ est gardée comme une création (${gardee.d.length} dominos)`)
   await page.waitForTimeout(1500)
@@ -2693,13 +2700,11 @@ await scenario('dominos', async () => {
     .catch(async () => { throw new Error(`Annuler ne défait pas le tracé interrompu par Pousser (${await etat()}, attendu ${JSON.stringify(avantTrace)})`) })
   const garde = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
   // « Changer » : Jade a sa table à elle, la cascade de départ
-  await page.locator('#dmMe').click({ force: true })
   await carte('jade')
   await pret()
   const jade = await page.evaluate(() => ({ neuve: window.__dm.neuve, n: window.__dm.n }))
   if (!jade.neuve || jade.n !== neuve.n) throw new Error(`Jade n'a pas la cascade de départ (${JSON.stringify(jade)})`)
   // « Changer » : Joyce retrouve la sienne
-  await page.locator('#dmMe').click({ force: true })
   await carte('joyce')
   await pret()
   const revu = await page.evaluate(() => ({ n: window.__dm.n, b: window.__dm.betes, c: window.__dm.cloches }))
@@ -2725,8 +2730,8 @@ await scenario('dominos', async () => {
   await page.waitForFunction(() => window.__dm.tombes >= 3, null, { timeout: 60000, polling: 50 })
   await page.locator('.pbtn[aria-label="Menu"]').click()
   await creationDe('joyce', 'dominos')
-  await openGame('La Cascade de Dominos', '__dm')
-  await page.waitForFunction(() => window.__dm.cards && document.querySelector('.dm-card[data-who="joyce"].last img'), null, { timeout: 60000, polling: 300 })
+  await openGame('La Cascade de Dominos', '__dm', 'easy', null, null, null, 'joyce')
+  await page.waitForFunction(() => !!localStorage.getItem('ferme:dominos:photo:joyce'), null, { timeout: 60000, polling: 300 })
     .catch(() => { throw new Error('la carte de Joyce n\'a pas sa photo, ou n\'est pas bordée') })
   await carte('joyce')
   await pret()
@@ -2754,11 +2759,9 @@ await scenario('dominos', async () => {
 await scenario('coiffure', async () => {
   await page.goto(URL, { waitUntil: 'networkidle' })
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('ferme:coiffure')) localStorage.removeItem(k) })
-  await openGame('Le Salon de coiffure', '__cf')
+  await openGame('Le Salon de coiffure', '__cf', 'easy', null, null, null, 'jade')
   const carte = async qui => {
-    await page.waitForFunction(() => window.__cf.cards, null, { timeout: 60000, polling: 300 })
-    await page.waitForTimeout(700)
-    await page.locator(`.cf-card[data-who="${qui}"]`).click({ force: true })
+    await chez('Le Salon de coiffure', '__cf', qui)
     await page.waitForFunction(() => window.__cf.ready, null, { timeout: 120000, polling: 300 })
     // (sous la 3D logicielle, tous les fils : neuf minutes)
     await page.evaluate(() => window.__cf.leger())
@@ -2814,14 +2817,13 @@ await scenario('coiffure', async () => {
   await finDe('Quelle belle coiffure', 60000).catch(async () => { throw new Error(`pas de fin (${await etat()})`) })
   await creationDe('jade', 'coiffure')
   // Rouvert : la photo de Jade, sa tresse ; Joyce, les cheveux lâchés, sa teinte
-  await openGame('Le Salon de coiffure', '__cf')
-  await page.waitForFunction(() => window.__cf.cards && document.querySelector('.cf-card[data-who="jade"].last img'), null, { timeout: 60000, polling: 300 })
+  await openGame('Le Salon de coiffure', '__cf', 'easy', null, null, null, 'joyce')
+  await page.waitForFunction(() => !!localStorage.getItem('ferme:coiffure:photo:jade'), null, { timeout: 60000, polling: 300 })
     .catch(() => { throw new Error('la carte de Jade n\'a pas sa photo, ou n\'est pas bordée') })
   await carte('joyce')
   if (await page.evaluate(() => window.__cf.saved.c !== null || window.__cf.dbg.tied() > 0)) throw new Error(`Joyce a la coiffure de Jade (${await etat()})`)
   await page.waitForTimeout(700)
   await page.locator('.cf-teinte[data-t="2"]').click({ force: true })
-  await page.locator('#cfMe').click({ force: true })
   await carte('jade')
   const revu = await page.evaluate(() => ({ s: window.__cf.saved, t: window.__cf.dbg.tied(), c: window.__cf.coif }))
   if (revu.s.c !== 'tresse' || revu.s.t !== 1 || revu.t !== 1 || revu.c !== 'tresse') throw new Error(`la tresse de Jade n'est pas là (${JSON.stringify(revu)})`)
@@ -3045,9 +3047,8 @@ await scenario('courrier-lettre', async () => {
     await window.__album.prendre({ qui: 'jade', id: 'aquarium', prise: Date.now(), petite: b, grande: b })
   })
   const entrer = async () => {
-    await openGame('Le Courrier', '__co')
+    await openGame('Le Courrier', '__co', 'easy', null, null, null, 'jade')
     await page.waitForFunction(() => window.__co.ready, null, { timeout: 120000, polling: 300 })
-    await page.locator('.co-plaque[data-who="jade"]').click()
     await page.locator('#coEcrire').click()
     await page.waitForFunction(() => window.__co.ecran === 'feuille', null, { timeout: 10000 })
   }
@@ -3174,8 +3175,8 @@ await scenario('courrier-lettre', async () => {
   const ls = await page.evaluate(() => window.__co.lettres)
   if (ls.length !== 1 || ls[0].etat !== 'postee' || ls[0].a !== 'joyce') throw new Error(`une seule lettre postée attendue (${JSON.stringify(ls)})`)
   // Joyce : sa boîte, la cérémonie d'ouverture, une voix entendue, « Garder », les Souvenirs
-  await page.locator('#coRet').click()
-  await page.locator('.co-plaque[data-who="joyce"]').click()
+  await chez('Le Courrier', '__co', 'joyce')
+  await page.waitForFunction(() => window.__co.ready, null, { timeout: 120000, polling: 300 })
   await page.waitForTimeout(1500)
   const bj = await page.evaluate(() => window.__co.boite('joyce'))
   await page.mouse.click(bj.x, bj.y)

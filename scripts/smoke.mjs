@@ -1,4 +1,4 @@
-/* @version 2026-12-04 09:39 */
+/* @version 2026-12-07 09:23 */
 /* Smoke test : ouvre chaque jeu de la ferme et vérifie qu'il se monte sans
    erreur JavaScript ET qu'il finit de charger (un jeu 3D bloqué sur son
    écran d'attente est un échec). Tablette en paysage, service worker bloqué
@@ -50,25 +50,37 @@ const page = await ctx.newPage()
 const pageErrors = []
 page.on('pageerror', e => pageErrors.push(e.message))
 
-const TILE = '.gc'
-const TAB = '.hm-tab'
-await page.goto(URL)
-await page.waitForSelector(TAB, { timeout: 15000 })
-// Depuis le 23/09 l'accueil montre UN univers à la fois : on passe les onglets
-const games = []
-for (const w of await page.$$eval(TAB, els => els.map(el => el.dataset.w))) {
-  await page.locator(`${TAB}[data-w="${w}"]`).click()
-  await page.waitForSelector(TILE)
-  for (const name of await page.$$eval(TILE, els => els.map(el => el.querySelector('.nm')?.textContent || '?'))) games.push({ w, name })
+/* L'accueil « Chez elle » (7/12) : « Qui joue ? » au premier chargement (Joyce), puis trois portes ;
+   dans un univers, la vignette d'un jeu l'amène au centre du carrousel, son affiche l'ouvre.
+   Le Courrier s'ouvre par la boîte aux lettres. */
+const entrer = async () => {
+  await page.locator('.qui-card, .hm-porte').first().waitFor({ timeout: 15000 })
+  if (await page.locator('.qui-card').count()) await page.locator('.qui-card[data-who="joyce"]').click()
+  await page.waitForSelector('.hm-porte')
 }
+await page.goto(URL)
+await entrer()
+const games = []
+for (const w of await page.$$eval('.hm-porte', els => els.map(el => el.dataset.w))) {
+  await page.locator(`.hm-porte[data-w="${w}"]`).click()
+  await page.waitForSelector('.wr-piste .gc')
+  for (const g of await page.$$eval('.wr-piste .gc', els => els.map(el => ({ id: el.dataset.id, name: el.querySelector('.nm')?.textContent || '?' })))) games.push({ w, ...g })
+  await page.locator('.ac-maison').click()
+}
+games.push({ w: 'boite', id: 'courrier', name: 'Le Courrier' })
 console.log(`${games.length} jeux à vérifier…`)
 
 const failures = []
 for (let i = 0; i < games.length; i++) {
   pageErrors.length = 0
   await page.goto(URL)
-  await page.locator(`${TAB}[data-w="${games[i].w}"]`).click()
-  await page.locator(TILE, { hasText: games[i].name }).first().click()
+  await entrer()
+  if (games[i].w === 'boite') await page.locator('.hm-boite').click()
+  else {
+    await page.locator(`.hm-porte[data-w="${games[i].w}"]`).click()
+    await page.locator(`.wr-badge[data-id="${games[i].id}"]`).click()
+    await page.locator(`.gc.ici[data-id="${games[i].id}"]`).click()
+  }
   // Un jeu à calculs (le Potager) demande d'abord ses opérations : on garde
   // celles par défaut et on passe (27/09)
   // (un jeu sans niveau, 30/09, démarre directement : on attend le jeu lui-même)
@@ -80,8 +92,6 @@ for (let i = 0; i < games.length; i++) {
     games[i].v = vs[0]
   }
   if (games[i].v) await page.locator(`.varbtn[data-v="${games[i].v}"]`).click()
-  // Un jeu qui suit chaque fille (le Potager, 28/11) : l'une d'elles se choisit d'abord
-  if (await page.locator('.whobtn').count()) await page.locator('.whobtn[data-who="joyce"]').click()
   if (await page.locator('.opsgo').count()) await page.locator('.opsgo').click()
   // La difficulté se choisit dans le jeu : on prend la douce (comme Jade)
   if (await page.locator('.tierbtn').count()) await page.locator('.tierbtn.tier-easy').click()
