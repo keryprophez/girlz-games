@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:41 */
+/* @version 2026-12-07 09:17 */
 /* Les vignettes des jeux — une illustration SVG par jeu, à la place des emoji.
 
    Pourquoi : l'emoji change de dessin selon la tablette, ne respecte aucune
@@ -536,6 +536,17 @@ function baguette(x1: number, y1: number, x2: number, y2: number, col: string, d
 }
 
 /** Les trois univers de l'accueil, dessinés eux aussi. */
+/** La boîte aux lettres de l'accueil (le Courrier, 7/12) : son poteau, sa boîte
+    ronde, sa porte, et le drapeau levé quand une lettre l'attend. */
+export const boiteBadge = (leve: boolean) => svg(`
+  <rect x="22" y="30" width="5" height="16" rx="1.5" fill="#8A5A3C"/>
+  <path d="M6 20a9 9 0 0 1 18 0v13H6z" fill="${C.coralDark}"/>
+  <path d="M15 11h17a10 10 0 0 1 10 10v12H24V20a9 9 0 0 0-9-9z" fill="${C.coral}"/>
+  <rect x="9" y="23" width="12" height="3" rx="1.5" fill="#7A2620" opacity=".5"/>
+  ${leve
+    ? `<rect x="37" y="5" width="3" height="17" rx="1.5" fill="${C.mangoDark}"/><path d="M40 5h7l-2.4 3.8L47 12.6h-7z" fill="${C.sun}"/>`
+    : `<rect x="34" y="23" width="12" height="3" rx="1.5" fill="${C.mangoDark}"/>`}`)
+
 export const WORLD_BADGE: Record<string, string> = {
   jouer: svg(`<path d="M27 4 10 27h11l-3 17 20-24H27z" fill="${C.mango}"/>`),
   apprendre: svg(`

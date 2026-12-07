@@ -1,6 +1,6 @@
-/* @version 2026-12-04 14:36 */
+/* @version 2026-12-07 09:18 */
 import { useEffect, useState } from 'react'
-import { Home } from './components/Home'
+import { Home, choisir } from './components/Home'
 import { GameHost } from './components/GameHost'
 import { Ambient } from './components/Ambient'
 import { Toast } from './components/Toast'
@@ -85,8 +85,10 @@ export default function App() {
     const fen = window as unknown as { __BOT?: boolean; __ALBUM_EN_LIGNE?: boolean }
     return fen.__BOT && !fen.__ALBUM_EN_LIGNE ? undefined : demarrerAlbum()
   }, [])
-  // La carte touchée : le Courrier chez la destinataire (le jeu en cours est quitté, comme par la maison)
+  // La carte touchée : le Courrier chez la destinataire (le jeu en cours est quitté, comme par la maison) ;
+  // si ce n'est pas la fille choisie, elle le devient d'abord (7/12)
   const ouvrirCourrier = (w: Who) => {
+    choisir(w)
     demander(w)
     if (session?.id === 'courrier') return
     setPaused(false)

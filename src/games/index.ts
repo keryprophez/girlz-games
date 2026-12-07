@@ -1,4 +1,4 @@
-/* @version 2026-12-06 10:41 */
+/* @version 2026-12-07 09:17 */
 import type { GameDef } from '../core/types'
 import { memory } from './memory'
 import { intrus } from './intrus'
@@ -92,7 +92,7 @@ export const WORLDS: { id: string; label: string; icon: string; games: GameDef[]
     id: 'creer', label: 'Créer', icon: '🎨',
     games: [
       dressup, bijoux, piano, fireworks, coloring, cuisine, parrot, farmbuild, cartable, monuments,
-      poterie, chateau, aquarium, coiffure, dominos, courrier
+      poterie, chateau, aquarium, coiffure, dominos
     ]
   }
 ]
@@ -101,12 +101,15 @@ export function gameById(id: string): GameDef | undefined {
   return GAMES.find(g => g.id === id)
 }
 
-// Garde-fou (dev) : chaque jeu doit vivre dans exactement un univers
+/** Les jeux hors univers : le Courrier s'ouvre par la boîte aux lettres de l'accueil (7/12). */
+export const HORS_UNIVERS = ['courrier']
+
+// Garde-fou (dev) : chaque jeu vit dans exactement un univers, sauf ceux hors univers (dans aucun)
 if (import.meta.env.DEV) {
   const seen = new Map<string, number>()
   for (const w of WORLDS) for (const g of w.games) seen.set(g.id, (seen.get(g.id) || 0) + 1)
   for (const g of GAMES) {
     const n = seen.get(g.id) || 0
-    if (n !== 1) console.warn(`⚠️ ${g.id} apparaît ${n} fois dans WORLDS`)
+    if (n !== (HORS_UNIVERS.includes(g.id) ? 0 : 1)) console.warn(`⚠️ ${g.id} apparaît ${n} fois dans WORLDS`)
   }
 }
