@@ -1,4 +1,4 @@
-/* @version 2026-12-07 07:26 */
+/* @version 2026-12-07 07:28 */
 import { describe, expect, it } from 'vitest'
 import { DOM, MAX_DOMINOS, MOTIFS, PAS, Traceur, depart, gommer, poserMotif, vide, type Cascade } from './dominos'
 import { CHUTE, chute, tetes, type Chute, type Evt } from './dominoschute'
@@ -256,20 +256,25 @@ describe('le coût (la tablette est ~5 fois plus lente que le PC)', () => {
     const ch = chute(c)
     const plan = performance.now() - t
     let pire = 0, total = 0, n = 0
+    const durees: number[] = []
     const p = { x: 0, y: 0, z: 0 }, q = { x: 0, y: 0, z: 0, w: 1 }
     while (!ch.fini() && n < 6000) {
       t = performance.now()
       ch.avance(1 / 60)
       for (let i = 0; i < c.d.length; i++) ch.pose(i, p, q)
       const ms = performance.now() - t
-      pire = Math.max(pire, ms); total += ms; n++
+      pire = Math.max(pire, ms); total += ms; n++; durees.push(ms)
     }
-    console.log(`[dominos] 200 en spirale : plan ${plan.toFixed(2)} ms, ${n} images, image moyenne ${(total / n).toFixed(3)} ms, pire ${pire.toFixed(2)} ms, ${ch.temps.toFixed(1)} s`)
+    // Le 99e centile, pas le pire : sur la machine partagée de la CI, un ramasse-miettes isolé
+    // passe une image au-delà de 2 ms (2,08 mesuré) sans rien dire du coût de la chute
+    durees.sort((a, b) => a - b)
+    const p99 = durees[Math.floor(durees.length * 0.99)]
+    console.log(`[dominos] 200 en spirale : plan ${plan.toFixed(2)} ms, ${n} images, image moyenne ${(total / n).toFixed(3)} ms, 99e centile ${p99.toFixed(3)} ms, pire ${pire.toFixed(2)} ms, ${ch.temps.toFixed(1)} s`)
     expect(ch.tetes).toEqual([0])
     expect(pasCouches(c, ch)).toEqual([])
     expect(plan).toBeLessThan(5)
     expect(total / n).toBeLessThan(0.2)
-    expect(pire).toBeLessThan(2)
+    expect(p99).toBeLessThan(1)
     expect(ch.temps).toBeLessThan(CHUTE.FIN_S)
   })
 })
