@@ -1,6 +1,6 @@
-/* @version 2026-12-07 09:18 */
+/* @version 2026-12-07 12:09 */
 import { useEffect, useState } from 'react'
-import { Home, choisir } from './components/Home'
+import { Home, choisir, surDemande } from './components/Home'
 import { GameHost } from './components/GameHost'
 import { Ambient } from './components/Ambient'
 import { Toast } from './components/Toast'
@@ -39,6 +39,9 @@ export function exitFullscreen() {
 
 export default function App() {
   const [session, setSession] = useState<{ id: string } | null>(null)
+  // Revenue après plus de 10 minutes cachée, l'app redemande qui joue : le jeu
+  // en cours se ferme (sa création rangée chez la fille qui l'a ouverte)
+  useEffect(() => surDemande(() => setSession(null)), [])
 
   /* Android rend la main dès qu'on balaie depuis le bord : le plein écran est
      perdu et la barre système revient. On le reprend au geste suivant (un geste

@@ -1,4 +1,4 @@
-/* @version 2026-12-07 09:10 */
+/* @version 2026-12-07 12:09 */
 /* QUI JOUE (l'accueil « Chez elle », 7/12) — les deux filles, et quand
    l'app redemande laquelle. Sans import : la sauvegarde (`save.ts`), la
    coquille et les jeux la lisent tous.
@@ -30,4 +30,32 @@ export const VU_KEY = 'ferme:qui:vu'
 export function fautDemander(vu: number | null, now: number): boolean {
   if (vu === null || !Number.isFinite(vu)) return true
   return now - vu > QUI_MS
+}
+
+/** Le suivi de « Qui joue ? » d'une page ouverte : faut-il demander, et quand
+    noter l'heure où la page se cache. Une question qui attend sa réponse ne
+    note rien : sinon le rechargement d'une mise à jour (qui passe par
+    `pagehide`) la sautait, et la fille de la veille restait choisie (relecture
+    du 7/12). */
+export function suiviQui(st: { getItem(k: string): string | null; setItem(k: string, v: string): void }, now: () => number) {
+  const lire = (): number | null => {
+    try { const v = Number(st.getItem(VU_KEY)); return v > 0 ? v : null } catch { return null }
+  }
+  let demande = fautDemander(lire(), now())
+  return {
+    /** Vrai tant que « Qui joue ? » attend sa réponse. */
+    get demande() { return demande },
+    /** La page se cache ou se ferme. */
+    cachee() {
+      if (demande) return
+      try { st.setItem(VU_KEY, String(now())) } catch { /* stockage refusé */ }
+    },
+    /** La page revient : vrai s'il faut (re)demander. */
+    revenue(): boolean {
+      if (fautDemander(lire(), now())) demande = true
+      return demande
+    },
+    /** Une fille est choisie (son portrait, ou la carte du facteur). */
+    choisie() { demande = false }
+  }
 }

@@ -1,4 +1,4 @@
-/* @version 2026-12-07 11:31 */
+/* @version 2026-12-07 12:09 */
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { sonBest, useFerme } from '../core/store'
 import { WORLDS, gameById } from '../games'
@@ -10,7 +10,7 @@ import { ICON, starsHTML } from '../core/icons'
 import { BADGE, WORLD_BADGE, boiteBadge } from '../core/badges'
 import { POSTERS } from '../core/posters'
 import { girl } from '../core/mine'
-import { VU_KEY, WHO, fautDemander, whoOf, type Who } from '../core/qui'
+import { WHO, suiviQui, whoOf, type Who } from '../core/qui'
 import { lireArrivees, surArrivee } from '../core/facteur'
 import '../styles/accueil.css'
 
@@ -34,24 +34,31 @@ const Svg = ({ html, className }: { html: string; className?: string }) =>
   <span className={className} dangerouslySetInnerHTML={{ __html: html }} />
 
 /* ---------- Faut-il redemander qui joue ? ---------- */
-const lireVu = (): number | null => {
-  try { const v = Number(localStorage.getItem(VU_KEY)); return v > 0 ? v : null } catch { return null }
+const stock = {
+  getItem: (k: string) => { try { return localStorage.getItem(k) } catch { return null } },
+  setItem: (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* stockage refusé */ } }
 }
 /** Vrai au démarrage (sauf une page rouverte moins de 10 min après), et au retour après plus de 10 min cachée. */
-let redemander = fautDemander(lireVu(), Date.now())
+const suivi = suiviQui(stock, () => Date.now())
 const ecouteDemande = new Set<() => void>()
 if (typeof document !== 'undefined') {
-  const cachee = () => { try { localStorage.setItem(VU_KEY, String(Date.now())) } catch { /* stockage refusé */ } }
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { cachee(); return }
-    if (fautDemander(lireVu(), Date.now())) { redemander = true; ecouteDemande.forEach(f => f()) }
+    if (document.hidden) { suivi.cachee(); return }
+    if (suivi.revenue()) ecouteDemande.forEach(f => f())
   })
-  window.addEventListener('pagehide', cachee)
+  window.addEventListener('pagehide', () => suivi.cachee())
 }
-/** La fille est choisie ailleurs (la carte du facteur) : plus besoin de demander. */
+/** Prévenu quand l'app revient après plus de 10 minutes : l'accueil montre
+    « Qui joue ? », App ferme le jeu en cours (relecture du 7/12 : sinon l'autre
+    sœur reprenait la création de la première, et sa photo partait à son nom). */
+export function surDemande(f: () => void): () => void {
+  ecouteDemande.add(f)
+  return () => { ecouteDemande.delete(f) }
+}
+/** La fille est choisie (son portrait, ou la carte du facteur) : plus besoin de demander. */
 export function choisir(w: Who) {
   useFerme.getState().setQui(w)
-  redemander = false
+  suivi.choisie()
 }
 
 /** Ses 3 jeux de l'accueil : ses derniers, complétés par un jeu de chaque univers. */
@@ -67,33 +74,46 @@ function sesJeux(recents: string[]): GameDef[] {
 
 const etoiles = (g: GameDef, w: Who) => (g.cat === 'creatif' ? null : <Svg className="ac-et" html={starsHTML(sonBest(useFerme.getState(), w, g.id))} />)
 
-/** Les lettres qui l'attendent (postées pour elle, pas encore ouvertes), d'après le Worker. */
+/** Les lettres qui l'attendent (postées pour elle, pas encore ouvertes), d'après le Worker.
+    Rangées avec la fille à qui elles sont : celles de sa sœur ne restent pas sur sa
+    boîte le temps de la requête, ni pour de bon sans réseau (relecture du 7/12). */
 function useLettres(w: Who | null): number {
-  const [ids, setIds] = useState<string[]>([])
+  const [st, setSt] = useState<{ w: Who | null; ids: string[] }>({ w: null, ids: [] })
   useEffect(() => {
     if (!w) return
     let on = true
     const fen = window as unknown as { __BOT?: boolean; __COFFRE_EN_LIGNE?: boolean }
     if (!fen.__BOT || fen.__COFFRE_EN_LIGNE) {
-      void lireArrivees().then(ls => { if (on && ls) setIds(ls.filter(a => a.a === w).map(a => a.id)) })
+      void lireArrivees().then(ls => { if (on && ls) setSt({ w, ids: ls.filter(a => a.a === w).map(a => a.id) }) })
     }
-    const off = surArrivee(a => { if (a.a === w) setIds(x => (x.includes(a.id) ? x : [...x, a.id])) })
+    const off = surArrivee(a => {
+      if (a.a !== w) return
+      setSt(s => (s.w !== w ? { w, ids: [a.id] } : s.ids.includes(a.id) ? s : { w, ids: [...s.ids, a.id] }))
+    })
     return () => { on = false; off() }
   }, [w])
-  return ids.length
+  return st.w === w ? st.ids.length : 0
 }
 
 export function Home({ onPlay }: { onPlay: (id: string) => void }) {
   const store = useFerme()
   const qui = store.qui
   const [voicesOpen, setVoicesOpen] = useState(false)
-  const [ecran, setEcran] = useState<string>(() => (redemander || !qui ? 'qui' : 'chez'))
-  useEffect(() => {
-    const f = () => setEcran('qui')
-    ecouteDemande.add(f)
-    return () => { ecouteDemande.delete(f) }
-  }, [])
+  const [ecran, setEcran] = useState<string>(() => (suivi.demande || !qui ? 'qui' : 'chez'))
+  useEffect(() => surDemande(() => setEcran('qui')), [])
   const lettres = useLettres(ecran === 'qui' ? null : qui)
+  // Un double toucher (une enfant tape deux fois) : le second tombait sur
+  // l'écran suivant, à la même place — le portrait sous la maison, une affiche
+  // sous la porte (relecture du 7/12). L'écran qui arrive ignore le doigt
+  // 350 ms ; les scripts de test attendent d'eux-mêmes qu'il le reçoive.
+  const ecranRef = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ecranRef.current
+    if (!el) return
+    el.style.pointerEvents = 'none'
+    const t = window.setTimeout(() => { el.style.pointerEvents = '' }, 350)
+    return () => window.clearTimeout(t)
+  }, [ecran])
 
   const aller = (e: string) => { sFlip(); setEcran(e) }
   const prendre = (w: Who) => { choisir(w); aller('chez') }
@@ -129,7 +149,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
 
   if (ecran === 'qui' || !qui) {
     return (
-      <section className="ac ac-qui" key="qui">
+      <section ref={ecranRef} className="ac ac-qui" key="qui">
         {parents}
         <div className="qui-rang">
           {WHO.map(w => (
@@ -149,7 +169,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
   const monde = WORLDS.find(w => w.id === ecran)
   if (monde) {
     return (
-      <section className={'ac ac-monde w-' + monde.id} key={monde.id} data-qui={qui} style={{ '--c': moi.color } as CSSProperties}>
+      <section ref={ecranRef} className={'ac ac-monde w-' + monde.id} key={monde.id} data-qui={qui} style={{ '--c': moi.color } as CSSProperties}>
         <div className="mh">
           <button className="ac-maison" onClick={() => aller('chez')} aria-label="Maison"><Svg html={ICON.home} /></button>
           <span className={'mh-titre w-' + monde.id}><Svg className="mh-badge" html={WORLD_BADGE[monde.id] || ''} />{monde.label}</span>
@@ -164,7 +184,7 @@ export function Home({ onPlay }: { onPlay: (id: string) => void }) {
 
   const jeux = sesJeux(store.recents[qui])
   return (
-    <section className="ac ac-chez" key="chez" data-qui={qui} style={{ '--c': moi.color } as CSSProperties}>
+    <section ref={ecranRef} className="ac ac-chez" key="chez" data-qui={qui} style={{ '--c': moi.color } as CSSProperties}>
       <div className="ac-moi">
         <button className="hm-me" onClick={() => aller('qui')} aria-label={moi.name}><Svg html={girl(moi.color, 92)} /></button>
         <span className="ac-nom">{moi.name}</span>
