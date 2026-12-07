@@ -68,6 +68,19 @@
 - Carrousel en défilement natif `scroll-snap` : suit le doigt, se cale au lâcher, aucun JS par image.
 - L'Atelier (`owner`) : inchangé, pas de choix de fille.
 
+## Rulings en cours de route
+- Ruling : le ledger vit dans ce plan (et non dans `.superpowers/sdd/`) — la session principale le demande ainsi — coût si faux : nul.
+- Ruling : après un jeu, retour « chez elle » et non dans l'univers — la spec : « on revient sur l'accueil, pas dans le dernier univers ouvert » — coût si faux : un toucher de plus pour rejouer dans le même univers.
+- Ruling : la caméra du Courrier est posée d'emblée devant sa boîte (`vue(w, true)`), sans glisser — rien ne bouge tout seul — coût si faux : nul.
+- Ruling : les bots rouvrent la création chez l'autre fille par la maison au lieu de « Changer » ; les vérifications « la carte a sa photo » deviennent « la petite photo `ferme:<jeu>:photo:<qui>` existe » — coût si faux : ces bots passent plus de temps à recharger la 3D.
+- Ruling : une création ouverte via `c.after(0, …)` (timer de partie) plutôt qu'un appel direct — `choose` est défini plus bas dans `mount` — coût si faux : nul.
+- Minor (différé) : le CSS mort de l'ancien accueil (`.hm-grid`, `.hm-tab`, `.whorow`, `.mine-*`, `.co-plaque`) reste dans `global.css`.
+
 ## Où on en est
 - [x] Spec copiée et commitée
-- [ ] Tâches 1 à 6
+- [x] Tâche 1 : sauvegarde par fille (tests `qui.test.ts`)
+- [x] Tâche 2 : la coquille retient pour elle
+- [x] Tâche 3 : créations, Potager, Courrier sans choix de fille
+- [x] Tâches 4-5 : « Qui joue ? », « Chez elle », boîte aux lettres, carrousel (captures regardées)
+- [x] Tâche 6 : smoke, bots adaptés, CLAUDE.md, ROADMAP.md
+- [ ] Smoke complet et bots des jeux touchés : résultat à reporter ici

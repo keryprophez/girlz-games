@@ -261,6 +261,16 @@ et relance le même tas. Spec et plan : `docs/superpowers/`.
 À voir sur la tablette : la prise d'une baguette fine au doigt (30 px de
 tolérance) ; `?fps` sur le tas de 29 de la flamme, au lâcher.
 
+## L'accueil « Chez elle » — conception validée (maquettes « Chez elle »)
+
+- ✅ « Qui joue ? » au démarrage et après plus de 10 min cachée ; son portrait ramène au choix
+- ✅ Chez elle : sa boîte aux lettres (le Courrier sorti de Créer), ses 3 derniers jeux, trois portes
+- ✅ Un univers : carrousel de grandes affiches qui se cale au lâcher, rangée des vignettes
+- ✅ Plus aucun jeu ne redemande qui joue : les 8 créations, le Potager, le Courrier
+- ✅ Niveau, variante, opérations, tables et meilleure note retenus pour chacune (les notes communes d'avant recopiées pour les deux)
+- ⬜ Vérifier sur la tablette : fluidité du carrousel (`?fps`), taille des cibles
+- ⬜ La pastille de la boîte compte les lettres en ligne seulement (sans réseau : pas de pastille)
+
 ## À mesurer sur la tablette (`?fps`)
 
 Rien n'a encore été relevé sur la Tab A9+ : la Tour de Glace (décor et tour

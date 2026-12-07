@@ -98,7 +98,8 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | Module | Ce qu'il fait |
 |---|---|
 | `types.ts` | le contrat `GameDef` / `GameContext` |
-| `store.ts` + `save.ts` | la sauvegarde de la famille (zustand + persist) ; sa forme, sa relecture et la conversion des anciennes, testées |
+| `store.ts` + `save.ts` | la sauvegarde de la famille (zustand + persist) ; sa forme, sa relecture et la conversion des anciennes, testées ; depuis le 7/12, la fille qui joue (`qui`, `joueuse()`), SES notes (`bestBy`, les communes d'avant recopiées pour les deux) et ses 3 derniers jeux (`recents`) |
+| `qui.ts` | les deux filles (`WHO`, `whoOf`) et quand l'accueil redemande « Qui joue ? » (`fautDemander` : au premier lancement, ou la page cachée plus de 10 min, `ferme:qui:vu`) — testé |
 | `backup.ts` | la clé de sauvegarde et le stockage qui prévient quand c'est plein |
 | `session.ts` | la pause globale et les timers de partie |
 | `three3d.ts` | **le socle 3D**, à lire avant tout jeu 3D (stage, chargement, qualité adaptative) |
@@ -113,7 +114,7 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `sprites.ts` · `portraits.ts` · `pictures.ts` · `lineart.ts` · `diskcache.ts` | photos des imagiers ; personnages 3D rendus en images ; images du Puzzle ; pages à colorier ; cache sur le disque |
 | `critters.ts` · `doll3d.ts` + `character.ts` | les animaux de la ferme en formes rondes (`FARM`, `FARM_MORE`) ; la petite fille d'Habille-toi et son look |
 | `farm3d.ts` | la ferme en diorama (Cache-Cache, la Ferme à construire, les Différences, le Tracteur, Soleil) : cachettes, places, pièces, carte ×4, l'épouvantail |
-| `mine.ts` | **une création par fille** (Ferme à construire, Mon cartable, Monuments, Poterie, Château de sable, Aquarium, Salon de coiffure, Cascade de Dominos) : les cartes Jade / Joyce, la photo (la prise double, `box.snap` : d'un seul rendu, la petite des cartes et la grande en pleine résolution, qui part en ligne ; une création vide n'en a pas, `box.effacer` à la poubelle), le coffre `ferme:<jeu>:<qui>`, « Changer », la poubelle à deux touchers (`twoTaps`), `calm` contre le double toucher — testé |
+| `mine.ts` | **une création par fille** (Ferme à construire, Mon cartable, Monuments, Poterie, Château de sable, Aquarium, Salon de coiffure, Cascade de Dominos) : ouverte directement chez la fille qui joue (`joueuse()`, plus de cartes ni de « Changer » depuis le 7/12), la photo (la prise double, `box.snap` : d'un seul rendu, la petite et la grande en pleine résolution, qui part en ligne ; une création vide n'en a pas, `box.effacer` à la poubelle), le coffre `ferme:<jeu>:<qui>`, la poubelle à deux touchers (`twoTaps`), `calm` contre le double toucher — testé |
 | `creationsfil.ts` · `creationsdb.ts` · `creationsenligne.ts` · `creationsvides.ts` | les photos des créations en ligne (4/12, la règle 3 élargie) : leur forme entre l'app et le Worker, sans import (`CREATIONS` : une par jeu, une par monument) — testé ; l'album de l'appareil (IndexedDB `ferme-creations` : la boîte d'envoi et le cache, la plus récente reste) — testé ; l'album en ligne (`album()` : envoyer la petite puis la grande, renvoyer ce qui attend, la liste réunie en ligne et ici, la poubelle qui l'emporte sur une prise d'avant, les petites photos d'avant envoyées une fois, `ferme:creations:migre`) — testé ; une création vide d'après sa sauvegarde (la migration n'envoie pas sa photo) — testé |
 | `touchcam.ts` | les doigts sur une scène 3D : `Fingers` (chaque doigt par son `pointerId`, le doigt qui reste après deux ne fait rien), `Spinner` (tourner avec élan) — testé |
 | `labyrinth.ts` | le générateur de labyrinthes, leur chemin et leurs distances (Labyrinthe, Labyrinthe à bille) |
@@ -217,21 +218,20 @@ temps-là (ralenti, chute, caméra) avant le score. La **pause** est globale
 fige sa boucle dessus tout seul.
 
 **L'ouverture d'un jeu** (`GameHost`, sans un mot à lire) :
+- **personne ne redemande qui joue** (7/12) : la fille choisie sur l'accueil
+  est `ctx.who` ; le niveau, la variante, les opérations et les tables sont
+  retenus POUR ELLE (`ferme:niveau:<id>:<qui>`…, repli sur la clé commune
+  d'avant, `readPref` / `writePref`) ;
 - **la difficulté** : fleur (`easy`), éclair (`med`), flamme (`exp`), petit nom
-  dessous (Facile · Moyen · Difficile), le dernier retenu (`ferme:niveau:<id>`)
-  et bordé. Depuis le 30/09, tout est décalé d'un cran : la fleur joue l'ancien
+  dessous (Facile · Moyen · Difficile), le dernier retenu et bordé. Depuis le 30/09, tout est décalé d'un cran : la fleur joue l'ancien
   normal, la flamme est plus dure que tout ce qui existait — jamais de retour
   aux valeurs de l'ancienne fleur ;
 - `noTier` : pas de niveau, le jeu démarre (ou une flèche après « seule / à
   deux ») ;
 - `ops: true` (le Potager) : d'abord les étiquettes + − × ÷, plusieurs à la
   fois, le + par défaut, retenues (`ferme:ops:<id>`), `ctx.ops` ;
-- `who: true` et `tables: true` (le Potager, 28/11) : Jade / Joyce d'abord
-  (sa silhouette, son prénom ; rien d'autre tant qu'aucune n'est choisie),
-  puis sous les étiquettes dix pastilles 1 à 10 (`ctx.tables`). Les
-  opérations, les tables et le niveau sont retenus pour ELLE
-  (`ferme:tables:potager:joyce`…, repli sur la clé commune d'avant),
-  `ctx.who` ;
+- `tables: true` (le Potager, 28/11) : sous les étiquettes dix pastilles 1
+  à 10 (`ctx.tables`) ;
 - `duo: true` (Ninja) : « seule / à deux », `ctx.duo` = deux sœurs EN
   ÉQUIPE sur la même tablette, un seul score, jamais qui a fait quoi ;
 - `variants` (la Cuisine : pizza ou gâteau ; le Memory : son thème) : de
@@ -257,10 +257,20 @@ jamais à l'écran. Le « ResizeObserver loop… » de Chromium n'en est pas une
 pastille s'allume seule quand le bouton a `.sel` ou `.on`. Le symbole reste
 le repère (une enfant de 6 ans ne lit pas).
 
-**L'accueil** : trois onglets (Jouer / Apprendre / Créer, le dernier retenu
-dans `ferme:univers`), une grille de tuiles qui sont des **AFFICHES** — le jeu
-en train de se jouer (`public/assets/affiches/<id>.webp`, 4:3, prises par
-`scripts/posters.mjs` avec une mise en scène par jeu, `STAGE`). Un nouveau jeu
+**L'accueil « Chez elle »** (7/12, choisi par le père sur maquettes ;
+`components/Home.tsx`, `styles/accueil.css`, conception dans
+`docs/superpowers/specs/2026-12-07-accueil-chez-elle-design.md`) :
+« Qui joue ? » (deux grands portraits, `.qui-card`) au démarrage et après
+plus de 10 min cachée ; puis CHEZ ELLE : son portrait (`.hm-me`, ramène à
+« Qui joue ? »), sa boîte aux lettres (`.hm-boite` : le Courrier, hors
+univers, `HORS_UNIVERS` ; drapeau levé et pastille quand une lettre l'attend),
+ses 3 derniers jeux en grandes affiches avec SES étoiles, trois portes
+(`.hm-porte`). Un univers : un carrousel de grandes **AFFICHES** en défilement
+natif `scroll-snap` (suit le doigt, se cale au lâcher ; une voisine touchée
+vient au centre, celle du centre lance le jeu) et la rangée des vignettes
+(`.wr-badge`), l'index. Après un jeu, on revient chez elle. Les affiches :
+le jeu en train de se jouer (`public/assets/affiches/<id>.webp`, 4:3, prises
+par `scripts/posters.mjs` avec une mise en scène par jeu, `STAGE`). Un nouveau jeu
 arrive avec **sa vignette** (`BADGE[id]` de `badges.ts`, `viewBox 0 0 48 48`,
 formes pleines : carton titre, chargement), **son affiche**
 (`ONLY=<id> node scripts/posters.mjs`, puis REGARDER l'image) et **sa main**
