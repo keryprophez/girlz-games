@@ -1,3 +1,4 @@
+/* @version 2026-12-07 09:10 */
 /* LA SAUVEGARDE DE LA FAMILLE (27/10) — sa forme, et la conversion des
    anciennes. Logique pure, testée (`save.test.ts`) : le store la relit à
    chaque ouverture (`merge`) et convertit une sauvegarde d'avant
@@ -12,6 +13,7 @@
 import { normalizeBeads, type Bead } from './bijoux3d'
 import { normalizeLook, type Look } from './character'
 import { normalizePiece, type Piece } from './perles'
+import { RECENTS_MAX, WHO, estWho, type Who } from './qui'
 
 export const SAVE_VERSION = 1
 
@@ -27,8 +29,15 @@ export interface SaveData {
   sound: boolean
   /** Minuteur parental : l'heure de fin (null = pas de minuteur). */
   timerEnd: number | null
-  /** La meilleure note par jeu, sous sa tuile (règle 1 : rien d'autre). */
+  /** La meilleure note par jeu d'avant le 7/12, commune aux deux : relue
+      seulement pour la conversion (recopiée pour chacune dans `bestBy`). */
   best: Record<string, number>
+  /** Qui joue (l'accueil « Chez elle », 7/12) : null tant qu'aucune n'a été choisie. */
+  qui: Who | null
+  /** La meilleure note de CHACUNE par jeu (règle 1 : chacune ne voit que les siennes). */
+  bestBy: Record<Who, Record<string, number>>
+  /** Ses derniers jeux, le plus récent d'abord (un raccourci, rien ne s'accumule). */
+  recents: Record<Who, string[]>
   /** La petite fille d'Habille-toi. */
   look: Look
   /** La clé sous laquelle l'Atelier range ses dessins et ses coloriages :
@@ -47,7 +56,7 @@ export interface SaveData {
 }
 
 export function defaultSave(): SaveData {
-  return { sound: true, timerEnd: null, best: {}, look: normalizeLook(null), owner: 'jade', necklace: [], pendant: null, creations: [], voiceClips: {} }
+  return { sound: true, timerEnd: null, best: {}, qui: null, bestBy: { jade: {}, joyce: {} }, recents: { jade: [], joyce: [] }, look: normalizeLook(null), owner: 'jade', necklace: [], pendant: null, creations: [], voiceClips: {} }
 }
 
 type Obj = Record<string, unknown>
@@ -57,6 +66,26 @@ function normalizeBest(x: unknown): Record<string, number> {
   const out: Record<string, number> = {}
   for (const [id, v] of Object.entries(obj(x))) {
     if (typeof v === 'number' && Number.isFinite(v)) out[id] = Math.max(0, Math.min(3, Math.round(v)))
+  }
+  return out
+}
+
+/** Les notes de chacune ; une sauvegarde d'avant le 7/12 n'en a pas : la note
+    commune est recopiée pour les deux. */
+function normalizeBestBy(x: unknown, old: Record<string, number>): Record<Who, Record<string, number>> {
+  const o = obj(x)
+  const out = {} as Record<Who, Record<string, number>>
+  for (const w of WHO) out[w.id] = w.id in o ? normalizeBest(o[w.id]) : { ...old }
+  return out
+}
+
+/** Ses derniers jeux : des identifiants, sans doublon, `RECENTS_MAX` au plus. */
+function normalizeRecents(x: unknown): Record<Who, string[]> {
+  const o = obj(x)
+  const out = {} as Record<Who, string[]>
+  for (const w of WHO) {
+    const ls = Array.isArray(o[w.id]) ? o[w.id] as unknown[] : []
+    out[w.id] = [...new Set(ls.filter((id): id is string => typeof id === 'string' && /^[\w-]{1,32}$/.test(id)))].slice(0, RECENTS_MAX)
   }
   return out
 }
@@ -84,6 +113,9 @@ export function normalizeSave(x: unknown): SaveData {
     sound: typeof o.sound === 'boolean' ? o.sound : d.sound,
     timerEnd: typeof o.timerEnd === 'number' && Number.isFinite(o.timerEnd) ? o.timerEnd : null,
     best: normalizeBest(o.best),
+    qui: estWho(o.qui) ? o.qui : null,
+    bestBy: normalizeBestBy(o.bestBy, normalizeBest(o.best)),
+    recents: normalizeRecents(o.recents),
     look: normalizeLook(o.look),
     owner: typeof o.owner === 'string' && /^[\w-]{1,32}$/.test(o.owner) ? o.owner : d.owner,
     necklace: normalizeBeads(o.necklace),

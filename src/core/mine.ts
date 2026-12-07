@@ -1,4 +1,4 @@
-/* @version 2026-12-04 19:12 */
+/* @version 2026-12-07 09:10 */
 import type { GameContext } from './types'
 import type { Stage } from './three3d'
 import { sfx } from './sfx'
@@ -26,12 +26,8 @@ import { idCreation } from './creationsfil'
    - `calm` : un bouton qui en remplace un autre à la même place ignore le
      second toucher d'un double toucher. */
 
-export type Who = 'jade' | 'joyce'
-export const WHO: { id: Who; name: string; color: string }[] = [
-  { id: 'jade', name: 'Jade', color: '#5EC97B' },
-  { id: 'joyce', name: 'Joyce', color: '#B197FC' }
-]
-export const whoOf = (w: Who) => WHO.find(x => x.id === w)!
+import { WHO, whoOf, type Who } from './qui'
+export { WHO, whoOf, type Who }
 
 const svg = (inner: string, sz: number) => `<svg viewBox="0 0 48 48" width="${sz}" height="${sz}">${inner}</svg>`
 /** Une petite fille (sa couleur : son haut), pour sa carte et le bouton « Changer ». */

@@ -6,7 +6,9 @@ import type { Look } from './character'
 import { normalizePiece, type Piece } from './perles'
 import { CREATIONS_MAX, SAVE_VERSION, defaultSave, migrateSave, normalizeSave, type ClipSlot, type SaveData } from './save'
 import { setSound } from './audio'
+import { RECENTS_MAX, type Who } from './qui'
 
+/* @version 2026-12-07 09:10 */
 /* La sauvegarde de la famille (sa forme et sa conversion : `core/save.ts`).
    Le choix de joueuse et la princesse sont sortis le 27/10 : une seule
    sauvegarde, sans prénom ni photo. */
@@ -27,9 +29,13 @@ interface FermeState extends SaveData {
   keepCreation(p: Piece): void
   setVoiceClip(slot: ClipSlot, dataUrl: string | null): void
   toggleSound(): void
-  /** Retient la meilleure note du jeu (affichée sous sa tuile). Rien d'autre :
-      ni total d'étoiles ni autocollants à débloquer (règle 1). */
+  /** Retient SA meilleure note du jeu (celle de la fille qui joue). Rien
+      d'autre : ni total d'étoiles ni autocollants à débloquer (règle 1). */
   recordBest(gameId: string, stars: number): void
+  /** Qui joue (« Qui joue ? » de l'accueil). */
+  setQui(w: Who): void
+  /** Le jeu ouvert passe en tête de ses derniers jeux (le Courrier a sa boîte : pas lui). */
+  played(gameId: string): void
 }
 
 export const useFerme = create<FermeState>()(
@@ -59,9 +65,15 @@ export const useFerme = create<FermeState>()(
         set({ sound: on })
       },
       recordBest(gameId, stars) {
-        const best = get().best
-        if ((best[gameId] || 0) >= stars) return
-        set({ best: { ...best, [gameId]: stars } })
+        const w = joueuse(), bestBy = get().bestBy
+        if ((bestBy[w][gameId] || 0) >= stars) return
+        set({ bestBy: { ...bestBy, [w]: { ...bestBy[w], [gameId]: stars } } })
+      },
+      setQui(w) { set({ qui: w }) },
+      played(gameId) {
+        if (gameId === 'courrier') return
+        const w = joueuse(), recents = get().recents
+        set({ recents: { ...recents, [w]: [gameId, ...recents[w].filter(id => id !== gameId)].slice(0, RECENTS_MAX) } })
       }
     }),
     {
@@ -78,6 +90,11 @@ export const useFerme = create<FermeState>()(
     }
   )
 )
+
+/** La fille qui joue (Jade tant qu'aucune n'a été choisie : les bots, un tout premier lancement). */
+export const joueuse = (): Who => useFerme.getState().qui ?? 'jade'
+/** Sa meilleure note à un jeu. */
+export const sonBest = (s: Pick<SaveData, 'bestBy'>, w: Who, gameId: string) => s.bestBy[w][gameId] || 0
 
 /** La petite fille d'Habille-toi (accueil, écran de fin, Atelier, Cartable). */
 export const familyDoll = (s: Pick<SaveData, 'look'>): Look => s.look
