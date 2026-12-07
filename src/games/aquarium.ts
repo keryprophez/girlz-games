@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, toScreen, type Particles } from '../core/scene3d'
@@ -9,8 +9,8 @@ import { createSheet, plushStrokes, renderStrokes, type DrawStroke, type Sheet }
 import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
-import { BADGE } from '../core/badges'
+import { mine, trashButton, twoTaps, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 
 /* 🐠 L'AQUARIUM (27/10, choisi par le père avec la Poterie et le Château de
    sable) — le petit frère de « Mon dessin prend vie » (la Ferme à
@@ -406,7 +406,6 @@ export const aquarium: GameDef = {
   subtitle: 'Dessine un poisson : il nage dans ton aquarium',
   // La main : choisir son aquarium ; dessiner un poisson ; sur la feuille, tracer puis « Fini » ; ensuite, le tiroir du décor, les flocons
   hand: (root): HandMove | null => {
-    if (root.querySelector('.aq-wrap[data-who=""]')) return { choose: visible(root, '.aq-card') }
     const s = me
     if (sheet?.open) return sheet.hand()
     if (!s || s.phase !== 'make') return null
@@ -419,8 +418,6 @@ export const aquarium: GameDef = {
     let dead = false
     c.root.innerHTML = `
       <div class="arena g3-arena aq-wrap" id="aqWrap" data-who="" data-phase="make">
-        ${whoCards('aq')}
-        ${meButton('aqMe', 'aq-me', 'Changer d’aquarium')}
         ${trashButton('aqReset', 'aq-reset', 'Vider l’aquarium')}
         <div class="aq-tools">
           <span class="tool-item"><button class="sn-tool aq-draw" id="aqDraw" aria-label="Dessiner un poisson">${DRAW_ICON}</button><i class="tool-cap">Dessiner</i></span>
@@ -481,8 +478,8 @@ export const aquarium: GameDef = {
     sheet = createSheet(arena, { done: born, closed: () => still(false), opened: () => still(true) })
 
     /* Les deux cartes : la photo de l'aquarium de chacune, la dernière bordée */
-    const showCards = () => paintCards(arena, box, BADGE.aquarium || '')
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     let hideLoader = () => { /* les cartes d'abord */ }
     let starting = false
     const choose = async (w: Who) => {
@@ -491,7 +488,6 @@ export const aquarium: GameDef = {
       who = w
       box.setLast(w)
       arena.setAttribute('data-who', w)
-      paintMe(c.root, 'aqMe', w)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'aquarium')
       const s = await build(c, arena, load(w)).catch(e => { console.error(e); return null })
@@ -513,18 +509,9 @@ export const aquarium: GameDef = {
 
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.aq-card')
-      if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
       if (!s || s.phase !== 'make' || sheet?.open) return
       if (!t.closest('#aqReset')) trash.disarm()
-      if (t.closest('#aqMe')) {
-        leave(s)
-        arena.setAttribute('data-who', '')
-        showCards()
-        sfx('select', { vol: 0.4 })
-        return
-      }
       if (t.closest('#aqReset')) { trash.tap(); return }
       if (t.closest('#aqDraw')) { sheet?.show(); handNow(); return }
       if (t.closest('#aqFeed')) { feed(s); return }
@@ -605,7 +592,6 @@ export const aquarium: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __aq: unknown }).__aq = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get who() { return me ? who : null },
         get ready() { return !!me && me.phase === 'make' && !me.pending.length },
         get phase() { return me?.phase },

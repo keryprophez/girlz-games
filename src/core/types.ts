@@ -1,4 +1,4 @@
-/* @version 2026-11-26 12:38 */
+/* @version 2026-12-07 09:11 */
 export type Tier = 'easy' | 'med' | 'exp'
 
 /** Les quatre opérations (le Potager, 27/09) : `add` +, `sub` −, `mul` ×, `div` ÷. */
@@ -32,10 +32,9 @@ export interface GameContext {
   /** Les opérations choisies à l'ouverture (étiquettes + − × ÷, au moins
       une). Vide pour un jeu qui ne déclare pas `ops`. */
   ops: Op[]
-  /** Qui joue (jeux `who`, le Potager, 28/11) : choisie à l'ouverture ; ses
-      réglages et sa mémoire sont à elle. '' pour un jeu qui ne déclare pas
-      `who`. */
-  who: Who | ''
+  /** Qui joue (choisie sur l'accueil, « Qui joue ? », 7/12) : ses réglages
+      (niveau, variante, opérations, tables) et sa mémoire sont à elle. */
+  who: Who
   /** Les tables choisies à l'ouverture (jeux `tables`, de 1 à 10, au moins
       une). Vide pour un jeu qui ne déclare pas `tables`. */
   tables: number[]
@@ -78,10 +77,6 @@ export interface GameDef {
       propose les étiquettes + − × ÷ (plusieurs à la fois, + par défaut,
       le dernier choix retenu) et `ctx.ops` suit (27/09). */
   ops?: boolean
-  /** Le jeu suit chaque fille (le Potager, 28/11) : l'ouverture commence par
-      Jade / Joyce (sa silhouette et son prénom), puis ses opérations, ses
-      tables et son niveau, retenus pour elle ; `ctx.who` suit. Avec `ops`. */
-  who?: boolean
   /** Le jeu porte sur des tables (28/11) : sous les étiquettes + − × ÷, dix
       pastilles de 1 à 10, plusieurs à la fois, la dernière allumée ne
       s'éteint pas, retenues ; `ctx.tables` suit. Avec `ops`. */

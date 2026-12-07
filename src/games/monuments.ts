@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:13 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, camShake, type Particles, type CamShake } from '../core/scene3d'
@@ -10,7 +10,8 @@ import { tone, sWin } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { BADGE } from '../core/badges'
 import { ICON } from '../core/icons'
-import { mine, whoCards, paintCards, meButton, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { mine, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 
 /* 🗼 LES MONUMENTS (19/10, demandé par Jade : « construire les pyramides, la
@@ -766,7 +767,6 @@ export const monuments: GameDef = {
   hand: (root): HandMove | null => {
     const wrap = root.querySelector('.mn-wrap')
     if (!wrap) return null
-    if (wrap.getAttribute('data-who') === '') return { choose: visible(root, '.mn-card') }
     if (wrap.getAttribute('data-mon') === '') return { choose: visible(root, '.mn-mcard').slice(0, 4) }
     const s = me
     if (!s || s.phase !== 'make') return null
@@ -780,7 +780,6 @@ export const monuments: GameDef = {
     let dead = false
     c.root.innerHTML = `
       <div class="arena g3-arena mn-wrap" id="mnWrap" data-who="" data-mon="" data-step="construire" data-built="0">
-        ${whoCards('mn', true)}
         <div class="mn-grid" id="mnGrid"></div>
         <div class="mn-steps">${STEPS.map(st => `<span class="tool-item"><button class="sn-tool mn-step${st === 'construire' ? ' sel' : ''}" data-step="${st}" aria-label="${STEP_NAME[st]}">${STEP_ICON[st]}</button><i class="tool-cap">${STEP_NAME[st]}</i></span>`).join('')}<span class="tool-item"><button class="sn-tool mn-fini" id="mnFini" aria-label="Fini">${FINI_ICON}</button><i class="tool-cap">Fini</i></span></div>
         <span class="tool-item mn-back"><button class="sn-tool" id="mnBack" aria-label="Les monuments">${ICON.choices}</button><i class="tool-cap">Monuments</i></span>
@@ -818,13 +817,11 @@ export const monuments: GameDef = {
     }
     setStepRef = setStep
 
-    /* Les cartes des filles, puis les monuments */
-    const showWho = () => paintCards(arena, box)
-    showWho()
+    /* Elle entre chez elle (la fille choisie sur l'accueil, 7/12) : ses monuments */
+    c.after(0, () => chooseWho(joueuse()))
     const showGrid = () => {
       const grid = c.root.querySelector<HTMLElement>('#mnGrid')!
-      grid.innerHTML = `${meButton('mnMe', 'mn-me', 'Changer', who)}
-        <div class="mn-cards">${MONUMENTS.map(id => {
+      grid.innerHTML = `<div class="mn-cards">${MONUMENTS.map(id => {
           const src = box.photo(who, id) ?? thumbs['m-' + id] ?? null
           return `<span class="tool-item"><button class="mn-mcard" data-mon="${id}" aria-label="${MONUMENT_NAME[id]}">${src ? `<img src="${src}" alt="" draggable="false">` : `<span class="mn-empty">${BADGE.monuments || ''}</span>`}</button><i class="tool-cap">${MONUMENT_NAME[id]}</i></span>`
         }).join('')}</div>`
@@ -894,9 +891,6 @@ export const monuments: GameDef = {
     // Les boutons
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.mn-card')
-      if (card?.dataset.who) { chooseWho(card.dataset.who as Who); return }
-      if (t.closest('#mnMe')) { if (quiet.quiet()) return; arena.setAttribute('data-who', ''); showWho(); sfx('select', { vol: 0.4 }); return }
       const mc = t.closest<HTMLElement>('.mn-mcard')
       if (mc?.dataset.mon) { open(mc.dataset.mon as MonumentId); return }
       const s = me
@@ -1093,7 +1087,6 @@ export const monuments: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __mn: unknown }).__mn = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get grid() { return arena.getAttribute('data-mon') === '' && arena.getAttribute('data-who') !== '' },
         get ready() { return !!me },
         get step() { return me?.step },

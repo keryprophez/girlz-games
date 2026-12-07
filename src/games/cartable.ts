@@ -1,16 +1,15 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, woodTex, type Stage, type T3 } from '../core/three3d'
 import { particles, type Particles } from '../core/scene3d'
 import { bagKit, packBits, type Bag, type BagLook, type BagModel, type BagFabric, type Motif, type PatchKind, type BadgeKind, type CharmKind } from '../core/satchel3d'
 import { withRenderer, critterPortraits } from '../core/portraits'
 import { makeDoll, poseDoll, type Doll } from '../core/doll3d'
-import { familyDoll, useFerme } from '../core/store'
+import { familyDoll, useFerme, joueuse } from '../core/store'
 import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { BADGE } from '../core/badges'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
+import { mine, trashButton, twoTaps, type Who } from '../core/mine'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 
 /* 🎒 MON CARTABLE (19/10, demandé par Joyce : « le tuning de cartable ») —
@@ -622,7 +621,6 @@ export const cartable: GameDef = {
   subtitle: 'Fais-toi le plus beau cartable de l’école',
   // La main : choisir son cartable ; puis selon l'étape, choisir dans la palette, caresser les paillettes, toucher le cartable, une affaire à ranger
   hand: (root): HandMove | null => {
-    if (root.querySelector('.ct-wrap[data-who=""]')) return { choose: visible(root, '.ct-card') }
     const s = me
     if (!s || s.phase !== 'make' || s.building) return null
     if (s.step === 'matiere' && s.look.fabric === 'paillettes') { const p = strokePath(s); if (p) return { drag: [p[0], p[1]] } }
@@ -636,9 +634,7 @@ export const cartable: GameDef = {
     let dead = false
     c.root.innerHTML = `
       <div class="arena g3-arena ct-wrap" id="ctWrap" data-who="" data-step="modele">
-        ${whoCards('ct')}
         <div class="ct-steps">${STEPS.map(st => `<span class="tool-item"><button class="sn-tool ct-step${st === 'modele' ? ' sel' : ''}" data-step="${st}" aria-label="${STEP_NAME[st]}">${STEP_ICON[st]}</button><i class="tool-cap">${STEP_NAME[st]}</i></span>`).join('')}<span class="tool-item"><button class="sn-tool ct-fini" id="ctFini" aria-label="Fini">${FINI_ICON}</button><i class="tool-cap">Fini</i></span></div>
-        ${meButton('ctMe', 'ct-me', 'Changer de cartable')}
         ${trashButton('ctReset', 'ct-reset', 'Effacer le cartable')}
         <div class="ct-pal" id="ctPal"></div>
       </div>`
@@ -693,8 +689,8 @@ export const cartable: GameDef = {
     }
 
     /* Les deux cartes : la photo de chaque cartable, la dernière bordée */
-    const showCards = () => paintCards(arena, box, BADGE.cartable || '')
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     let hideLoader = () => { /* les cartes d'abord */ }
     let starting = false
     const choose = async (w: Who) => {
@@ -703,7 +699,6 @@ export const cartable: GameDef = {
       who = w
       box.setLast(w)
       arena.setAttribute('data-who', w)
-      paintMe(c.root, 'ctMe', w)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'cartable')
       const s = await build(c, arena, load(w)).catch(() => null)
@@ -733,19 +728,9 @@ export const cartable: GameDef = {
     // Les boutons
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.ct-card')
-      if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
       if (!s) return
       if (!t.closest('#ctReset')) trash.disarm()
-      if (t.closest('#ctMe')) {
-        if (s.phase !== 'make') return
-        leave(s)
-        arena.setAttribute('data-who', '')
-        showCards()
-        sfx('select', { vol: 0.4 })
-        return
-      }
       if (t.closest('#ctFini')) { if (!s.poof) startOutro(s); return }
       if (t.closest('#ctReset')) { if (s.phase === 'make') trash.tap(); return }
       const stepB = t.closest<HTMLElement>('.ct-step')
@@ -858,7 +843,6 @@ export const cartable: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __ct: unknown }).__ct = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get ready() { return !!me && !me.building && !me.poof },
         get who() { return who },
         get step() { return me?.step },

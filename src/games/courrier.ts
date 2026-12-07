@@ -1,4 +1,4 @@
-/* @version 2026-12-04 17:55 */
+/* @version 2026-12-07 09:14 */
 import type { GameContext, GameDef } from '../core/types'
 import { loader } from '../core/three3d'
 import { sfx, preloadSfx } from '../core/sfx'
@@ -6,7 +6,8 @@ import { isSoundOn } from '../core/audio'
 import { shutUp } from '../core/voice'
 import { setPaused } from '../core/session'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { WHO, girl, whoOf, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { WHO, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 import { BARRE_D, creerBoites, NUAGE_D, type Boites } from '../core/boites3d'
 import { coffreIDB, coffreMemoire, type Coffre } from '../core/courrierdb'
 import { coffreEnLigne } from '../core/courrierenligne'
@@ -19,10 +20,11 @@ import { prendreDemande, surArrivee, surDemande } from '../core/facteur'
 /* ✉️ LE COURRIER (Créer, conception du 25/11, `docs/superpowers/specs/`) —
    Joyce et Jade s'écrivent pour de vrai, chacune son tour, sur la tablette.
 
-   L'ouverture : la ferme, leurs deux boîtes aux lettres, deux plaques à leur
-   prénom. Une boîte touchée (ou sa plaque) : la caméra s'approche, c'est chez
-   elle — sa boîte (le drapeau levé : une lettre attend), « Écrire »,
-   « Souvenirs ». « Changer » ramène aux deux boîtes.
+   L'ouverture (7/12) : le Courrier s'ouvre par la boîte aux lettres de
+   l'accueil, chez la fille choisie (« Qui joue ? ») — la caméra est déjà
+   devant sa boîte (le drapeau levé : une lettre attend), « Écrire »,
+   « Souvenirs ». Plus de plaques ni de « Changer » : on change de fille
+   depuis le portrait de l'accueil.
 
    La feuille (`courrier-feuille.ts`), l'envoi et l'ouverture d'une enveloppe
    (`courrier-envoi.ts`) sont des écrans pleins par-dessus la ferme figée.
@@ -43,7 +45,6 @@ export interface Ecran {
 /** Ce que chaque écran reçoit. */
 export interface Contexte { c: GameContext; coffre: Coffre; qui: Who }
 
-const QUI = 'ferme:courrier:qui'
 const I = (b: string, s = 60) => `<svg viewBox="0 0 48 48" width="${s}" height="${s}" aria-hidden="true">${b}</svg>`
 export const ICONE = {
   ecrire: I('<rect x="8" y="6" width="28" height="36" rx="3" fill="#FFFDF8" stroke="#D9C9AE" stroke-width="2"/><path d="M14 16h16M14 23h16M14 30h9" stroke="#4FB8E7" stroke-width="3" stroke-linecap="round"/><path d="M27 35l3-8 11-11 5 5-11 11z" fill="#FF7B6B"/><path d="M27 35l3-8 5 5z" fill="#F2D1A0"/>'),
@@ -84,8 +85,6 @@ function geste(j: Jeu, nom: string) {
 const etapeDe = (j: Jeu): string | null => j.ecran ? j.ecran.etape?.() ?? null : j.qui ? (drapeau(j.lettres, j.qui) ? 'boite' : 'feuille') : null
 let jeu: Jeu | null = null
 
-const lireQui = (): Who | null => { try { const v = localStorage.getItem(QUI); return v === 'jade' || v === 'joyce' ? v : null } catch { return null } }
-const ecrireQui = (w: Who) => { try { localStorage.setItem(QUI, w) } catch { /* stockage refusé */ } }
 
 /** Les drapeaux et les enveloppes qui dépassent, d'après les lettres ; sans réseau, le nuage barré. */
 function peindreBoites(j: Jeu, net = false) {
@@ -105,29 +104,16 @@ function peindreBas(j: Jeu) {
   const bas = j.wrap.querySelector<HTMLElement>('.co-bas')!
   const ret = j.wrap.querySelector<HTMLElement>('.co-ret')!
   if (j.ecran) { bas.innerHTML = ''; ret.innerHTML = `<button class="sn-tool" id="coRet" aria-label="Retour">${ICONE.retour}</button><i class="tool-cap">Retour</i>`; return }
-  if (!j.qui) {
-    const last = lireQui()
-    bas.className = 'co-bas duo'
-    bas.innerHTML = WHO.map(w => `<button class="co-plaque${w.id === last ? ' last' : ''}" data-who="${w.id}" style="--c:${w.color}" aria-label="${w.name}">${girl(w.color, 54)}<b>${w.name}</b></button>`).join('')
-    ret.innerHTML = ''
-    return
-  }
+  if (!j.qui) { bas.className = 'co-bas'; bas.innerHTML = ''; ret.innerHTML = ''; return }
   bas.className = 'co-bas chez'
   bas.innerHTML = `<span class="tool-item"><button class="sn-tool co-gros" id="coEcrire" aria-label="Écrire">${ICONE.ecrire}</button><i class="tool-cap">Écrire</i></span>
     <span class="tool-item"><button class="sn-tool co-gros" id="coSouv" aria-label="Souvenirs">${ICONE.souvenirs}</button><i class="tool-cap">Souvenirs</i></span>`
-  ret.innerHTML = `<button class="sn-tool" id="coRet" aria-label="Changer">${girl(whoOf(j.qui).color)}</button><i class="tool-cap">${whoOf(j.qui).name}</i>`
-}
-
-function accueil(j: Jeu) {
-  j.qui = null
-  j.boites?.vue('duo')
-  peindreBoites(j)
-  peindreBas(j)
+  // Plus de « Changer » (7/12) : on change de fille depuis le portrait de l'accueil
+  ret.innerHTML = ''
 }
 
 function chez(j: Jeu, w: Who) {
   j.qui = w
-  ecrireQui(w)
   void relire(j)
   if (!j.prefs[w]) void j.coffre.prefs(w).then(p => { if (!j.prefs[w]) j.prefs[w] = p; j.guetter() })
   else j.guetter()
@@ -348,7 +334,7 @@ export const courrier: GameDef = {
     const j = jeu
     if (!j?.boites || j.occupe) return null
     if (j.ecran) return j.ecran.main?.() ?? null
-    if (!j.qui) return { choose: visible(root, '.co-plaque') }
+    if (!j.qui) return null
     if (drapeau(j.lettres, j.qui)) return { tap: j.boites.fente(j.qui) }
     return { choose: visible(root, '#coEcrire') }
   },
@@ -411,10 +397,11 @@ export const courrier: GameDef = {
       j.lettres = ls
       j.boites = b
       peindreBoites(j, true)
-      accueil(j)
-      const w = attente
+      // Elle entre chez elle (la fille choisie sur l'accueil, 7/12) : la caméra y est déjà, sans glisser
+      const w = attente ?? joueuse()
       attente = null
-      if (w) allerChez(w)
+      b.vue(w, true)
+      chez(j, w)
     })()
 
     let t0 = { x: 0, y: 0 }
@@ -431,8 +418,6 @@ export const courrier: GameDef = {
     const clic = (e: MouseEvent) => {
       if (j.occupe) return
       const t = e.target as HTMLElement
-      const plaque = t.closest<HTMLElement>('.co-plaque')
-      if (plaque && !j.ecran) { chez(j, plaque.dataset.who as Who); return }
       if (t.closest('#coRet')) {
         if (calme.quiet()) return
         calme.mark()
@@ -446,7 +431,6 @@ export const courrier: GameDef = {
           else if (j.qui) { chez(j, j.qui); peindreBoites(j) }
           return
         }
-        accueil(j)
         return
       }
       if (t.closest('#coEcrire')) void ecrireLettre(j)

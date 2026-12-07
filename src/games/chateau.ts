@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, toScreen, type Particles } from '../core/scene3d'
@@ -7,8 +7,8 @@ import { clearSand, dig, heightAt, makeSand, MOLDS, MOLD_R, N, packSand, pat, po
 import { sfx, preloadSfx } from '../core/sfx'
 import { getCtx, isSoundOn, tone } from '../core/audio'
 import { onPause } from '../core/session'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
-import { BADGE } from '../core/badges'
+import { mine, trashButton, twoTaps, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 import { visible, handNow, type HandMove } from '../core/hand'
 
 /* 🏰 LE CHÂTEAU DE SABLE (27/10, choisi par le père avec la Poterie et
@@ -470,7 +470,6 @@ export const chateau: GameDef = {
   subtitle: 'Moules, pelle et douves : à toi la plage',
   // La main : choisir sa plage ; poser une tour, tracer des douves, remplir d'eau, poser une déco
   hand: (root): HandMove | null => {
-    if (root.querySelector('.ch-wrap[data-who=""]')) return { choose: visible(root, '.ch-card') }
     const s = me
     if (!s || s.phase !== 'make' || s.anims.length) return null
     if (s.tool === 'moule') return { tap: sandScreen(s, s.stamps ? 0.4 : 0, -0.2) }
@@ -491,8 +490,6 @@ export const chateau: GameDef = {
     let dead = false
     c.root.innerHTML = `
       <div class="arena g3-arena ch-wrap" id="chWrap" data-who="" data-phase="make">
-        ${whoCards('ch')}
-        ${meButton('chMe', 'ch-me', 'Changer de plage')}
         <div class="ch-tools">${TOOLS.map(t => `<span class="tool-item"><button class="sn-tool ch-tool${t === 'moule' ? ' sel' : ''}" data-tool="${t}" aria-label="${TOOL_NAME[t]}">${TOOL_ICON[t]}</button><i class="tool-cap">${TOOL_NAME[t]}</i></span>`).join('')}
           <span class="tool-item"><button class="sn-tool ch-fini" id="chFini" aria-label="Fini">${FINI_ICON}</button><i class="tool-cap">Fini</i></span></div>
         ${trashButton('chReset', 'ch-reset', 'Effacer la plage')}
@@ -536,8 +533,8 @@ export const chateau: GameDef = {
     // En pause, la boucle s'arrête : la vague se tait avec elle
     const unPause = onPause(p => { if (p) me?.surf?.set(0, 0) })
     /* Les deux cartes : la photo de la plage de chacune, la dernière bordée */
-    const showCards = () => paintCards(arena, box, BADGE.chateau || '')
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     let hideLoader = () => { /* les cartes d'abord */ }
     let starting = false
     const choose = async (w: Who) => {
@@ -546,7 +543,6 @@ export const chateau: GameDef = {
       who = w
       box.setLast(w)
       arena.setAttribute('data-who', w)
-      paintMe(c.root, 'chMe', w)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'chateau')
       const s = await build(c, arena, load(w)).catch(e => { console.error(e); return null })
@@ -572,19 +568,9 @@ export const chateau: GameDef = {
 
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.ch-card')
-      if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
       if (!s || s.phase !== 'make') return
       if (!t.closest('#chReset')) trash.disarm()
-      if (t.closest('#chMe')) {
-        if (s.anims.length) return
-        leave(s)
-        arena.setAttribute('data-who', '')
-        showCards()
-        sfx('select', { vol: 0.4 })
-        return
-      }
       if (t.closest('#chFini')) { startOutro(s); return }
       if (t.closest('#chReset')) { trash.tap(); return }
       const tb = t.closest<HTMLElement>('.ch-tool')
@@ -689,7 +675,6 @@ export const chateau: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __ch: unknown }).__ch = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get who() { return me ? who : null },
         get ready() { return !!me && me.phase === 'make' && !me.anims.length },
         get phase() { return me?.phase },

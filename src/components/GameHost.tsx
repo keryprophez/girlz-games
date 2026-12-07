@@ -1,6 +1,6 @@
-/* @version 2026-12-04 09:40 */
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { familyDoll, useFerme } from '../core/store'
+/* @version 2026-12-07 09:11 */
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { familyDoll, joueuse, useFerme } from '../core/store'
 import { gameById } from '../games'
 import type { FinishPayload, GameContext, Op, Tier } from '../core/types'
 import { toast } from '../core/utils'
@@ -16,7 +16,7 @@ import { Session, isPaused, onPause, setPaused } from '../core/session'
 import { dollPortraits } from '../core/portraits'
 import type { Look } from '../core/character'
 import { coachHand } from '../core/hand'
-import { WHO, girl, whoOf, type Who } from '../core/mine'
+import type { Who } from '../core/qui'
 
 /* L'hôte d'un jeu : plein écran, carton titre, pause, outro, cérémonie de fin.
    Le jeu ne voit que `ctx` ; tout ce qui est commun à 30 jeux vit ici. */
@@ -31,29 +31,21 @@ const TIER_ICON: Record<Tier, string> = { easy: ICON.flower, med: ICON.bolt, exp
 /** Le petit nom sous chaque niveau (30/09 : « un label en plus du symbole ») */
 const TIER_CAP: Record<Tier, string> = { easy: 'Facile', med: 'Moyen', exp: 'Difficile' }
 
-/* Qui joue (jeux `who`, le Potager, 28/11) : retenue par jeu. Le niveau, les
-   opérations et les tables sont alors rangés sous son prénom
-   (`ferme:niveau:potager:joyce`…), avec pour repli le réglage commun
-   d'avant : rien n'est perdu au passage. */
-const whoKey = (gameId: string) => `ferme:qui:${gameId}`
-function lastWho(gameId: string): Who | '' {
-  try {
-    const v = localStorage.getItem(whoKey(gameId))
-    if (v === 'jade' || v === 'joyce') return v
-  } catch { /* stockage refusé : on demande */ }
-  return ''
+/* Retenu POUR ELLE (l'accueil « Chez elle », 7/12 ; le Potager depuis le
+   28/11) : le niveau, la variante, les opérations et les tables de chaque
+   jeu sont rangés sous le prénom de la fille qui joue
+   (`ferme:niveau:ninja:joyce`…), avec pour repli le réglage commun d'avant :
+   rien n'est perdu au passage. */
+const forWho = (key: string, who: Who) => `${key}:${who}`
+function readPref(key: string, who: Who): string | null {
+  try { return localStorage.getItem(forWho(key, who)) ?? localStorage.getItem(key) } catch { return null }
 }
-/** La clé d'un réglage : sous son prénom quand le jeu suit chaque fille. */
-const forWho = (key: string, who: Who | '') => (who ? `${key}:${who}` : key)
-function readPref(key: string, who: Who | ''): string | null {
-  try { return localStorage.getItem(forWho(key, who)) ?? (who ? localStorage.getItem(key) : null) } catch { return null }
-}
-function writePref(key: string, who: Who | '', v: string) {
+function writePref(key: string, who: Who, v: string) {
   try { localStorage.setItem(forWho(key, who), v) } catch { /* stockage refusé */ }
 }
 
 const tierKey = (gameId: string) => `ferme:niveau:${gameId}`
-function lastTier(gameId: string, who: Who | '' = ''): Tier | null {
+function lastTier(gameId: string, who: Who): Tier | null {
   const v = readPref(tierKey(gameId), who)
   return v === 'easy' || v === 'med' || v === 'exp' ? v : null
 }
@@ -64,8 +56,8 @@ function lastDuo(gameId: string): boolean {
 }
 /* La variante (jeux `variants`, la Cuisine) : retenue par jeu, comme le niveau */
 const variantKey = (gameId: string) => `ferme:variante:${gameId}`
-function lastVariant(gameId: string): string {
-  try { return localStorage.getItem(variantKey(gameId)) || '' } catch { return '' }
+function lastVariant(gameId: string, who: Who): string {
+  return readPref(variantKey(gameId), who) || ''
 }
 
 /* Les opérations (jeux `ops`, le Potager, 27/09) : une première étape avant
@@ -74,7 +66,7 @@ function lastVariant(gameId: string): string {
 const OPS: Op[] = ['add', 'sub', 'mul', 'div']
 const OP_SYM: Record<Op, string> = { add: '+', sub: '−', mul: '×', div: '÷' }
 const opsKey = (gameId: string) => `ferme:ops:${gameId}`
-function lastOps(gameId: string, who: Who | ''): Op[] {
+function lastOps(gameId: string, who: Who): Op[] {
   try {
     const v = JSON.parse(readPref(opsKey(gameId), who) || 'null') as unknown
     if (Array.isArray(v)) {
@@ -90,7 +82,7 @@ function lastOps(gameId: string, who: Who | ''): Op[] {
    pas. Les tables 1 à 5 par défaut. Retenues (pour elle, avec `who`). */
 const TABLES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
 const tablesKey = (gameId: string) => `ferme:tables:${gameId}`
-function lastTables(gameId: string, who: Who | ''): number[] {
+function lastTables(gameId: string, who: Who): number[] {
   try {
     const v = JSON.parse(readPref(tablesKey(gameId), who) || 'null') as unknown
     if (Array.isArray(v)) {
@@ -160,9 +152,9 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
   // Lu au montage du jeu (l'effet ne dépend pas de `duo` : changer se fait
   // dans le choix du niveau, qui relance de toute façon la partie)
   const duoRef = useRef(duo)
-  // Qui joue (jeux `who`) : ses opérations, ses tables et son niveau suivent
-  const [who, setWho] = useState<Who | ''>(() => (game.who ? lastWho(gameId) : ''))
-  const whoRef = useRef(who)
+  // Qui joue (choisie sur l'accueil) : ses réglages à elle
+  const whoRef = useRef<Who>(joueuse())
+  const who = whoRef.current
   // Les opérations (jeux `ops`) : l'étape 1 de l'ouverture, avant la difficulté
   const [ops, setOps] = useState<Op[]>(() => lastOps(gameId, who))
   const opsRef = useRef(ops)
@@ -170,7 +162,7 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
   const [tables, setTables] = useState<number[]>(() => lastTables(gameId, who))
   const tablesRef = useRef(tables)
   // La variante (jeux `variants`) : choisie à l'ouverture, gardée au rejouer
-  const variantRef = useRef(lastVariant(gameId))
+  const variantRef = useRef(lastVariant(gameId, who))
   const [step, setStep] = useState<1 | 2>(1)
   const [card, setCard] = useState(true)
   const [paused, setPausedState] = useState(isPaused())
@@ -182,6 +174,8 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
   const resultAt = useRef(0)
   const armed = () => performance.now() - resultAt.current > 1000
   const store = useFerme()
+  // Ses derniers jeux sur l'accueil : celui-ci passe en tête
+  useEffect(() => { useFerme.getState().played(gameId) }, [gameId])
 
   // Mode jeu : la coquille passe en plein écran (CSS). Le plein écran du
   // navigateur, lui, reste d'un jeu à l'autre : chaque entrée/sortie faisait
@@ -292,7 +286,7 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
       byTier: (e, m, x) => (tier === 'easy' ? e : tier === 'med' ? m : x),
       duo: !!game.duo && duoRef.current,
       ops: game.ops ? opsRef.current : [],
-      who: game.who ? whoRef.current : '',
+      who: whoRef.current,
       tables: game.tables ? tablesRef.current : [],
       variant: game.variants ? (game.variants.find(v => v.id === variantRef.current) ?? game.variants[0]).id : '',
       toast,
@@ -397,18 +391,8 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
     setTables(next)
     tone(on ? 440 : 520 + t * 28, 0.1, 'sine', 0.09)
   }
-  /** Elle se choisit : ses opérations et ses tables à elle reviennent. */
-  const pickWho = (w: Who) => {
-    try { localStorage.setItem(whoKey(gameId), w) } catch { /* stockage refusé */ }
-    whoRef.current = w
-    setWho(w)
-    const o = lastOps(gameId, w), t = lastTables(gameId, w)
-    opsRef.current = o; setOps(o)
-    tablesRef.current = t; setTables(t)
-    tone(w === 'jade' ? 587 : 698, 0.12, 'sine', 0.1)
-  }
   const pickVariant = (v: string) => {
-    try { localStorage.setItem(variantKey(gameId), v) } catch { /* stockage refusé */ }
+    writePref(variantKey(gameId), whoRef.current, v)
     variantRef.current = v
     // Un jeu à variantes ET à niveaux (le Memory, 29/10) : le thème, puis le niveau
     if (game.noTier) pickTier('easy')
@@ -451,36 +435,25 @@ export function GameHost({ gameId, onHome }: { gameId: string; onHome: () => voi
           <span className={'titlecard-sq ' + game.sq}>{BADGE[game.id] ? <Svg html={BADGE[game.id]} /> : game.icon}</span>
           <span className="titlecard-name">{game.name}</span>
           {game.ops && step === 1 && (<>
-            {/* Qui joue (jeux `who`) : tant qu'aucune ne s'est choisie, rien d'autre */}
-            {game.who && <div className="whorow">
-              {WHO.map(w => (
-                <span key={w.id} className="tool-item tier-item">
-                  <button className={'whobtn' + (who === w.id ? ' sel' : '')} data-who={w.id} style={{ '--c': w.color } as CSSProperties}
-                    onClick={() => pickWho(w.id)} aria-label={w.name}><Svg html={girl(w.color, 64)} /></button>
-                  <i className="tool-cap">{w.name}</i>
-                </span>
-              ))}
-            </div>}
-            {(!game.who || who) && <div className={'opsrow' + (game.tables ? ' small' : '')}>
+            <div className={'opsrow' + (game.tables ? ' small' : '')}>
               {OPS.map(o => (
                 <button key={o} className={'opsbtn' + (ops.includes(o) ? ' sel' : '')} data-op={o}
                   onClick={() => toggleOp(o)} aria-label={OP_SYM[o]}>
                   {OP_SYM[o]}<Svg className="ok" html={ICON.check} />
                 </button>
               ))}
-            </div>}
-            {game.tables && (!game.who || who) && <div className="tablesrow">
+            </div>
+            {game.tables && <div className="tablesrow">
               {TABLES.map(t => (
                 <button key={t} className={'tablebtn' + (tables.includes(t) ? ' sel' : '')} data-t={t}
                   onClick={() => toggleTable(t)} aria-label={String(t)}>{t}</button>
               ))}
             </div>}
-            <button className="opsgo" disabled={!!game.who && !who} onClick={() => { tone(520, 0.1, 'sine', 0.1); setStep(2) }} aria-label="Suivant"><Svg html={ICON.play} /></button>
+            <button className="opsgo" onClick={() => { tone(520, 0.1, 'sine', 0.1); setStep(2) }} aria-label="Suivant"><Svg html={ICON.play} /></button>
             <div className="opssteps"><i className="on" /><i /></div>
           </>)}
           {game.ops && step === 2 && (
             <button className="opsrecap" onClick={() => setStep(1)} aria-label="Opérations">
-              {game.who && who && <Svg className="who" html={girl(whoOf(who).color, 40)} />}
               {ops.map(o => <b key={o}>{OP_SYM[o]}</b>)}
               {game.tables && <span className="tabs">{tables.map(t => <em key={t}>{t}</em>)}</span>}
             </button>

@@ -1,4 +1,4 @@
-/* @version 2026-12-07 09:10 */
+/* @version 2026-12-07 09:13 */
 import type { GameContext } from './types'
 import type { Stage } from './three3d'
 import { sfx } from './sfx'
@@ -19,8 +19,9 @@ import { idCreation } from './creationsfil'
      l'appareil puis envoyée en ligne pour le Courrier (core/creationsenligne.ts,
      la règle 3 élargie aux photos des créations) ; une création vide n'a pas
      de grande, et la poubelle l'efface (`box.effacer`), ici et en ligne ;
-   - les deux cartes de l'ouverture (`whoCards`, `paintCards`), le bouton
-     « Changer » (`meButton`, `paintMe`) ;
+   - plus de cartes Jade / Joyce ni de « Changer » depuis le 7/12 : la fille
+     qui joue se choisit sur l'accueil (« Qui joue ? », `core/qui.ts`) et
+     chaque création s'ouvre chez elle (`joueuse()` de `store.ts`) ;
    - la poubelle à deux touchers (`twoTaps` : le premier l'arme, comme dans
      l'Atelier ; elle se désarme seule, ou par un toucher ailleurs) ;
    - `calm` : un bouton qui en remplace un autre à la même place ignore le
@@ -30,7 +31,7 @@ import { WHO, whoOf, type Who } from './qui'
 export { WHO, whoOf, type Who }
 
 const svg = (inner: string, sz: number) => `<svg viewBox="0 0 48 48" width="${sz}" height="${sz}">${inner}</svg>`
-/** Une petite fille (sa couleur : son haut), pour sa carte et le bouton « Changer ». */
+/** Une petite fille (sa couleur : son haut) : son portrait (« Qui joue ? », l'accueil, le Courrier). */
 export const girl = (color: string, sz = 40) => svg(`<path d="M11 45c1-8 6-11 13-11s12 3 13 11z" fill="${color}"/><circle cx="24" cy="22" r="11" fill="#FFD9B8"/><path d="M12.5 22c0-9 5-14 11.5-14S35.5 13 35.5 22c-3-5-6.5-7-11.5-7s-8.5 2-11.5 7z" fill="#6B3E26"/><circle cx="10" cy="21" r="4.5" fill="#6B3E26"/><circle cx="38" cy="21" r="4.5" fill="#6B3E26"/><circle cx="20" cy="23.5" r="1.5" fill="#45362A"/><circle cx="28" cy="23.5" r="1.5" fill="#45362A"/><path d="M21 28c2 1.5 4 1.5 6 0" fill="none" stroke="#C0605A" stroke-width="1.5" stroke-linecap="round"/>`, sz)
 /** La poubelle rouge (celle de l'Atelier). */
 export const TRASH_ICON = svg('<path d="M12 15h24l-2 25a3 3 0 0 1-3 3H17a3 3 0 0 1-3-3z" fill="#E8574C"/><rect x="8" y="9" width="32" height="6" rx="2.5" fill="#C8453B"/><rect x="19" y="5" width="10" height="6" rx="2.5" fill="#C8453B"/><path d="M19 21v16M24 21v16M29 21v16" stroke="#fff" stroke-width="2.6" stroke-linecap="round" opacity=".85"/>', 32)
@@ -215,42 +216,7 @@ export async function apresPrise(a: AlbumEnLigne, f: { qui: Who; id: string | nu
   } catch { /* stockage refusé, base fermée : la petite des cartes est déjà gardée */ }
 }
 
-/* ---------- Les cartes, « Changer » ---------- */
-
-/** Les deux cartes de l'ouverture : la photo de sa création (`doll` : la
-    petite fille à la place, les Monuments). `cls` préfixe les classes du jeu
-    (`fb` : `.fb-who`, `.fb-card`), que sa main et ses bots visent. */
-export function whoCards(cls: string, doll = false): string {
-  return `<div class="mine-who ${cls}-who">${WHO.map(w => `
-    <span class="tool-item"><button class="mine-card${doll ? ' doll' : ''} ${cls}-card" data-who="${w.id}" aria-label="${w.name}" style="--c:${w.color}">${doll ? girl(w.color, 120) : '<span class="mine-photo"></span>'}</button><b class="mine-name">${doll ? '' : girl(w.color, 44)}${w.name}</b></span>`).join('')}
-  </div>`
-}
-
-/** Les cartes repeintes : la dernière choisie bordée ; la photo de chacune (`empty` : sa vignette si elle n'a rien fait). */
-export function paintCards(root: HTMLElement, box: Box, empty?: string) {
-  const last = box.last()
-  root.querySelectorAll<HTMLElement>('.mine-card').forEach(b => {
-    const w = b.dataset.who as Who
-    b.classList.toggle('last', w === last)
-    const ph = b.querySelector('.mine-photo')
-    if (!ph) return
-    const src = box.photo(w)
-    ph.innerHTML = src ? `<img src="${src}" alt="" draggable="false">` : `<span class="mine-empty">${empty ?? ''}</span>`
-  })
-}
-
-/** Le bouton « Changer » (la petite fille et son prénom dessous). */
-export const meButton = (id: string, cls: string, label: string, w?: Who) =>
-  `<span class="tool-item mine-me ${cls}"><button class="sn-tool" id="${id}" aria-label="${label}">${w ? girl(whoOf(w).color) : ''}</button><i class="tool-cap">${w ? whoOf(w).name : ''}</i></span>`
-
-/** « Changer » à ses couleurs à elle. */
-export function paintMe(root: HTMLElement, id: string, w: Who) {
-  const b = root.querySelector<HTMLElement>('#' + id)
-  if (!b) return
-  b.innerHTML = girl(whoOf(w).color)
-  const cap = b.parentElement?.querySelector('.tool-cap')
-  if (cap) cap.textContent = whoOf(w).name
-}
+/* ---------- La poubelle ---------- */
 
 /** La poubelle (`<span>` + son bouton `id`), avec son petit nom « Effacer ». */
 export const trashButton = (id: string, cls: string, label: string) =>

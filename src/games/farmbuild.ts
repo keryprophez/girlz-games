@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, type Particles } from '../core/scene3d'
@@ -7,10 +7,10 @@ import { critterKit, type Critter, type CritterKind, type CritterKit } from '../
 import { critterPortraits, piecePortraits, portraitImg } from '../core/portraits'
 import { sfx, preloadSfx, cry, preloadCries, CRY, type AnimalVoice } from '../core/sfx'
 import { visible } from '../core/hand'
-import { BADGE } from '../core/badges'
 import { buildPlush, plushParts, type Plush, type PlushParts } from '../core/plush3d'
 import { askVivant, DEFAULT, type Allure, type Taille, type Vivant } from '../core/vivant'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { mine, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 import { Fingers, Spinner, perWidth, coast } from '../core/touchcam'
 import { createSheet, DRAW_ICONS, exportPng, plushStrokes, renderStrokes, type Drawn, type DrawStroke, type Sheet } from './farmdraw'
 
@@ -783,7 +783,6 @@ export const farmbuild: GameDef = {
   subtitle: 'Construis ta ferme et fais-y vivre les animaux',
   // La main : choisir sa ferme (l'une des deux cartes) ; puis glisser une pièce du tiroir jusque sur la ferme
   hand: root => {
-    if (root.querySelector('.fb-wrap[data-who=""]')) return { choose: visible(root, '.fb-card') }
     // La feuille ouverte : tracer un cœur, puis toucher « Fini »
     if (sheet?.open) return sheet.hand()
     // « Dessiner » (19/10, le père ne l'avait pas trouvé) : montré une fois par ouverture tant que sa ferme n'a pas de dessin
@@ -802,8 +801,6 @@ export const farmbuild: GameDef = {
     forget()
     c.root.innerHTML = `
       <div class="arena g3-arena fb-wrap" id="fbWrap" data-who="">
-        ${whoCards('fb')}
-        ${meButton('fbMe', 'fb-me', 'Changer de ferme')}
         ${trashButton('fbReset', 'fb-reset', 'Vider la ferme')}
         <span class="tool-item fb-dn"><button class="sn-tool" id="fbNight" aria-label="Jour ou nuit"></button><i class="tool-cap" id="fbNightCap"></i></span>
         <span class="tool-item fb-penitem"><button class="sn-tool fb-pen" id="fbPen" aria-label="Dessiner">${DRAW_ICONS.pen}</button><i class="tool-cap">Dessiner</i></span>
@@ -894,8 +891,8 @@ export const farmbuild: GameDef = {
     }
     showTab('batiments')
     /** Les deux cartes : la photo de chaque ferme (ou la grange dessinée, si elle est neuve), la dernière bordée. */
-    const showCards = () => paintCards(arena, box, BADGE.farmbuild)
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     // Les vignettes (rendues une fois, gardées)
     const ids = (Object.values(TABS).flatMap(t => t.items.map(i => i[0])))
     Promise.all([
@@ -931,7 +928,6 @@ export const farmbuild: GameDef = {
       saved = load(w)
       forget()
       arena.setAttribute('data-who', w)
-      paintMe(c.root, 'fbMe', w)
       setNightBtn(saved.night)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'farmbuild')
@@ -1157,8 +1153,6 @@ export const farmbuild: GameDef = {
     const onClick = async (e: MouseEvent) => {
       const s = me
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.fb-card')
-      if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       if (!t.closest('#fbReset')) trash.disarm()
       if (t.closest('#fbReset')) { if (s) trash.tap(); return }
       if (t.closest('#fbUndo')) { undo(true); return }
@@ -1173,14 +1167,6 @@ export const farmbuild: GameDef = {
         return
       }
       if (t.closest('#fbRedo')) { undo(false); return }
-      if (t.closest('#fbMe') && s && !building && !undoing && !quiet.quiet()) {
-        sheet?.hide()
-        leave(s)
-        arena.setAttribute('data-who', '')
-        showCards()
-        sfx('switch', { vol: 0.6 })
-        return
-      }
       const tab = t.closest<HTMLElement>('.fb-tab')
       if (tab?.dataset.tab) { showTab(tab.dataset.tab as Tab); sfx('select', { vol: 0.5 }); return }
       const tool = t.closest<HTMLElement>('.fb-tool')
@@ -1223,7 +1209,6 @@ export const farmbuild: GameDef = {
       ;(window as unknown as { __fb: unknown }).__fb = {
         get ready() { return !!me && !building },
         /** Les cartes sont là (aucune ferme ouverte) ; la ferme ouverte (à qui). */
-        get cards() { return !!c.root.querySelector('.fb-wrap[data-who=""]') },
         get who() { return me ? who : null },
         /** Les étapes qu'on peut annuler, refaire. */
         get undo() { return past.length },

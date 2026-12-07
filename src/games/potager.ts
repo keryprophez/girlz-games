@@ -1,3 +1,4 @@
+/* @version 2026-12-07 09:15 */
 import type { GameContext, GameDef, Op } from '../core/types'
 import { $ } from '../core/utils'
 import { ICON } from '../core/icons'
@@ -913,7 +914,6 @@ export const potager: GameDef = {
   id: 'potager', name: 'Le Potager', icon: '🥕', sq: 'sq-mint', cat: 'reflexion',
   music: 'meadow',
   ops: true,
-  who: true,
   tables: true,
   subtitle: 'Les tables qui poussent : + − × ÷',
   // La main : Découvre, on dessine une forme dans ses tables, puis (quelques

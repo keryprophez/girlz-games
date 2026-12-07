@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage } from '../core/three3d'
 import { createSalon, type Bruit, type Salon } from '../core/salon3d'
@@ -7,8 +7,8 @@ import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { confetti } from '../core/fx'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { mine, whoCards, paintCards, meButton, paintMe, calm, type Who } from '../core/mine'
-import { BADGE } from '../core/badges'
+import { mine, calm, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 
 /* 💇 LE SALON DE COIFFURE (23 au 25/11, choisi par le père) — de vrais
    cheveux, qu'on coiffe au doigt sur un buste :
@@ -179,7 +179,6 @@ export const coiffure: GameDef = {
   subtitle: 'Coiffe-la : queue de cheval, couettes ou tresse',
   // La main : choisir sa carte, une coiffure, puis le geste de l'étape
   hand: (root): HandMove | null => {
-    if (root.querySelector('.cf-wrap[data-who=""]')) return { choose: visible(root, '.cf-card') }
     const s = me
     if (!s || s.phase === 'fin') return null
     if (s.phase === 'libre') return { choose: visible(root, '.cf-coif') }
@@ -195,8 +194,6 @@ export const coiffure: GameDef = {
     let dead = false
     c.root.innerHTML = `
       <div class="arena g3-arena cf-wrap" id="cfWrap" data-who="" data-k="" data-phase="libre">
-        ${whoCards('cf')}
-        ${meButton('cfMe', 'cf-me', 'Changer de fille')}
         <div class="cf-coifs">${COIFFURES.map(x => `<span class="tool-item"><button class="cf-coif" data-coif="${x.id}" aria-label="${x.nom}"><img src="${BASE}${x.id}.webp" alt="" draggable="false"></button><i class="tool-cap">${x.nom}</i></span>`).join('')}</div>
         <div class="cf-teintes">${TEINTES.map((t, i) => `<span class="tool-item"><button class="cf-teinte" data-t="${i}" aria-label="${t.nom}" style="--c:${t.hex}"></button><i class="tool-cap">${t.nom}</i></span>`).join('')}</div>
         <div class="cf-bas"><div class="cf-texte"></div><div class="cf-pas"></div></div>
@@ -210,8 +207,8 @@ export const coiffure: GameDef = {
     // (une carte, un bouton qui en remplace un autre : le second toucher d'un double toucher ne compte pas)
     const still = calm()
 
-    const showCards = () => paintCards(arena, box, BADGE.coiffure || '')
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     let hideLoader = () => { /* les cartes d'abord */ }
     let starting = false
     const choose = async (w: Who) => {
@@ -221,7 +218,6 @@ export const coiffure: GameDef = {
       box.setLast(w)
       arena.setAttribute('data-who', w)
       arena.dataset.k = ''
-      paintMe(c.root, 'cfMe', w)
       sfx('confirm', { vol: 0.5 })
       still.mark()
       hideLoader = loader(arena, 'coiffure', 45000)
@@ -251,18 +247,8 @@ export const coiffure: GameDef = {
 
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.cf-card')
-      if (card?.dataset.who) { if (!still.quiet()) choose(card.dataset.who as Who); return }
       const s = me
       if (!s || s.phase === 'fin' || still.quiet()) return
-      if (t.closest('#cfMe')) {
-        leave(s)
-        still.mark()
-        arena.setAttribute('data-who', '')
-        showCards()
-        sfx('select', { vol: 0.4 })
-        return
-      }
       if (t.closest('#cfFini')) { finir(s); return }
       const co = t.closest<HTMLElement>('.cf-coif')
       if (co) { still.mark(); commencer(co.dataset.coif as Coiffure); return }
@@ -309,7 +295,6 @@ export const coiffure: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __cf: unknown }).__cf = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get who() { return me ? who : null },
         get ready() { return !!me && me.phase !== 'fin' },
         get phase() { return me?.phase },

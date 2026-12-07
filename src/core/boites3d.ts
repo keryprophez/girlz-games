@@ -1,4 +1,4 @@
-/* @version 2026-11-26 17:23 */
+/* @version 2026-12-07 09:14 */
 /* LES DEUX BOÎTES AUX LETTRES du Courrier, dans la ferme (`buildFarm` vide et
    quelques pièces) : celle de Jade (verte), celle de Joyce (lilas), leur
    prénom peint sur la porte. Le drapeau rouge se lève quand une lettre fermée
@@ -125,7 +125,8 @@ export interface Boites {
   stage: Stage
   /** La vue où va la caméra. */
   readonly courante: Vue
-  vue(v: Vue): void
+  /** La caméra va vers cette vue (`net` : elle y est déjà, sans glisser — l'ouverture). */
+  vue(v: Vue, net?: boolean): void
   drapeau(w: Who, leve: boolean, net?: boolean): void
   /** 0 fermée, 0.25 entrouverte, 1 grande ouverte. */
   porte(w: Who, k: 0 | 0.25 | 1): void
@@ -200,7 +201,7 @@ export async function creerBoites(host: HTMLElement): Promise<Boites> {
   return {
     stage,
     get courante() { return courante },
-    vue(v: Vue) { courante = v; pTo.set(...VUES[v].c); tTo.set(...VUES[v].t) },
+    vue(v: Vue, net = false) { courante = v; pTo.set(...VUES[v].c); tTo.set(...VUES[v].t); if (net) { pos.copy(pTo); tgt.copy(tTo) } },
     drapeau(w, leve, net = false) { B[w].fTo = leve ? 1 : 0; if (net) B[w].fUp = B[w].fTo },
     porte(w, k) { B[w].pTo = k },
     lettre(w, on) { B[w].lettre.visible = on },

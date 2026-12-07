@@ -1,10 +1,10 @@
-/* @version 2026-12-07 07:26 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { toScreen } from '../core/scene3d'
 import { sfx, preloadSfx, cry, preloadCries, CRY, type AnimalVoice } from '../core/sfx'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, calm, type Who } from '../core/mine'
-import { BADGE } from '../core/badges'
+import { mine, trashButton, twoTaps, calm, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 import { visible, handNow, type HandMove } from '../core/hand'
 import { Fingers, Spinner, perWidth, coast, turned, type Spin } from '../core/touchcam'
 import { critterPortraits, portraitImg } from '../core/portraits'
@@ -271,7 +271,6 @@ export const dominos: GameDef = {
   // La main : choisir sa table ; pousser (la table neuve est prête) ; relever ; tracer sur la table
   // vide ; après une vague, un toucher sur un domino (la clochette), tant qu'elle n'en a pas fait
   hand: (root): HandMove | null => {
-    if (root.querySelector('.dm-wrap[data-who=""]')) return { choose: visible(root, '.dm-card') }
     const s = me
     if (!s) return null
     if (s.phase === 'fin') return { tap: visible(root, '#dmGo')[0] }
@@ -291,12 +290,10 @@ export const dominos: GameDef = {
     clochee = false
     c.root.innerHTML = `
       <div class="arena g3-arena dm-wrap" id="dmWrap" data-who="" data-phase="make" data-tiroir="0" data-vide="1">
-        ${whoCards('dm')}
         <div class="dm-tools">
           ${OUTILS.map(outilHtml).join('')}
           <span class="tool-item"><button class="sn-tool dm-tool dm-annuler" id="dmAnnuler" aria-label="Annuler">${ICO.annuler}</button><i class="tool-cap">Annuler</i></span>
         </div>
-        ${meButton('dmMe', 'dm-me', 'Changer')}
         ${trashButton('dmReset', 'dm-reset', 'Tout effacer')}
         <div class="dm-tiroir" id="dmTiroir"></div>
         <span class="tool-item dm-big"><button class="sn-tool dm-go" id="dmGo" aria-label="Pousser">${POUSSER}</button><i class="tool-cap">Pousser</i></span>
@@ -426,8 +423,8 @@ export const dominos: GameDef = {
     })
 
     /* Les deux cartes : la photo de la table de chacune, la dernière bordée */
-    const showCards = () => paintCards(arena, box, BADGE.dominos || '')
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     let hideLoader = () => { /* les cartes d'abord */ }
     let starting = false
     const choose = async (w: Who) => {
@@ -436,7 +433,6 @@ export const dominos: GameDef = {
       who = w
       box.setLast(w)
       arena.setAttribute('data-who', w)
-      paintMe(c.root, 'dmMe', w)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'dominos')
       // Une table vide s'ouvre sur la cascade de départ, prête à pousser (elle n'est pas une création)
@@ -496,21 +492,11 @@ export const dominos: GameDef = {
 
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.dm-card')
-      if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
       if (!s) return
       if (t.closest('#dmGo')) { if (calme.quiet()) return; if (s.phase === 'make') pousser(s); else relever(s); return }
       if (s.phase !== 'make') return
       if (!t.closest('#dmReset')) trash.disarm()
-      if (t.closest('#dmMe')) {
-        leave(s)
-        arena.setAttribute('data-who', '')
-        montreTiroir()
-        showCards()
-        sfx('select', { vol: 0.4 })
-        return
-      }
       if (t.closest('#dmReset')) { trash.tap(); return }
       if (t.closest('#dmAnnuler')) {
         if (geste) return
@@ -663,7 +649,6 @@ export const dominos: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __dm: unknown }).__dm = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get who() { return me ? who : null },
         get ready() { return !!me && me.phase === 'make' },
         get phase() { return me?.phase },

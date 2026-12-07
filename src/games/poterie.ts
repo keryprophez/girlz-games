@@ -1,4 +1,4 @@
-/* @version 2026-12-04 15:05 */
+/* @version 2026-12-07 09:12 */
 import type { GameDef, GameContext } from '../core/types'
 import { createStage, loader, type Stage, type T3 } from '../core/three3d'
 import { particles, toScreen, type Particles } from '../core/scene3d'
@@ -7,8 +7,8 @@ import { copyClay, freshPot, hollow, isBlank, packPot, preset, profilePath, rais
 import { sfx, preloadSfx } from '../core/sfx'
 import { tone } from '../core/audio'
 import { visible, handNow, type HandMove } from '../core/hand'
-import { mine, whoCards, paintCards, meButton, paintMe, trashButton, twoTaps, type Who } from '../core/mine'
-import { BADGE } from '../core/badges'
+import { mine, trashButton, twoTaps, type Who } from '../core/mine'
+import { joueuse } from '../core/store'
 
 /* 🏺 LA POTERIE (27/10, choisie par le père avec le Château de sable et
    l'Aquarium) — l'atelier du potier : le tour en alu dans son bac émaillé,
@@ -487,7 +487,6 @@ export const poterie: GameDef = {
   subtitle: 'Tourne, peins et cuis ton pot',
   // La main : choisir son atelier ; faire monter la motte ; la creuser ; puis peindre en touchant la pièce ; reprendre une pièce de l'étagère
   hand: (root): HandMove | null => {
-    if (root.querySelector('.pt-wrap[data-who=""]')) return { choose: visible(root, '.pt-card') }
     const s = me
     if (!s || s.phase !== 'make' || s.flights.length) return null
     const c = potOf(s).clay
@@ -506,8 +505,6 @@ export const poterie: GameDef = {
     let dead = false
     c.root.innerHTML = `
       <div class="arena g3-arena pt-wrap" id="ptWrap" data-who="" data-step="modeler" data-phase="make">
-        ${whoCards('pt')}
-        ${meButton('ptMe', 'pt-me', 'Changer d’étagère')}
         ${trashButton('ptReset', 'pt-reset', 'Effacer le pot')}
         <div class="pt-steps">${STEPS.map(st => `<span class="tool-item"><button class="sn-tool pt-step${st === 'modeler' ? ' sel' : ''}" data-step="${st}" aria-label="${STEP_NAME[st]}">${STEP_ICON[st]}</button><i class="tool-cap">${STEP_NAME[st]}</i></span>`).join('')}
           <span class="tool-item"><button class="sn-tool pt-four" id="ptFour" aria-label="Le four">${FOUR_ICON}</button><i class="tool-cap">Four</i></span>
@@ -546,8 +543,8 @@ export const poterie: GameDef = {
     }
 
     /* Les deux cartes : la photo de l'atelier de chacune, la dernière bordée */
-    const showCards = () => paintCards(arena, box, BADGE.poterie || '')
-    showCards()
+    // Elle entre chez elle : la fille choisie sur l'accueil (7/12), plus de cartes Jade / Joyce
+    c.after(0, () => { void choose(joueuse()) })
     let hideLoader = () => { /* les cartes d'abord */ }
     let starting = false
     const choose = async (w: Who) => {
@@ -556,7 +553,6 @@ export const poterie: GameDef = {
       who = w
       box.setLast(w)
       arena.setAttribute('data-who', w)
-      paintMe(c.root, 'ptMe', w)
       sfx('confirm', { vol: 0.5 })
       hideLoader = loader(arena, 'poterie')
       const s = await build(c, arena, load(w)).catch(e => { console.error(e); return null })
@@ -585,19 +581,9 @@ export const poterie: GameDef = {
 
     const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement
-      const card = t.closest<HTMLElement>('.pt-card')
-      if (card?.dataset.who) { choose(card.dataset.who as Who); return }
       const s = me
       if (!s || s.phase !== 'make') return
       if (!t.closest('#ptReset')) trash.disarm()
-      if (t.closest('#ptMe')) {
-        if (s.flights.length) return
-        leave(s)
-        arena.setAttribute('data-who', '')
-        showCards()
-        sfx('select', { vol: 0.4 })
-        return
-      }
       if (t.closest('#ptReset')) { trash.tap(); return }
       if (t.closest('#ptFour')) { if (!s.flights.length) startFire(s, 'back'); return }
       if (t.closest('#ptFini')) { if (!s.flights.length) { if (potOf(s).glazed) toShelf(s); else startFire(s, 'shelf') } return }
@@ -754,7 +740,6 @@ export const poterie: GameDef = {
     // Crochet pour les bots de test (scripts/play.mjs) — inerte en prod
     if ((window as unknown as { __BOT?: boolean }).__BOT) {
       ;(window as unknown as { __pt: unknown }).__pt = {
-        get cards() { return arena.getAttribute('data-who') === '' },
         get who() { return me ? who : null },
         get ready() { return !!me && me.phase === 'make' && !me.flights.length },
         get phase() { return me?.phase },
