@@ -5,6 +5,13 @@ maquettes de `.maquette/pont/`). Un **premier lot jouable** ; le lot 2 est en §
 
 **[décidé]** = dit par le père ; **[proposé]** = mon choix, validé avec ce document.
 
+**Refonte du 7/12** (Antigravity), gardée telle quelle par le père le 9/12 :
+une vallée en 3D à la place de la coupe brune (`core/pont3d.ts`) ; une
+planche se pose aussi d'un toucher sur un guide lumineux (les places
+possibles, pas la réponse) ; Annuler et Effacer ; un bouton Idée qui montre
+5 s le plan de référence en triangles, en vert, sans pénalité. Le reste de
+ce document tient.
+
 ---
 
 ## 1. L'intention

@@ -110,6 +110,10 @@ chose qui bouge tout seul à l'écran.
   plus petites et un peu passées.
   - Le doigt fait glisser le carrousel, qui suit le doigt et se cale sur
     l'affiche la plus proche quand on lâche.
+    Changé le 7/12 au soir par Antigravity et gardé par le père le 9/12 : le
+    calage est souple (il peut s'arrêter entre deux affiches), les affiches
+    ne se chevauchent plus, toutes gardent leur nom, des flèches ‹ › les font
+    défiler une à une.
   - Toucher une voisine l'amène au centre.
   - Toucher celle du centre lance le jeu.
 - En bas : la rangée des vignettes (`BADGE`) de tous les jeux de l'univers.

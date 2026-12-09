@@ -9,7 +9,7 @@ import {
 import { particles, decor, type Particles, toScreen } from '../core/scene3d'
 import { ICON } from '../core/icons'
 import { sfx, preloadSfx } from '../core/sfx'
-import { mountCommande, tirerCommandePizza, titreRegal, verifierPizza, type ClientAnimal, type CommandePizza, type CommandeUI } from '../core/commande'
+import { mountCommande, pronom, tirerCommandePizza, titreRegal, verifierPizza, type ClientAnimal, type CommandePizza, type CommandeUI } from '../core/commande'
 import { critterKit, type Critter, type CritterKit } from '../core/critters'
 
 /* 🍕 La pizza de la Cuisine (c'était la Pizzeria jusqu'au 27/10) — refaite le 23/09 (« le jeu de pizza est absolument
@@ -589,7 +589,7 @@ function finish(me: State) {
       ? titreRegal(an)
       : me.eaten >= SLICES ? (burnt ? 'Toute noire… et dévorée !' : 'Pizza dévorée !') : 'Quelle belle pizza !',
     msg: an && me.cmd?.satisfied
-      ? 'Sa commande était exactement comme il la rêvait !'
+      ? `Sa commande était exactement comme ${pronom(an)} la rêvait !`
       : `Tu as posé ${me.pieces} ingrédient${me.pieces > 1 ? 's' : ''}`,
     stars: 3
   })

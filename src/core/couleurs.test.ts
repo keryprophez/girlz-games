@@ -36,6 +36,13 @@ describe("L'Atelier des Couleurs (mélange soustractif)", () => {
     }
   })
 
+  it('ne prend pas un simple orange pour le Corail (la nuance compte, 9/12)', () => {
+    const corail = DEFIS.find(d => d.id === 'corail')!
+    expect(estReussi(['rouge', 'jaune'], corail)).toBe(false)
+    expect(estReussi(['rouge', 'rouge', 'jaune', 'jaune'], corail)).toBe(false)
+    expect(estReussi(['rouge', 'rouge', 'rouge', 'jaune'], corail)).toBe(true)
+  })
+
   it('ne confond pas deux défis distincts du même niveau', () => {
     for (const tier of ['easy', 'med', 'exp'] as const) {
       const list = defisDe(tier)

@@ -79,7 +79,8 @@ src/core/       le socle partagé (un module = une responsabilité) ↓
 src/components/ Home (accueil) · GameHost (coquille d'un jeu) · PlayTimer
                 (minuteur parental) · VoiceStudio · Ambient (le pré de l'accueil)
                 · Facteur (la carte « Nouveau message de… »)
-src/games/      un fichier par jeu + index.ts (le catalogue et les trois univers)
+src/games/      un fichier par jeu + index.ts (le catalogue et les trois univers ;
+                chaque jeu chargé à son ouverture, 7/12)
 src/admin/      la page du père (/admin, 7/12) : toutes les lettres du Courrier,
                 entières, en lecture seule ; `admin.html` à la racine, son
                 propre build (`vite.admin.config.ts`, après celui de l'app :
@@ -126,7 +127,10 @@ scripts/        smoke.mjs (tous les jeux s'ouvrent) · play.mjs (un bot par jeu)
 | `soleil.ts` · `differences.ts` · `bille.ts` | la course de 1, 2, 3… Soleil ! ; le tirage d'une manche des Différences ; le plateau et la physique de la bille (pas fixe) — testés |
 | `tracteur.ts` · `geoplan.ts` | le pré quadrillé et le programme du Tracteur ; les figures du Géoplan — testés |
 | `tri.ts` + `tri3d.ts` | le Tri des déchets : quel objet va dans quelle poubelle (les consignes vérifiées, dans l'en-tête), la série par niveau, les étoiles — testé ; les quatre poubelles en 3D, la carte-photo, la fleur de la fin |
-| `pont.ts` | le Pont du tracteur : le treillis en triangles, la pose (chevilles tenues, voisines, `prune`), les rivières et la rampe, les ponts de référence (le budget), la physique du pont (cannon-es injecté : goupilles + ressorts de flexion, rupture progressive) — testé avec la vraie physique |
+| `pont.ts` + `pont3d.ts` | le Pont du tracteur : le treillis en triangles, la pose (chevilles tenues, voisines, `prune`), les rivières et la rampe, les ponts de référence (le budget, et le plan du bouton Idée), la physique du pont (cannon-es injecté : goupilles + ressorts de flexion, rupture progressive) — testé avec la vraie physique ; la vallée en 3D (7/12), les planches, les guides à toucher, le tracteur |
+| `aiguillages.ts` + `aiguillages3d.ts` | les Aiguillages (7/12) : le réseau de chaque niveau (rails en courbes, aiguillages, gares), les trains, la route qu'un aiguillage donne, le « presque », la rampe ; testé ; la table de bois, les gares et leurs animaux, les trains |
+| `couleurs.ts` + `couleurs3d.ts` | l'Atelier des Couleurs (7/12) : les cinq pigments, leur mélange, les défis par niveau, la réussite (proche du défi, et pas plus proche de l'orange, du vert ou du violet), les étoiles ; testé ; le labo, les flacons, le bécher, le caméléon |
+| `commande.ts` | la commande d'un animal dans la Cuisine, pizza et gâteau (7/12) : le tirage, les trois envies cochées, la bulle, la dégustation aux cœurs ; testé |
 | `chess.ts` + `chess3d.ts` | les Échecs (21/11) : les règles (coups permis, échec, mat, roque, prise en passant) et le tirage des exercices — testés ; l'échiquier et les pièces Staunton tournées |
 | `pottery.ts` + `pottery3d.ts` · `sand.ts` + `beach3d.ts` · `fishtank.ts` + `aquarium3d.ts` | la Poterie, le Château de sable, l'Aquarium : la logique (testée) et la scène |
 | `facts.ts` | la mémoire d'Apprendre : celle des calculs du Potager (aides, révisions espacées, « presque », une mémoire par fille et la récolte répartie entre ses tables depuis le 28/11) et, depuis le 27/10, les séries sans remise de l'Horloge, du Tour du Monde, des Lettres et du Marché (`recall(jeu)`, `ferme:memoire:<jeu>` ; un raté revient trois questions plus loin) — testé |
@@ -208,9 +212,15 @@ export const monJeu: GameDef = {
   mount(ctx) { /* … */ return () => { /* cleanup IDEMPOTENT */ } }
 }
 ```
-Puis **une ligne dans `src/games/index.ts`** (GAMES et un univers de WORLDS).
-Un jeu **archivé** (le Flipper, Soleil) garde tout son code : il n'a plus ses
-deux lignes là, et son scénario est dans `ARCHIVED` de `scripts/play.mjs`.
+Puis **sa fiche dans `src/games/index.ts`** : `lazy({ id, name, icon, sq, cat,
+subtitle, … }, () => import('./monJeu').then(m => m.monJeu))`, la fiche
+recopiée à l'identique du `GameDef` sans `mount` ni `hand` (`GameMeta` ;
+`src/games/index.test.ts` vérifie chaque champ), ajoutée à GAMES et à un
+univers de WORLDS. L'accueil et les écrans d'ouverture ne lisent que la
+fiche ; le code du jeu se charge à son ouverture (7/12), préchargé pendant
+le zoom de l'affiche. Un jeu **archivé** (le Flipper, Soleil) garde tout son
+code : il n'a plus de fiche là, et son scénario est dans `ARCHIVED` de
+`scripts/play.mjs`.
 
 **`ctx`** (fourni par `GameHost`) : `root`, `tier`, `byTier(e,m,x)`, `duo`,
 `ops`, `variant`, `finish()`, `toast()`, `say()`, et les **timers de partie**
@@ -249,7 +259,10 @@ fige sa boucle dessus tout seul.
 **La coquille en jeu** : `body.playing` met tout en **plein écran**, la barre
 ronde (maison, niveau, son, pause, rejouer) flotte par-dessus sans texte, le
 titre est un carton de 1,5 s. Un voile d'arène reste à `z-index` 7 au plus
-(la barre est à 8). L'écran de fin : Rejouer, **Niveau** et Menu ; une
+(la barre est à 10 depuis le 7/12 : la maison reste touchable au-dessus du
+choix du niveau, à 8, du chargement et de la pause, à 9 ; pause et rejouer
+n'y sont qu'une fois le niveau choisi ; l'écran de fin, à 10 lui aussi mais
+après elle, la couvre). L'écran de fin : Rejouer, **Niveau** et Menu ; une
 cérémonie par note (3 étoiles = fête, 1 = « Encore ! » sans confetti, Créer
 sans étoiles) ; la petite fille d'Habille-toi saute de joie ou fait coucou.
 Une exception dans un jeu (timer, geste, promesse) ouvre l'écran **« Oups »**
@@ -271,9 +284,13 @@ plus de 10 min cachée ; puis CHEZ ELLE : son portrait (`.hm-me`, ramène à
 univers, `HORS_UNIVERS` ; drapeau levé et pastille quand une lettre l'attend),
 ses 3 derniers jeux en grandes affiches avec SES étoiles, trois portes
 (`.hm-porte`). Un univers : un carrousel de grandes **AFFICHES** en défilement
-natif `scroll-snap` (suit le doigt, se cale au lâcher ; une voisine touchée
-vient au centre, celle du centre lance le jeu) et la rangée des vignettes
-(`.wr-badge`), l'index. Après un jeu, on revient chez elle. Les affiches :
+natif `scroll-snap` souple (`proximity` depuis le 7/12, gardé par le père le
+9/12 : il suit le doigt et peut s'arrêter entre deux affiches ; l'affiche la
+plus proche du centre est celle « du centre ») ; une voisine touchée, ou les
+flèches ‹ ›, la font venir au centre, celle du centre lance le jeu ; la
+rangée des vignettes (`.wr-badge`), l'index. Pendant le défilement, rien ne
+passe par React (les centres sont mesurés une fois, les classes posées à la
+main). Après un jeu, on revient chez elle. Les affiches :
 le jeu en train de se jouer (`public/assets/affiches/<id>.webp`, 4:3, prises
 par `scripts/posters.mjs` avec une mise en scène par jeu, `STAGE`). Un nouveau jeu
 arrive avec **sa vignette** (`BADGE[id]` de `badges.ts`, `viewBox 0 0 48 48`,

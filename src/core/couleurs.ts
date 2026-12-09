@@ -144,11 +144,19 @@ export function distanceCouleur(a: [number, number, number], b: [number, number,
   return Math.sqrt((2 + rm) * dr * dr + 4 * dg * dg + (3 - rm) * db * db) / 3
 }
 
+/* Les trois couleurs que chaque niveau connaît (orange, vert, violet) : un
+   mélange plus proche de l'une d'elles que du défi n'est pas le défi. Sans ça,
+   à la flamme, un simple orange (rouge + jaune) passait pour le Corail
+   (rouge + rouge + jaune), et la nuance n'apprenait plus rien (9/12). */
+const BASES = DEFIS.filter(d => d.id === 'orange' || d.id === 'vert' || d.id === 'violet')
+
 /** Vérifie si le mélange courant correspond au défi (toute recette équivalente fonctionne : ex. 2×rouge+2×jaune = rouge+jaune). */
 export function estReussi(gouttes: readonly PigmentId[], defi: DefiCouleur): boolean {
   if (!gouttes.length) return false
-  const dist = distanceCouleur(melanger(gouttes), melanger(defi.recette))
-  return dist < 0.095
+  const mix = melanger(gouttes)
+  const dist = distanceCouleur(mix, melanger(defi.recette))
+  if (dist >= 0.095) return false
+  return !BASES.some(b => b.id !== defi.id && distanceCouleur(mix, melanger(b.recette)) < dist)
 }
 
 /** Liste des défis d'un niveau. */

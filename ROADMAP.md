@@ -109,7 +109,7 @@ Joyce : « c'est quasiment toujours les mêmes mots ».
    **À voir sur la tablette** : la lisibilité des pièces blanches, `?fps`.
    **Pistes si ça plaît** : jouer une vraie partie à deux sur la tablette ;
    le mat en deux coups ; la fourchette du cavalier.
-2. **Le Salon de coiffure** (Créer) — **fait**. Trois essais refusés
+2. **Le Salon de coiffure** (Créer) — **jouable, à valider sur la tablette**. Trois essais refusés
    (une tête en formes simples : « vieux pantin de bois » ; une illustration
    Canva découpée et animée : « flou, lagguy, de la daube » ; des rubans
    étirés). Le plan validé (« go », 23/11) : des cheveux faits de FILS.
@@ -125,7 +125,7 @@ Joyce : « c'est quasiment toujours les mêmes mots ».
      dos) ; le corps ou le vide : le buste tourne. Aucun bouton ni zone
      pour tourner (« pas de clic supplémentaire »). Ligne de texte pour le
      père toujours affichée ; cinq teintes.
-   - **Phase 2, faite** : le pas à pas en RECETTES (étapes, attaches,
+   - **Phase 2, en cours** : le pas à pas en RECETTES (étapes, attaches,
      côté de chaque mèche). ✅ **La queue de cheval**, validée par le père,
      refaite à la carte graphique : brosser → rassembler dans le rond → l'élastique. Les
      décisions qui tiennent : sous les cheveux tirés, une CALOTTE lisse
@@ -138,25 +138,27 @@ Joyce : « c'est quasiment toujours les mêmes mots ».
      un simple toucher ne prend rien, lâchée hors du rond elle retombe).
      La brosse **laquée lilas à étoile** et l'élastique **à nœud de satin**,
      choisis par le père (`core/salonobj3d.ts`).
-     ✅ **Les couettes** : brosser → la raie, qui s'ouvre sous le doigt et
+     🔧 **Les couettes** : brosser → la raie, qui s'ouvre sous le doigt et
      s'achève seule (trop courte, elle se reprend ; à l'envers, elle
      compte) → un côté, son nœud rose → l'autre côté, son nœud bleu. La
-     tête tourne d'elle-même, doucement, en emmenant les cheveux. Testées de
-     bout en bout par le bot.
-     ✅ **La tresse** (`core/braid3d.ts`) : brosser →
+     tête tourne d'elle-même, doucement, en emmenant les cheveux. Jugées
+     « pas mal » par le père, à confirmer au doigt sur la tablette (le bot
+     les joue de bout en bout, ce n'est pas une validation).
+     🔧 **La tresse** (`core/braid3d.ts`), jouable, à valider : brosser →
      rassembler à la nuque → trois mèches, on passe au doigt celle qui
      s'éclaire par-dessus celle du milieu, une fois d'un côté, une fois de
      l'autre, huit fois, rien d'automatique → l'élastique au bout. La
      physique ne donne que la ligne ; les trois brins se calculent autour.
-   - **Phase 3, faite dans l'app** (`games/coiffure.ts`, Créer) : ✅ ouverte
+   - **Phase 3, dans l'app** (`games/coiffure.ts`, Créer) : 🔧 ouverte
      directement chez la fille choisie sur l'accueil, les trois coiffures en
      images, les cinq teintes, la main sur chaque geste, le sourire et la
      fête, la dernière coiffure finie gardée par fille (`ferme:coiffure:<qui>`),
      l'affiche, le bot complet (tresse + couettes), précompilation des shaders
      (brosse, élastiques, anneaux, raie, tresse) et nettoyage GPU au démontage.
-     Moins de fils quand la tablette peine.
-   - ⬜ Pistes futures (sur demande) : les autres coiffures, le salon libre,
-     le miroir, les vêtements d'origine du modèle.
+     Moins de fils quand la tablette peine. À essayer au doigt.
+   - ⬜ Mesurer `?fps` sur la tablette (c'est un VRM : la règle du projet).
+   - ⬜ Après (sur demande) : les autres coiffures, le salon libre, le
+     miroir, les vêtements d'origine du modèle.
    - Imperfections connues : le contour bosselé des cheveux lâchés vus du
      dessus (la raie), une poignée posée repasse sous les cheveux encore
      lâchés, l'ouverture en trois mèches est un fondu.
@@ -240,14 +242,22 @@ rivière sur un pont posé planche par planche (conception et plan dans
    pont cassé (le pont revient tel qu'il était), le « presque » (l'animal
    sue à grosses gouttes ; jamais un cœur, ce sont les vies), l'outro,
    les trois niveaux ; vignette, affiche, main, bot.
-2. ⬜ **Lot 2** (sur demande du père) : un rocher au milieu pour les rivières
+2. ✅ **La refonte du 7/12** (lot d'Antigravity, gardé tel quel par le père
+   le 9/12) : une vallée en 3D (ciel, rivière animée, berges, tablier à
+   garde-corps, poutres de renfort, tracteur aux roues qui tournent et à la
+   cheminée qui fume, `core/pont3d.ts`) ; une planche se pose d'un toucher
+   sur un guide lumineux (les places possibles, pas la réponse ; le glisser
+   d'une cheville à l'autre marche toujours) ; un toucher sur une planche la
+   retire ; Annuler et Effacer ; le bouton Idée montre 5 s le plan en
+   triangles, en vert, sans pénalité.
+3. ⬜ **Lot 2** (sur demande du père) : un rocher au milieu pour les rivières
    de 6 à 8 planches, les cordes, la charrette chargée (plus lourde), la
    courbure dessinée dans la planche.
 
-À voir sur la tablette : le geste au doigt (le rayon de prise d'une
-cheville, un tiers de planche ; un doigt qui la rate un peu et glisse en
-tire quand même la planche), la lisibilité des couleurs de force, la fluidité
-pendant une traversée de 16 planches.
+À voir sur la tablette : le toucher sur un guide et le geste au doigt (le
+rayon de prise d'une cheville, un tiers de planche), la lisibilité des
+couleurs de force, la fluidité de la vallée pendant une traversée de 16
+planches (`?fps`).
 
 ## Le Mikado (Jouer) — déroulé validé : « Look A, déroulé OK »
 
@@ -266,7 +276,7 @@ tolérance) ; `?fps` sur le tas de 29 de la flamme, au lâcher.
 
 - ✅ « Qui joue ? » au démarrage et après plus de 10 min cachée ; son portrait ramène au choix
 - ✅ Chez elle : sa boîte aux lettres (le Courrier sorti de Créer), ses 3 derniers jeux, trois portes
-- ✅ Un univers : carrousel de grandes affiches qui se cale au lâcher, rangée des vignettes
+- ✅ Un univers : carrousel de grandes affiches, rangée des vignettes. Depuis le 7/12 au soir (Antigravity, gardé tel quel par le père le 9/12) : calage souple (il peut s'arrêter entre deux affiches), flèches ‹ ›, noms visibles sous chaque affiche, plus de chevauchement, aucun rendu React pendant le défilement
 - ✅ Plus aucun jeu ne redemande qui joue : les 8 créations, le Potager, le Courrier
 - ✅ Niveau, variante, opérations, tables et meilleure note retenus pour chacune (les notes communes d'avant recopiées pour les deux)
 - ⬜ Vérifier sur la tablette : fluidité du carrousel (`?fps`), taille des cibles
@@ -279,6 +289,42 @@ tolérance) ; `?fps` sur le tas de 29 de la flamme, au lâcher.
 - ✅ Lecture seule (`/api/courrier/toutes`, testé) : une lettre lue reste « pas encore ouverte » pour sa destinataire
 - ✅ Une page à part, son propre build, aucun lien depuis l'app, derrière le code de la famille
 - ⬜ Essayer sur le téléphone du père (la feuille au doigt, le zoom)
+
+## Le lot d'Antigravity du 7/12 : relu le 9/12, gardé
+
+Fait le 7/12 au soir par un autre agent (Antigravity), en ligne depuis ;
+relu le 9/12 : lint, tests, smoke et bots verts, la doc remise d'accord,
+quatre petits défauts corrigés (le Corail, un émoji, « il » pour la vache,
+une consigne écrite).
+
+- ✅ **Les Aiguillages** (Jouer) : des trains en bois sortent du tunnel, on
+  touche les aiguillages pour que chacun rejoigne la gare de sa couleur ;
+  fleur 3 gares, 2 aiguillages, 1 train ; éclair et flamme 4 gares, 3
+  aiguillages, 2 ou 3 trains ; 3 cœurs, le « presque » (basculé juste
+  devant le train), l'outro des animaux qui sautent. Ralentis d'un tiers le
+  soir même.
+- ✅ **L'Atelier des Couleurs** (Apprendre) : on verse des gouttes de
+  pigments dans un bécher pour retrouver la couleur montrée ; fleur trois
+  primaires, éclair et flamme avec le blanc et le noir ; six couleurs par
+  partie, les ratées reviennent plus loin (`recall('couleurs')`), ni vies
+  ni chrono.
+- ✅ **La commande de la Cuisine** (pizza et gâteau, `core/commande.ts`) :
+  la cloche appelle un animal, au comptoir en 3D, qui veut trois choses ;
+  elles se cochent quand on les pose, puis il mange les parts qu'on lui
+  donne. Toujours facultative, jamais de note.
+- ✅ **La Ferme à construire** : le mode Visite (la petite fille
+  d'Habille-toi s'y promène et dit bonjour aux animaux), les animaux
+  dorment la nuit, le poussin suit sa mère poule ; chemins et clôtures
+  dessinés en trois appels de dessin au plus.
+- ✅ **Le Salon** : les matières préparées d'avance, des fuites réparées au
+  démontage.
+- ✅ **Le socle** : chaque jeu chargé à son ouverture (`GameMeta`, fiches
+  vérifiées par `src/games/index.test.ts`) ; la maison de la barre
+  touchable partout (au-dessus du choix du niveau, du chargement et de la
+  pause).
+- ⬜ À jouer sur la tablette : les Aiguillages (la prise d'un aiguillage au
+  doigt, `?fps` à trois trains), l'Atelier des Couleurs (la lisibilité des
+  teintes proches), la commande au comptoir, la Visite de la Ferme.
 
 ## À mesurer sur la tablette (`?fps`)
 

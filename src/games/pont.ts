@@ -30,7 +30,9 @@ import {
      en triangles pour apprendre comment un pont devient solide ;
    - vraie physique cannon-es : les planches plient, rougissent, grincent puis
      craquent si c'est trop fragile ; les roues du tracteur tournent et sa
-     cheminée fume pendant la traversée. */
+     cheminée fume pendant la traversée.
+   Conception (5/12, refonte du 7/12 notée en tête) :
+   docs/superpowers/specs/2026-12-05-pont-tracteur-design.md. */
 
 type Phase = 'load' | 'build' | 'cross' | 'fall' | 'win' | 'over'
 

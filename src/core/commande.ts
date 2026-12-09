@@ -12,7 +12,9 @@ import { confetti } from './fx'
    - toucher l'animal le fait bondir et pousser sa vraie voix (`cry`) ;
    - les trois envies réunies, un bouton « Servir ! » apparaît ;
    - à la dégustation, le client reste là et croque chaque part avec des cœurs
-     et son cri de joie à la fin. Toujours optionnel, zéro sanction. */
+     et son cri de joie à la fin. Toujours optionnel, zéro sanction.
+   Aucune consigne écrite (règle 2) : à la dégustation, les cœurs comptent les
+   parts et la main montre celle à donner (le `hand` de la pizza et du gâteau). */
 
 export type ClientAnimal = 'cow' | 'pig' | 'hen' | 'duck' | 'sheep' | 'dog' | 'cat' | 'goat' | 'horse'
 export const CLIENTS: ClientAnimal[] = ['cow', 'pig', 'hen', 'duck', 'sheep', 'dog', 'cat', 'goat', 'horse']
@@ -27,6 +29,11 @@ const FEMININ = new Set<ClientAnimal>(['cow', 'hen', 'goat'])
 /** Titre de fin quand un client a dévoré son plat. */
 export function titreRegal(animal: ClientAnimal): string {
   return `${CLIENT_NAME[animal]} s’est ${FEMININ.has(animal) ? 'régalée' : 'régalé'} !`
+}
+
+/** « il » ou « elle » pour un client (la vache, la poule, la chèvre). */
+export function pronom(animal: ClientAnimal): 'il' | 'elle' {
+  return FEMININ.has(animal) ? 'elle' : 'il'
 }
 
 export type PizzaSauce = 'tomato' | 'cream'
@@ -188,7 +195,6 @@ export function mountCommande<T>(opts: CommandeMountOpts<T>): CommandeUI<T> {
         <button type="button" class="cm-serve" hidden>${SERVE_SVG}<span>${opts.serveLabel ?? 'Servir !'}</span></button>
         <div class="cm-cookmsg" hidden>Ça cuit !</div>
         <div class="cm-eatbar" hidden>
-          <span class="cm-eatcap">Donne-lui une part !</span>
           <div class="cm-hearts">${heartsHtml}</div>
         </div>
       </div>
@@ -211,14 +217,13 @@ export function mountCommande<T>(opts: CommandeMountOpts<T>): CommandeUI<T> {
   const serveBtn = wrap.querySelector<HTMLButtonElement>('.cm-serve')!
   const cookMsg = wrap.querySelector<HTMLElement>('.cm-cookmsg')!
   const eatBar = wrap.querySelector<HTMLElement>('.cm-eatbar')!
-  const eatCap = wrap.querySelector<HTMLElement>('.cm-eatcap')!
   const hearts = Array.from(wrap.querySelectorAll<HTMLElement>('.cm-heart'))
   const actsBox = wrap.querySelector<HTMLElement>('.cm-acts')!
   const nextBtn = wrap.querySelector<HTMLButtonElement>('.cm-next')!
   const closeBtn = wrap.querySelector<HTMLButtonElement>('.cm-close')!
 
   const popFloat = (txt: string) => {
-    floatEl.textContent = txt
+    floatEl.innerHTML = txt
     floatEl.classList.remove('pop')
     void floatEl.offsetWidth
     floatEl.classList.add('pop')
@@ -303,7 +308,6 @@ export function mountCommande<T>(opts: CommandeMountOpts<T>): CommandeUI<T> {
     done = false
     prevChecks = [false, false, false]
     hearts.forEach(h => h.classList.remove('on'))
-    eatCap.textContent = 'Donne-lui une part !'
     const an = opts.animalOf(cur)
     const v = CRY[an]
     if (v) cry(v)
@@ -341,7 +345,8 @@ export function mountCommande<T>(opts: CommandeMountOpts<T>): CommandeUI<T> {
     const v = CRY[an]
     if (v) cry(v)
     bounceWho()
-    popFloat(mode === 'eat' ? 'Miam !' : '❤️')
+    // Un cœur dessiné, jamais d'émoji dans un jeu (CLAUDE.md)
+    popFloat(mode === 'eat' ? 'Miam !' : `<span class="cm-float-heart">${HEART_SVG}</span>`)
     tone(620, 0.08, 'triangle', 0.06)
   }
   const onServe = () => { opts.onServe?.() }
@@ -366,10 +371,7 @@ export function mountCommande<T>(opts: CommandeMountOpts<T>): CommandeUI<T> {
     refresh: () => { if (open && cur) paintIcons() },
     setMode(m) {
       mode = m
-      if (m === 'eat') {
-        hearts.forEach(h => h.classList.remove('on'))
-        eatCap.textContent = 'Donne-lui une part !'
-      }
+      if (m === 'eat') hearts.forEach(h => h.classList.remove('on'))
       paint()
     },
     feed(eaten, total) {
@@ -378,14 +380,12 @@ export function mountCommande<T>(opts: CommandeMountOpts<T>): CommandeUI<T> {
       hearts.forEach((h, i) => h.classList.toggle('on', i < filled))
       bounceWho()
       if (eaten >= total) {
-        eatCap.textContent = 'Merci, trop bon !'
         popFloat('Bravo !')
         const v = CRY[opts.animalOf(cur)]
         if (v) cry(v)
       } else {
         const mots = ['Miam !', 'Croc !', 'Délicieux !', 'Encore !', 'Trop bon !']
         const mot = mots[(eaten - 1) % mots.length]
-        eatCap.textContent = `${eaten} / ${total} — ${mot}`
         popFloat(mot)
         if (eaten === 1) {
           const v = CRY[opts.animalOf(cur)]

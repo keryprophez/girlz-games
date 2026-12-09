@@ -35,10 +35,14 @@ hasard, et à la flamme, cachées derrière la grange) ; le Labyrinthe à bille
 (un jouet en bois, des trous, une bille d'acier : on penche la tablette, ou
 le plateau suit le doigt) ; le Mikado (un tas de baguettes peintes sur la
 table de la ferme : on en retire une sans faire bouger les autres, et la
-voisine qui frémit s'allume en orange) ; le Pont du tracteur (une rivière en
-coupe : on pose les planches d'une cheville à l'autre, le petit tracteur de
-la ferme traverse — un pont mal fait plie, rougit, grince et casse ; un pont
-en triangles tient ; six rivières de plus en plus larges).
+voisine qui frémit s'allume en orange) ; le Pont du tracteur (une vallée en
+3D : on pose les planches d'un toucher sur les guides ou d'une cheville à
+l'autre, on annule, on efface, une idée montre le plan en triangles, et le
+petit tracteur de la ferme traverse — un pont mal fait plie, rougit, grince
+et casse ; un pont en triangles tient ; six rivières de plus en plus
+larges) ; les Aiguillages (des petits trains en bois sur la table de la
+ferme : on touche les aiguillages pour que chacun arrive à la gare de sa
+couleur, où l'attend son animal).
 
 **Apprendre** — sans sanction, la voix ne lit que le contenu : Quelle heure ?,
 le Potager (LE jeu des calculs : Jade ou Joyce, ses opérations + − × ÷ et
@@ -60,9 +64,13 @@ le Géoplan (des élastiques tendus d'un picot à l'autre pour reproduire une
 figure ; à la flamme, agrandie, tournée ou en miroir), le Tri des déchets
 (des objets en photo à jeter dans la bonne des quatre poubelles de la ferme :
 le bac jaune, la colonne à verre, le composteur, le bac gris ; les consignes
-françaises d'aujourd'hui, et à la flamme les pièges) et les Échecs (pas une
+françaises d'aujourd'hui, et à la flamme les pièges), les Échecs (pas une
 partie : ranger les pièces, les bouger, prendre, sortir d'un échec, faire
-mat, le roque — huit petits exercices sur un échiquier de bois).
+mat, le roque — huit petits exercices sur un échiquier de bois) et
+l'Atelier des Couleurs (des gouttes de rouge, de jaune, de bleu, puis de
+blanc et de noir, versées dans un bécher pour retrouver la couleur montrée :
+le bleu et le jaune font un vrai vert, et le caméléon prend la couleur
+trouvée).
 
 **Créer** — sans score : Habille-toi (la petite fille à couettes en 3D,
 qu'on habille — robe ou tee-shirt, couleurs, coiffure, chapeau, lunettes —
@@ -85,7 +93,9 @@ gâteau, d'un à trois étages, rond, en cœur ou carré : le glaçage s'étale
 au doigt et le nappage coule, la poche à douille dépose des rosaces, des
 fraises, framboises, myrtilles, cerises et vermicelles, et des bougies ;
 « Manger » : les bougies sortent, six coups de couteau, et on le mange
-part par part — la crème file, croc, croc, la marque des dents),
+part par part — la crème file, croc, croc, la marque des dents ; et si on
+sonne la cloche, un animal de la ferme vient au comptoir commander trois
+choses, puis mange les parts qu'on lui donne),
 et l'Animal qui répète (un animal de la ferme sur sa botte de foin redit ce
 qu'on lui dit avec sa voix à lui — poussin accéléré, cochon qui finit en
 grognant, vache grave, mouton qui chevrote, canard, chat —, ou à l'envers ;
@@ -97,7 +107,8 @@ boue — ; de jour ou de nuit ; chacune a SA ferme, ouverte directement chez la 
 choisie sur l'accueil, et chaque geste s'annule ou se refait ; et son
 animal à elle : elle le dessine, il devient une peluche qui vit sur sa
 ferme, et Claude dit s'il marche, saute, vole, rampe ou nage, et quel cri
-lui va), et Mon cartable (le cartable à rabat, le sac à dos ou le cartable
+lui va ; en Visite, la petite fille d'Habille-toi s'y promène et dit bonjour
+aux animaux, qui dorment la nuit, le poussin derrière sa mère), et Mon cartable (le cartable à rabat, le sac à dos ou le cartable
 à roulettes, dans un coin de classe : six matières dont les paillettes
 réversibles qu'on caresse pour dessiner, les couleurs pièce par pièce,
 les motifs, des écussons brodés, des badges et des porte-clés ; on y range

@@ -68,14 +68,15 @@ const OWN = {
   'soleil': ['src/games/soleil.ts', 'src/core/soleil.ts'],
   'differences': ['src/games/differences.ts', 'src/core/differences.ts'],
   'bille': ['src/games/bille.ts', 'src/core/bille.ts', 'src/core/labyrinth.ts'],
-  'pont': ['src/games/pont.ts', 'src/core/pont.ts'],
+  'pont': ['src/games/pont.ts', 'src/core/pont.ts', 'src/core/pont3d.ts'],
   'mikado': ['src/games/mikado.ts', 'src/core/mikado.ts', 'src/core/mikadophys.ts', 'src/core/mikado3d.ts'],
   'aiguillages': ['src/games/aiguillages.ts', 'src/core/aiguillages.ts', 'src/core/aiguillages3d.ts'],
   'couleurs': ['src/games/couleurs.ts', 'src/core/couleurs.ts', 'src/core/couleurs3d.ts'],
   'courrier': ['src/games/courrier.ts', 'src/games/courrier-feuille.ts', 'src/games/courrier-envoi.ts', 'src/core/boites3d.ts', 'src/core/courrier.ts', 'src/core/courrierdb.ts', 'src/core/courrierfil.ts', 'src/core/courrierenligne.ts', 'src/core/saisie.ts', 'src/core/clavier.ts', 'src/core/vocal.ts'],
 }
-// Les jeux qui n'ont pas (encore) de bot : pas d'alerte pour eux
-const NO_BOT = new Set(['src/games/sentences.ts', 'src/games/index.ts'])
+// Les jeux qui n'ont pas (encore) de bot, et le catalogue avec son test :
+// pas d'alerte pour eux
+const NO_BOT = new Set(['src/games/sentences.ts', 'src/games/index.ts', 'src/games/index.test.ts'])
 
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' })
 const has = sha => { try { git('cat-file', '-e', sha + '^{commit}'); return true } catch { return false } }
