@@ -7,6 +7,7 @@ tsconfig.tsbuildinfo
 .photos-candidats*/
 photos.picks.json
 .verify-*
+.tmp/
 
 # Les worktrees des agents (session Claude Code)
 .claude/worktrees/

@@ -366,7 +366,8 @@ quand on en paie un nouveau.
 1. `npm run build` (inclut `tsc -b`, **strict**) · `npm run lint` · `npm test`.
 2. **Toujours vérifier dans un vrai navigateur** avec Playwright :
    `nohup npx vite preview --port 4188 --strictPort &`, puis un script
-   `.verify-*.mjs` en racine. Chromium : `/opt/pw-browsers/chromium`.
+   `.tmp/verify-<sujet>.mjs`, ses captures à côté. Chromium :
+   `/opt/pw-browsers/chromium`.
    Pour la 3D : `args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader']`.
 3. **Regarder les captures d'écran.** Ne jamais conclure « ça marche » sur des
    logs : les trois pires bugs de la 3D étaient invisibles dans la console.
@@ -382,8 +383,10 @@ quand on en paie un nouveau.
    `OWN`. Le smoke, les bots et les affiches tournent **muets** : Chromium
    lancé avec `--mute-audio`, et pas de voix lue (`voice.ts` se tait sous
    `__BOT`, le smoke neutralise la synthèse).
-5. Supprimer les scripts `.verify-*.mjs` avant de committer (ils sont dans
-   `.gitignore` et ignorés par ESLint, par sécurité).
+5. **Les fichiers jetables vont dans `.tmp/`** (scripts de vérification,
+   captures, sorties d'essai) : le dossier n'est jamais commité (`.gitignore`)
+   et ESLint l'ignore. Les supprimer par leur nom une fois finis, sans
+   demander ; jamais tout le dossier, une autre session peut s'en servir.
 6. Sur la vraie tablette, `?fps` dans l'adresse allume la sonde (reste
    allumée, `?fps=0` l'éteint) : mesurer AVANT de toucher aux ombres, au
    `pixelRatio` ou aux particules.

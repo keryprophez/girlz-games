@@ -4,7 +4,7 @@ import js from '@eslint/js'
 import ts from 'typescript-eslint'
 
 export default ts.config(
-  { ignores: ['.claude/**', '.wrangler/**', 'maquette/**', '.maquette/**', 'dist/**', 'node_modules/**', 'scripts/**', '*.config.*', '.verify-*'] },
+  { ignores: ['.claude/**', '.wrangler/**', 'maquette/**', '.maquette/**', 'dist/**', 'node_modules/**', 'scripts/**', '*.config.*', '.verify-*', '.tmp/**'] },
   js.configs.recommended,
   ...ts.configs.recommended,
   {
